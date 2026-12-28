@@ -3,7 +3,14 @@ import { enteredFrom } from './plan/heldByEnteredResult';
 import { withDefaultCodes } from './plan/defaultCodes';
 
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
-import { arrivedLineUpOps, keptLineUpOps, reopenedTallyOps, storedSide, strandedPlayedLine } from './plan/teamPlan';
+import {
+  arrivedLineUpOps,
+  emptiedLineOps,
+  keptLineUpOps,
+  reopenedTallyOps,
+  storedSide,
+  strandedPlayedLine,
+} from './plan/teamPlan';
 import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { changedReceiptRefusal, unmigratedProvenanceRefusal } from './provenanceWrite';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
@@ -826,7 +833,14 @@ function settleFold(args: BuildViewArgs, view: OutcomeView, ops: OutcomeOp[]): S
     });
   const working = fresh();
   const { error } = working.apply(ops);
-  const fold: SettleFold = error ? { error } : settledFold(args, view, working, ops, fresh);
+  const lines = error ? [] : emptiedLineOps(drawDefinition, working);
+  if (lines.length) working.apply(lines);
+  const settled: SettleFold = error
+    ? { error }
+    : settledFold(args, view, working, lines.length ? [...ops, ...lines] : ops, fresh);
+  // a rewritten program has the lines in it
+  const added = settled.error === undefined && !settled.plan && lines.length;
+  const fold: SettleFold = added ? { ...settled, settled: [...lines, ...settled.settled] } : settled;
   settleFolds.set(ops, fold);
   return fold;
 }

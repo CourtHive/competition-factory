@@ -2401,7 +2401,10 @@ function lineViewOf({
           matchUp,
           event,
         });
-      const autoCalcDisabled = !!(dualMatchUp.disableAutoCalc ?? dualMatchUp._disableAutoCalc);
+      // a reported score is the team match's own: its lines do not change it, as with automatic scoring off
+      const scoreSource = resolveTieScoreSource({ matchUp: dualMatchUp, drawDefinition, structure, event });
+      const autoCalcDisabled =
+        !!(dualMatchUp.disableAutoCalc ?? dualMatchUp._disableAutoCalc) || scoreSource === TieScoreSourceEnum.REPORTED;
       // v1's own read (`resolveTieMatchUpContext`): a dual decided by its own exit or call keeps its winner while its
       // lines project none, and that winner is the projected one (class 4)
       const { keepsDecision: keepsDualDecision, lineDecided: dualLineDecided } = dualKeepsOwnDecision({

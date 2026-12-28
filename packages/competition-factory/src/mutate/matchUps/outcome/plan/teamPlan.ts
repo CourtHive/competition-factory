@@ -4,7 +4,12 @@ import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
-import { linesHoldingResults } from '@Mutate/matchUps/score/clearDualLineResults';
+import {
+  byeDualsHoldingLineResults,
+  departedTeamDuals,
+  dualTeams,
+  linesHoldingResults,
+} from '@Mutate/matchUps/score/clearDualLineResults';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
@@ -34,6 +39,7 @@ import { holdsPosition } from './placementClaims';
 import type { DrawDefinition, MatchUp, Score, Side } from '@Types/tournamentTypes';
 import { LINEUPS } from '@Constants/extensionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type { WorkingView } from '../overlay';
 import type { LineUp } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/matchUpTypes';
 import type { OutcomeOp } from '../ops';
@@ -184,6 +190,8 @@ function projectedDualReason(
   dual?: DualCall,
 ): AbstainReason | undefined {
   const dualStatuses = new Set<string | undefined>([TO_BE_PLAYED, IN_PROGRESS, DEAD_RUBBER]);
+  // a team match drawn in a round robin has no winner to take back
+  if (inGroup) dualStatuses.add(COMPLETED);
   if (!dualStatuses.has(line.dualMatchUpStatus) && !(isDoubleExit(line.dualMatchUpStatus) && dual)) return 'team';
   // a line that decides its dual: the dual's own call is planned with it (`decidingLineOps`)
   if (line.projectedWinningSide) return dual && line.projectedStatus === COMPLETED ? undefined : 'team';
@@ -244,6 +252,8 @@ function dualCallReason(
   if (route === 'noop' && isDoubleExit(existing.matchUpStatus)) return undefined;
   // a status named for the dual, with no result: nothing is directed and its lines are left alone
   if (route === 'clear') return undefined;
+  // drawn by its own call: the result and its group's tally
+  if (route === 'team-round-robin' && view.group) return undefined;
   if (route !== 'winner' && route !== DOUBLE_EXIT) return 'team';
   // C22 control: v1's late assignment check refuses this bare half-arrived dual after ensuring its sides.
   // Keep its side/stamp prefix and error in v1; the scoring-policy override still permits the call.
@@ -325,13 +335,21 @@ export function clearedLineOps({ request, view, outerDual }: PlanArgs, drawDefin
     isClearOutcome(request, view.matchUpTieId) &&
     view.existing.matchUpStatus !== BYE;
   if (!clears) return [];
-  return linesHoldingResults(storedDual(drawDefinition, request.matchUpId as string)).flatMap(
-    ({ matchUpId }): OutcomeOp[] => [
-      { op: 'setMatchUpResult', matchUpId, matchUpStatus: TO_BE_PLAYED, resetsScore: true, removesWinningSide: true },
-      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
-    ],
-  );
+  return lineClears(storedDual(drawDefinition, request.matchUpId as string));
 }
+
+/** The lines of a dual that a team has left, or that is a BYE now, lose what they held: it was between two teams. */
+export function emptiedLineOps(before: DrawDefinition, { drawDefinition, matchUpsMap }: WorkingView): OutcomeOp[] {
+  const departed = departedTeamDuals({ teamsBefore: dualTeams(before), drawDefinition });
+  const duals = new Set([...departed, ...byeDualsHoldingLineResults(matchUpsMap.drawMatchUps)]);
+  return [...duals].flatMap(lineClears);
+}
+
+const lineClears = (dual?: MatchUp): OutcomeOp[] =>
+  linesHoldingResults(dual).flatMap(({ matchUpId }): OutcomeOp[] => [
+    { op: 'setMatchUpResult', matchUpId, matchUpStatus: TO_BE_PLAYED, resetsScore: true, removesWinningSide: true },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+  ]);
 
 // A decision entered on the dual stands until its lines decide a winner.
 // Only a tally earned on those lines replaces the result and format.

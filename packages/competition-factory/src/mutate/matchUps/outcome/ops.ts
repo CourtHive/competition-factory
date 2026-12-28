@@ -114,6 +114,8 @@ export type OutcomeOp =
       connectedStructures?: true;
       /** The line returns the existing manual score on routes that report the dual. */
       manualDualId?: string;
+      /** The dual's score is reported rather than switched off: every line's call returns it. */
+      reportsDualScore?: true;
       /** A relabel first withdraws the existing carry, clearing provenance, codes and winner before re-entry. */
       withdrawsCarry?: true;
       /** A withdrawn award reopens this dual after the departing teams have left their seats. */

@@ -237,6 +237,8 @@ function openForSingleExit({ view, direction }: ExitReasonArgs): boolean {
   const { matchUpStatus, winningSide } = view.existing;
   if (winningSide) return false;
   if (matchUpStatus === TO_BE_PLAYED) return true;
+  // a team match drawn in a round robin
+  if (matchUpStatus === COMPLETED && view.group) return true;
   if (matchUpStatus !== IN_PROGRESS && matchUpStatus !== ABANDONED) return false;
   // A loser kept out of a FIRST_MATCHUP feed leaves a BYE. Sending the opponent through it can
   // delete an undefined winningSide left by a correction, which the planned advance preserves.
@@ -3481,7 +3483,10 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
   if (!write || !view.line || !matchUpId || !structureId) return { abstain: 'route' };
   const result = ownResultOps(args, write, matchUpId);
   const { dualMatchUpId, dualRewrite } = view.line;
-  if (result[0].op === 'setMatchUpResult') result[0].manualDualId = dualMatchUpId;
+  if (result[0].op === 'setMatchUpResult') {
+    result[0].manualDualId = dualMatchUpId;
+    if (dualRewrite.scoreReported) result[0].reportsDualScore = true;
+  }
   const refresh = args.route === APPLY_VALUES || args.route === LINE_SCORE || args.route === ONLY_SCORE;
   if (refresh && dualRewrite.sides) {
     result.push(

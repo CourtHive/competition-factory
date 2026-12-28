@@ -612,7 +612,8 @@ function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route, stored?: 
   const tally = ops.find((op): op is ResultOp => op.op === 'setMatchUpResult' && !!(op.dualTally ?? op.manualDualId));
   // A manual line takes nothing back from the next dual. The score and
   // values routes still report the score entered directly on this dual.
-  if (tally?.manualDualId && route !== 'only-score' && route !== 'apply-values') return { ...SUCCESS };
+  if (tally?.manualDualId && !tally.reportsDualScore && route !== 'only-score' && route !== 'apply-values')
+    return { ...SUCCESS };
   const tieMatchUpResult = dualTallyResult(tally, stored);
   const connectedStructures = ops.some((op) => op.op === 'setMatchUpResult' && op.connectedStructures) || undefined;
   // a winner's route returns the context `directParticipants` builds, a final's included, which carries something only
