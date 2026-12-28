@@ -331,6 +331,7 @@ function byesThatWon(view: OutcomeView, matchUpId?: string): HydratedMatchUp[] {
     (m) =>
       m.structureId === own?.structureId &&
       m.roundNumber === own?.roundNumber &&
+      !m.collectionId &&
       m.winningSide &&
       m.sides?.some((side) => side.bye),
   );
