@@ -4,7 +4,8 @@ import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { indexed, propagatesSingleExit } from './plan/planShared';
-import { claimEdges, otherLossStands } from './plan/placementClaims';
+import { claimAssignment, claimEdges, otherLossStands } from './plan/placementClaims';
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { isDoubleExit } from '@Validators/isExit';
 import type { OutcomeOp } from './ops';
 
@@ -38,6 +39,38 @@ function handByeConflict(
     args.matchUpsMap
   )
     return feederConflict(direction.loser.matchUpId, args.matchUpsMap.drawMatchUps);
+  // Withdrawing one of two carried exits awards the match to that
+  // player. The other loss cannot pass into a seat closed by hand.
+  if (
+    args.drawDefinition &&
+    view.inContextDrawMatchUps &&
+    args.matchUpsMap &&
+    existing.winningSide &&
+    write.winningSide === existing.winningSide &&
+    !propagatesSingleExit(args.request) &&
+    targets.loserMatchUpCarriesSourceExit
+  ) {
+    const meeting = indexed(view, targets.loserMatchUpId);
+    const receiver = indexed(view, meeting?.loserMatchUpId);
+    if (
+      meeting &&
+      isDoubleExit(meeting.matchUpStatus) &&
+      receiver?.matchUpStatus === BYE &&
+      Object.values(meeting.sideExitProvenance ?? {}).filter((r) => carriedExitStatus(r)).length === 2 &&
+      Object.values(receiver.sideExitProvenance ?? {}).some(
+        (r) => r.sourceMatchUpId === meeting.matchUpId && r.previousMatchUpStatus === meeting.matchUpStatus,
+      )
+    ) {
+      const draw = { drawDefinition: args.drawDefinition, inContextDrawMatchUps: view.inContextDrawMatchUps };
+      const edge = claimEdges(draw, meeting).targetMatchUps;
+      const seat = edge?.loserTargetDrawPosition && claimAssignment(draw, receiver, edge.loserTargetDrawPosition);
+      if (seat && seat.bye && !seat.byeFromPropagation && edge?.loserMatchUp?.matchUpId === receiver.matchUpId)
+        return {
+          ...feederConflict(receiver.matchUpId, args.matchUpsMap.drawMatchUps),
+          context: { progressExitStatus: true },
+        };
+    }
+  }
   // Changing the award can send its loser link to a place already
   // used by the other feeder. That player crossed a hand BYE, so a
   // new receipt on this side cannot be attributed to the award.

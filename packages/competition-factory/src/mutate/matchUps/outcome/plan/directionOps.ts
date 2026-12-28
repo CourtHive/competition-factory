@@ -1130,6 +1130,17 @@ function reopenedResult({ reopens, feed: { match } }: Receiver, status: MatchUpS
   return { clearsResult: true as const, statusReasons: callStatusReasons(match.matchUpId, { clear: true }, match) };
 }
 
+function renewedDoubleExit({ feed, result }: Receiver) {
+  return (
+    feed.originId &&
+    feed.feeder.matchUpStatus === BYE &&
+    isDoubleExit(result.status) &&
+    feed.match.matchUpStatus === result.status &&
+    !feed.match.tieMatchUps &&
+    !feed.match.collectionId
+  );
+}
+
 function resultWrites(projection: Projection, receiver: Receiver) {
   const { feed, positions, result } = receiver;
   const { match, claim, position } = feed;
@@ -1169,10 +1180,11 @@ function resultWrites(projection: Projection, receiver: Receiver) {
     );
   }
   if (changed && result.status === BYE) ops.push({ op: 'setMatchUpBye', matchUpId });
-  else if (changed)
+  else if (changed || renewedDoubleExit(receiver))
     ops.push({
       op: 'setMatchUpResult',
       matchUpId,
+      ...(!changed && { retainedExitPlanned: true }),
       // A fresh exit has no points to reset. Resetting would create an empty score.
       matchUpStatus: status,
       ...(closed && emptyScore(match) && { initializesScore: true }),
@@ -1451,6 +1463,9 @@ function outgoing(projection: Projection, receiver: Receiver, double: boolean): 
   const { feed, result } = receiver;
   const feeder = feed.match;
   if (!result.onward && !result.loser) return [];
+  // A new receipt arriving through a BYE can renew one half of an
+  // automatic double exit. Its two onward claims remain in place.
+  if (renewedDoubleExit(receiver)) return [];
   const edges = winnerClaimEdge(draw, feeder);
   if (!edges) return undefined;
   const { loserMatchUp, loserTargetDrawPosition } = edges.targetMatchUps;
@@ -1815,6 +1830,7 @@ function acceptsDoubleExit(view: OutcomeView, loser: HydratedMatchUp) {
     view.isTeam ||
     (!view.draw.propagatesByeOnDoubleExit &&
       !loser.hasFedDrawPosition &&
+      !view.targets.loserTargetSeat?.opponentBye &&
       !loser.sideExitProvenance &&
       !loser.sides?.some((s) => s.participantId)) ||
     !view.targets.loserTargetSeat?.bye ||

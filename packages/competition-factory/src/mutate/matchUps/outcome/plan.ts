@@ -929,8 +929,8 @@ function linkedRemoval(args: PlanArgs) {
     return false;
   if (route === CLEAR_SCORE && isDoubleExit(view.existing.matchUpStatus) && !view.existing.scoreHasValue) {
     // When a pair of exits has met on both links, each resulting
-    // single exit can still owe a BYE of its own. Likewise two live
-    // awards may need a missing link reconstructed from the draw.
+    // single exit can still owe a BYE of its own. Two awards are
+    // already handled together in enteredPlan.
     const winner = indexed(view, view.targets.winnerMatchUpId);
     const loser = indexed(view, view.targets.loserMatchUpId);
     if (winner?.winningSide && loser?.winningSide) return false;
@@ -1599,6 +1599,24 @@ function replaceLoser(args: PlanArgs, prefix: OutcomeOp[], shape: 'local' | 'dir
 
 /** Project both paths from one entry when the local writer cannot decide a landing alone. */
 function enteredPlan(args: PlanArgs): OutcomePlan {
+  if (args.route === APPLY_VALUES && args.view.activeDownstream && isDoubleExit(args.request.matchUpStatus)) {
+    const award = relabelledAward(args);
+    if (award) return firstResultProgram(args, award, 'local') ?? { abstain: 'exit' };
+  }
+  // If both arms awarded players, independent withdrawals can put
+  // the other player's advance back. Project both before either writes.
+  const { view } = args;
+  if (
+    args.route === CLEAR_SCORE &&
+    !view.isTeam &&
+    !view.line &&
+    isDoubleExit(view.existing.matchUpStatus) &&
+    indexed(view, view.targets.winnerMatchUpId)?.winningSide &&
+    indexed(view, view.targets.loserMatchUpId)?.winningSide
+  ) {
+    const cleared = clearedResult(args);
+    if (cleared) return cleared;
+  }
   const plan = planOps(args);
   if (
     plan.abstain === 'link' &&
@@ -2075,12 +2093,11 @@ function repeatedAward(args: PlanArgs) {
     view.line ||
     view.isTeam ||
     !write ||
-    request.score ||
+    !noScoreSubmitted(request.score) ||
     !view.existing.carriedExit ||
     write.winningSide !== view.existing.winningSide ||
     write.matchUpStatus !== view.existing.matchUpStatus ||
-    request.statusReasons?.input.submitted ||
-    (view.targets.loserMatchUpId && !view.targets.loserTargetSeat?.bye)
+    request.statusReasons?.input.submitted
   )
     return;
   const source = indexed(view, request.matchUpId);
@@ -3481,6 +3498,12 @@ function withLineUps(args: PlanArgs, entered: OutcomePlan | undefined): OutcomeP
   return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
+// A fresh exit has no points to reset. Reopening play preserves an
+// explicitly submitted empty score, just as a first unfinished score does.
+function omitsSubmittedScore(args: PlanArgs, blank: boolean, reset?: boolean) {
+  return reset || (blank && !reopensPlay(args));
+}
+
 function firstResultProgram(
   args: PlanArgs & { keepsLoserClaim?: true },
   arrivals: OutcomeOp[],
@@ -3492,11 +3515,9 @@ function firstResultProgram(
   if (!drawDefinition || !args.write) return undefined;
   const id = request.matchUpId!;
   const structureId = view.targets.source.structureId!;
-  // A fresh exit has no played points to reset. The transport blank on
-  // walkovers must not become a score on the source or its receivers.
   const { resetsScore, ...write } = args.write;
   const blank = !!request.score && !checkScoreHasValue({ score: request.score });
-  if (request.score && (resetsScore || blank)) {
+  if (request.score && omitsSubmittedScore(args, blank, resetsScore)) {
     const { score: _score, ...unscored } = request;
     args = { ...args, request: unscored };
   }

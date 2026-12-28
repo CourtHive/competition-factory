@@ -73,15 +73,21 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
       }
       // The other feeder can have left a pending exit behind this
       // BYE. Its player now waits here, with no award or advance.
-      const waiting = seats.length === 1 && indexed(after.view, seats[0].matchUpId);
+      const waiting = seats.map((m) => indexed(after.view, m.matchUpId)).find((m) => m?.matchUpStatus !== BYE);
       if (
         waiting &&
         !view.isTeam &&
         !view.line &&
         !waiting.winningSide &&
         waiting.sideExitProvenance &&
+        seats.every(
+          (m) =>
+            m.matchUpId === waiting.matchUpId ||
+            (m.winnerMatchUpId === waiting.matchUpId && indexed(after.view, m.matchUpId)?.matchUpStatus === BYE),
+        ) &&
         Object.keys(waiting.sideExitProvenance).length === 1 &&
-        waiting.sides?.some((s) => s.participantId && s.drawPosition !== op.drawPosition) &&
+        (waiting.sides?.some((s) => s.participantId && s.drawPosition !== op.drawPosition) ||
+          isDoubleExit(Object.values(waiting.sideExitProvenance)[0].previousMatchUpStatus)) &&
         removed.some(
           (step) =>
             step.op === 'clearMatchUpBye' &&

@@ -209,6 +209,20 @@ export function linkedAwardBlocker(request: PlanArgs['request'], view: PlanArgs[
   const source = indexed(view, request.matchUpId);
   const award = indexed(view, source?.loserMatchUpId);
   const next = indexed(view, source?.winnerMatchUpId);
+  // Both finalists have already played again. Carrying the loser's
+  // exit into that same rematch would replace the entered decision.
+  if (
+    next &&
+    next.matchUpId === award?.matchUpId &&
+    request.winningSide === source?.winningSide &&
+    request.matchUpStatus === source?.matchUpStatus &&
+    propagatesSingleExit(request) &&
+    source.sides?.length === 2 &&
+    source.sides.every((s) => s.participantId && next.sides?.some((p) => p.participantId === s.participantId))
+  ) {
+    const target = draw.structures?.find((s) => s.structureId === next.structureId);
+    if (target && enteredResult(next, target)) return { blockingMatchUpId: next.matchUpId };
+  }
   if (
     !source ||
     !award ||
