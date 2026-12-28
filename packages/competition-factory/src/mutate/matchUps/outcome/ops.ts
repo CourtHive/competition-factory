@@ -376,6 +376,8 @@ export type OutcomeOp =
     }
   | {
       op: 'setMatchUpBye';
+      /** The reasons of the exits standing here, in place of what the matchUp holds. */
+      sideReasons?: Record<number, string>;
       /** A waiting player takes their reason to the next match when the opposite seat becomes a BYE. */
       blankExitSide?: 1 | 2;
       /** The direct BYE service preserves this field; result-writer paths clear it. */
@@ -408,6 +410,8 @@ export type OutcomeOp =
     }
   | {
       op: 'clearMatchUpBye';
+      /** The reasons of the exits standing here, in place of what the matchUp holds. */
+      sideReasons?: Record<number, string>;
       /**
        * the matchUp a withdrawn BYE stood in, to be played again, announced as `removeDrawPosition-<drawPosition>`
        * with neither event nor tournament
@@ -731,11 +735,6 @@ function dropBlankExitScore(matchUp: MatchUp) {
   if (blank) delete matchUp.score;
 }
 
-function replaceSideReasons(matchUp: MatchUp, sideReasons: Record<number, string>) {
-  if (Object.keys(sideReasons).length) matchUp.sideStatusCodes = { ...sideReasons };
-  else delete matchUp.sideStatusCodes;
-}
-
 function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
   const { phase, bindResultInputs } = context;
   if (op.dualTally?.keepsDecision) return keepDualDecision(matchUp, context);
@@ -782,7 +781,6 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
     delete matchUp.matchUpStatusCode;
     matchUp.sideStatusCodes = { ...matchUp.sideStatusCodes, [sideNumber]: code };
   }
-  if (op.sideReasons) replaceSideReasons(matchUp, op.sideReasons);
   if (op.notes) Object.assign(matchUp, { notes: op.notes });
   // The ordinary phased writer applies its time after the arrival notice.
   if (ordinary) return;
@@ -1294,6 +1292,16 @@ export function applyOutcomeOps(
 }
 
 function foldOne(op: OutcomeOp, index: DrawIndex, drawDefinition: DrawDefinition, context: FoldContext): Folded {
+  const folded = foldWrite(op, index, drawDefinition, context);
+  const matchUp = 'sideReasons' in op && op.sideReasons && index.matchUps.get(op.matchUpId);
+  if (!folded.error && matchUp) {
+    if (Object.keys(op.sideReasons ?? {}).length) matchUp.sideStatusCodes = { ...op.sideReasons };
+    else delete matchUp.sideStatusCodes;
+  }
+  return folded;
+}
+
+function foldWrite(op: OutcomeOp, index: DrawIndex, drawDefinition: DrawDefinition, context: FoldContext): Folded {
   switch (op.op) {
     case 'setMatchUpResult':
     case 'setMatchUpDrawPositions':

@@ -5,12 +5,17 @@ import { indexed } from './planShared';
 // constants and types
 import type { SideExitProvenanceEntry } from '@Types/tournamentTypes';
 import type { OutcomeRequest, OutcomeView } from '../types';
+import { BYE } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
 type ResultOp = Extract<OutcomeOp, { op: 'setMatchUpResult' }>;
 type SideReasons = Record<number, string>;
 const SIDES = [1, 2] as const;
+
+type MatchUpOp = Extract<OutcomeOp, { op: 'setMatchUpResult' | 'setMatchUpBye' | 'clearMatchUpBye' }>;
+const writesMatchUp = (op: OutcomeOp): op is MatchUpOp =>
+  op.op === 'setMatchUpResult' || op.op === 'setMatchUpBye' || op.op === 'clearMatchUpBye';
 
 /**
  * A submitted reason describes a result and decides nothing. The call is planned as the same call without it
@@ -50,13 +55,14 @@ export function withCarriedReasons(
   after?: OutcomeView,
 ): OutcomeOp[] {
   if (!after) return ops;
-  const touched = new Set(ops.flatMap((op) => (op.op === 'setMatchUpResult' ? [op.matchUpId] : [])));
+  const touched = new Set(ops.flatMap((op) => (writesMatchUp(op) ? [op.matchUpId] : [])));
   touched.delete(request.matchUpId ?? '');
   const reasons = new Map<string, SideReasons>();
   for (const matchUpId of touched) {
     const matchUp = indexed(after, matchUpId);
-    if (!matchUp || !isAnyExit(matchUp.matchUpStatus)) continue;
-    const sideReasons = carriedReasons(matchUp, indexed(before, matchUpId), after);
+    if (!matchUp || (!isAnyExit(matchUp.matchUpStatus) && matchUp.matchUpStatus !== BYE)) continue;
+    // a BYE an exit passes on its way holds the receipt and no reason
+    const sideReasons = matchUp.matchUpStatus === BYE ? {} : carriedReasons(matchUp, indexed(before, matchUpId), after);
     const held = matchUp.sideStatusCodes ?? {};
     if (SIDES.some((side) => sideReasons[side] !== held[side])) reasons.set(matchUpId, sideReasons);
   }
@@ -64,8 +70,8 @@ export function withCarriedReasons(
   return ops
     .toReversed()
     .map((op): OutcomeOp => {
-      const sideReasons = op.op === 'setMatchUpResult' && reasons.get(op.matchUpId);
-      if (!sideReasons || op.op !== 'setMatchUpResult') return op;
+      const sideReasons = writesMatchUp(op) && reasons.get(op.matchUpId);
+      if (!sideReasons || !writesMatchUp(op)) return op;
       reasons.delete(op.matchUpId);
       return { ...op, sideReasons };
     })
