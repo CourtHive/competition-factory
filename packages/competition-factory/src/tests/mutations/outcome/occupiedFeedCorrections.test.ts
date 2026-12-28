@@ -34,6 +34,8 @@ import {
   OLYMPIC,
   DOUBLE_ELIMINATION,
   FEED_IN_CHAMPIONSHIP,
+  FEED_IN_CHAMPIONSHIP_TO_QF,
+  PLAYOFF,
   FIRST_ROUND_LOSER_CONSOLATION,
   FIRST_MATCH_LOSER_CONSOLATION,
   MODIFIED_FEED_IN_CHAMPIONSHIP,
@@ -486,4 +488,103 @@ it('the new default replaces the walkover on the far side of a manual bye', () =
   handBye('Consolation', 7);
   enter(source, firstDefault, true, noBye);
   expect(receiver()).toStrictEqual(corrected);
+});
+
+it('changing a double exit beside a manual bye leaves the seat and the advance alone', () => {
+  open(ADAPTIVE, SINGLES);
+  const source = id('East', 3);
+  enter(source, bothDefault, true);
+  handBye('West', 3);
+  const before = structuredClone(stored(id('West', 1, 2)));
+  enter(source, double, true);
+  expect(stored(source).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(stored(source).sideStatusCodes).toStrictEqual({ 1: 'WOWO', 2: 'WOWO' });
+  expect(place('West', 3).bye).toBe(true);
+  expect(stored(id('West', 2)).matchUpStatus).toBe(BYE);
+  expect(stored(id('West', 1, 2))).toStrictEqual(before);
+});
+
+it('an exchange through a bye leaves the walkover entered on the backdraw', () => {
+  open(DOUBLE_ELIMINATION, DOUBLES, 8, 5);
+  const source = main(2),
+    held = id('Backdraw', 2, 2);
+  enter(source, firstDefault, false);
+  enter(main(2, 2), won(2), true);
+  enter(held, loss, true, exchange);
+  const before = structuredClone(stored(held));
+  enter(source, walk, true, exchange);
+  expect(stored(source)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+  expect(stored(held)).toStrictEqual(before);
+  expect(stored(id('Backdraw', 1, 3)).drawPositions).toContain(7);
+});
+
+it('an exchanged backdraw winner returns to the main draw in their original position', () => {
+  open(DOUBLE_ELIMINATION, SINGLES, 8, 5);
+  const last = id('Backdraw', 1, 4);
+  const retired = { matchUpStatus: RETIRED, winningSide: 1, sideStatusCodes: { 2: 'RJ' } } as const;
+  enter(main(3), won(1), true);
+  enter(main(2, 2), won(1));
+  enter(main(1, 2), walk, true);
+  enter(main(1, 3), retired, true);
+  enter(id('Backdraw', 1, 3), retired, true, exchange);
+  enter(last, firstDefault, false);
+  enter(last, { matchUpStatus: WALKOVER, winningSide: 1 }, true, exchange);
+  expect(stored(last)).toMatchObject({ winningSide: 1, matchUpStatus: WALKOVER });
+  expect(stored(main(1, 4)).drawPositions).toStrictEqual([1, 5]);
+  expect(stored(main(1, 4)).matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(places('Decider').some((seat) => seat.participantId)).toBe(false);
+});
+
+it('a pending exit beside a bye takes its opponent without disturbing an entered consolation score', () => {
+  open(FEED_IN_CHAMPIONSHIP_TO_QF, SINGLES, 16, 14);
+  enter(main(2), { matchUpStatus: DOUBLE_WALKOVER }, true);
+  enter(main(5), loss, undefined, exchange);
+  enter(main(6), second, true, exchange);
+  enter(main(3, 2), walk, true);
+  enter(main(7), { matchUpStatus: WALKOVER, winningSide: 2 }, false, exchange);
+  enter(main(3), double, false, exchange);
+  const held = consolation(2, 3);
+  enter(held, won(2), true);
+  const prior = structuredClone(stored(held));
+  enter(main(4), loss, true);
+  expect(stored(main(2, 2))).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  expect(stored(main(1, 3)).drawPositions).toStrictEqual([1, 8]);
+  expect(stored(consolation(2, 2))).toMatchObject({
+    matchUpStatus: DOUBLE_WALKOVER,
+    sideStatusCodes: { 1: 'W1', 2: 'W1' },
+  });
+  expect(stored(held)).toStrictEqual(prior);
+});
+
+it('a played line in a retirement leaves the reason carried by the other team alone', () => {
+  open(PLAYOFF, TEAM, 16, 12);
+  const one = id('1-16', 5);
+  enter(one, retire, true, noBye);
+  enter(id('1-16', 2), walk, true, { ...exchange, ...noBye });
+  const held = id('9-16', 1, 2);
+  const line = defined(stored(one).tieMatchUps?.find((m) => m.collectionPosition === 2));
+  enter(line.matchUpId, won(2), false, noBye);
+  expect(stored(line.matchUpId).winningSide).toBe(2);
+  expect(stored(held).matchUpStatus).toBe(WALKOVER);
+  expect(stored(held).sideStatusCodes).toStrictEqual({ 1: 'W1' });
+});
+
+it('a backdraw winner already in the main final does not get a second place in the decider', () => {
+  open(DOUBLE_ELIMINATION, DOUBLES, 8, 5);
+  const last = id('Backdraw', 1, 4);
+  const retired = { matchUpStatus: RETIRED, winningSide: 1 } as const;
+  enter(main(2), won(2), undefined, noBye);
+  enter(main(1, 2), retired, true, noBye);
+  enter(main(2, 2), walk, false, { ...noBye, ...exchange });
+  enter(main(1, 3), won(2), true, noBye);
+  enter(id('Backdraw', 2, 2), won(2), true, { ...noBye, ...exchange });
+  enter(id('Backdraw', 1, 3), retire, undefined, noBye);
+  enter(last, won(2), true, { ...noBye, ...exchange });
+  enter(main(1, 4), won(1), true, { ...noBye, ...exchange });
+  enter(last, retired, undefined, { ...noBye, ...exchange });
+  expect(stored(last)).toMatchObject({ matchUpStatus: RETIRED, winningSide: 1 });
+  const players = places('Decider').map((seat) => seat.participantId);
+  expect(players.every(Boolean)).toBe(true);
+  expect(new Set(players).size).toBe(2);
+  expect(stored(id('Decider', 1)).matchUpStatus).toBe(TO_BE_PLAYED);
 });

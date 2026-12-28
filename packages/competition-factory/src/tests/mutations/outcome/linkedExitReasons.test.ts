@@ -126,13 +126,13 @@ it('a double exit meets a carried default in either order', () => {
 const defaulted = { winningSide: 1, matchUpStatus: DEFAULTED, sideStatusCodes: { 2: 'DM' } } as const;
 const walkoverOne = { winningSide: 1, matchUpStatus: WALKOVER, sideStatusCodes: { 2: 'W1' } } as const;
 
-function refused(name: string, outcome: MatchUpOutcome, error: unknown) {
+function refused(name: string, outcome: MatchUpOutcome, error: unknown, propagateExitStatus = true) {
   const prepared = structuredClone(storedRecord());
   const recorder = vi.spyOn(recording, 'recordWholeCall').mockClear();
   const writer = vi.spyOn(stateWriter, 'setMatchUpState').mockClear();
   const actual = playCall({
     prepared,
-    params: { drawId, matchUpId: match(name).matchUpId, outcome, propagateExitStatus: true },
+    params: { drawId, matchUpId: match(name).matchUpId, outcome, propagateExitStatus },
   });
   expect(actual.result.error).toStrictEqual(error);
   expect(storedRecord()).toStrictEqual(prepared);
@@ -364,4 +364,112 @@ it('a loser already beside a hand bye keeps that place when the other winner arr
   expect(assignments(award)[1].bye).toBe(true);
   expect(seats(final)).toStrictEqual([direct, loser]);
   expect(match(final).matchUpStatus).toBe(TO_BE_PLAYED);
+});
+
+function placeBye(name: string, drawPosition: number) {
+  const structureId = round(name).structureId;
+  expect(engine.assignDrawPositionBye({ drawId, structureId, drawPosition }).success).toBe(true);
+  expect(match(name).matchUpStatus).toBe(BYE);
+}
+
+it('a carried loss cannot enter a qualifier closed by a manual bye', () => {
+  open(SINGLES);
+  enter(first, { matchUpStatus: CANCELLED });
+  placeBye(award, 1);
+  refused(first, walkoverOne, INVALID_VALUES);
+  expect(match(first).matchUpStatus).toBe(CANCELLED);
+  expect(assignments(award)[0].bye).toBe(true);
+  expect(seats(final)).toStrictEqual([undefined, undefined]);
+});
+
+it('a different double exit cannot replace the two defaults behind a manual final bye', () => {
+  open(SINGLES);
+  enter(other, doubleDefault, false, { allowChangePropagation: true });
+  enter(first, doubleDefault, false);
+  placeBye(final, 1);
+  refused(first, doubleWalkover, INVALID_VALUES, false);
+  expect(match(first).matchUpStatus).toBe(DOUBLE_DEFAULT);
+  expect(match(award).matchUpStatus).toBe(BYE);
+  expect(assignments(final)[0].bye).toBe(true);
+});
+
+it('a default replacing two defaults occupies only the available place in the final', () => {
+  open(DOUBLES);
+  enter(first, doubleDefault, false);
+  placeBye(final, 1);
+  enter(first, { matchUpStatus: DEFAULTED, winningSide: 2 });
+  expect(seats(final)).toStrictEqual([undefined, seats(first)[1]]);
+  expect(match(final).matchUpStatus).toBe(BYE);
+  expect(match(award).matchUpStatus).toBe(DEFAULTED);
+  expect(match(award).sideStatusCodes).toStrictEqual({ 1: 'DM' });
+  expect(Object.hasOwn(match(award), 'winningSide')).toBe(false);
+});
+
+it('two empty advances leave the final bye without a player or winner', () => {
+  open(SINGLES);
+  const options = { policyDefinitions: { progression: { doubleExitPropagateBye: false } } };
+  enter(first, codedDouble, false, options);
+  placeBye(final, 1);
+  enter(other, codedDouble, true, { ...options, allowChangePropagation: true });
+  expect(match(award).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(match(final).matchUpStatus).toBe(BYE);
+  expect(seats(final)).toStrictEqual([undefined, undefined]);
+  expect(Object.hasOwn(match(final), 'winningSide')).toBe(false);
+});
+
+it('the direct winner takes the remaining place when both feeders have scores', () => {
+  open(SINGLES);
+  const options = { policyDefinitions: { progression: { doubleExitPropagateBye: false } } };
+  enter(first, codedDouble, false, options);
+  placeBye(final, 1);
+  enter(other, won(1), true, options);
+  enter(first, won(2), true, { ...options, allowChangePropagation: true });
+  expect(seats(final)).toStrictEqual([undefined, seats(first)[1]]);
+  expect(assignments(final)[0].bye).toBe(true);
+  expect(seats(award)).toContain(seats(other)[0]);
+  expect(seats(award)).toContain(seats(first)[0]);
+  expect(match(award).matchUpStatus).toBe(TO_BE_PLAYED);
+});
+
+it('an exchange preserves a double default entered in the next qualifier', () => {
+  open(SINGLES);
+  enter(first, walkover, false, { allowChangePropagation: true });
+  enter(other, walkoverOne, false);
+  enter(award, doubleDefault);
+  enter(first, { matchUpStatus: WALKOVER, winningSide: 1 }, true, { allowChangePropagation: true });
+  expect(match(award).matchUpStatus).toBe(DOUBLE_DEFAULT);
+  expect(match(award).sideStatusCodes).toStrictEqual({ 1: 'DM', 2: 'DM' });
+  expect(match(final)).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 1 });
+  expect(seats(final)[0]).toBe(seats(first)[0]);
+});
+
+it('a team reaching a double walkover keeps only the reason carried by an actual team', () => {
+  open(TEAM);
+  enter(other, codedDouble, true, { allowChangePropagation: true });
+  enter(first, walkover);
+  expect(match(award).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(match(award).sideStatusCodes).toStrictEqual({ 1: 'W1' });
+  expect(match(final)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+  expect(Object.hasOwn(match(final), 'sideStatusCodes')).toBe(false);
+});
+
+it('clearing status codes on an empty bye leaves the double exit in the feeder', () => {
+  open(SINGLES);
+  enter(first, doubleWalkover, false);
+  expect(match(award).matchUpStatus).toBe(BYE);
+  const before = decisions();
+  enter(award, clear, false, { allowChangePropagation: true });
+  expect(decisions()).toStrictEqual(before);
+});
+
+it('a carried default cannot take the place beside a final bye when the other qualifier is occupied', () => {
+  open(SINGLES);
+  enter(first, doubleDefault, false);
+  placeBye(final, 1);
+  enter(first, clear, false, { allowChangePropagation: true });
+  enter(other, retiredOne, true, { allowChangePropagation: true });
+  expect(seats(award)).toContain(seats(other)[0]);
+  refused(first, { matchUpStatus: DEFAULTED, winningSide: 2 }, INVALID_VALUES);
+  expect(assignments(final)[0].bye).toBe(true);
+  expect(match(first).matchUpStatus).toBe(TO_BE_PLAYED);
 });
