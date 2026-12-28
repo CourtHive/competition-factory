@@ -43,6 +43,7 @@ import { planOutcome } from './plan';
 import { planWrite } from './write';
 
 // constants and types
+import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
   MISSING_ASSIGNMENTS,
@@ -50,6 +51,8 @@ import {
   INVALID_VALUES,
   MISSING_DRAW_POSITION,
   INCOMPATIBLE_MATCHUP_STATUS,
+  DRAW_POSITION_ASSIGNED,
+  INVALID_MATCHUP,
 } from '@Constants/errorConditionConstants';
 import { BYE, COMPLETED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
@@ -191,7 +194,8 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
           refusedBeforeRecording =
             changedReceiptRefusal(args, view, direction, plan) ??
             heldTeamMatchRefusal(args, view) ??
-            damagedArrival(view, effective, route, direction);
+            damagedArrival(view, effective, route, direction) ??
+            crowdedArrival(dual ?? { view, route, direction, request: effective });
           if (refusedBeforeRecording) return;
           return args.writeOnCopy && recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
         },
@@ -274,6 +278,28 @@ function damagedArrival(
       };
   }
   return undefined;
+}
+
+/**
+ * An older correction can have left a match with places it cannot have: both of one feeder's, or a third. Nobody is sent
+ * on into it. What such a draw still needs is a clear, which is not asked here.
+ */
+function crowdedArrival({
+  view,
+  route,
+  direction,
+  request,
+}: Pick<DualCall, 'view' | 'route' | 'direction' | 'request'>) {
+  if ((route !== 'winner' && route !== DOUBLE_EXIT_ROUTE) || view.draw.luckyBased) return undefined;
+  const places = (matchUp?: HydratedMatchUp) => matchUp?.drawPositions?.filter(Boolean) ?? [];
+  const matchUps = view.inContextDrawMatchUps ?? [];
+  const next = indexed(view, view.targets.winnerMatchUpId);
+  const other = matchUps.find((m) => m.winnerMatchUpId === next?.matchUpId && m.matchUpId !== request.matchUpId);
+  const taken = places(next).filter((position) => places(other).includes(position));
+  if (next && other?.structureId === next.structureId && taken.length > 1) return { error: DRAW_POSITION_ASSIGNED };
+  const { loserStructureId } = view.targets;
+  const overfull = (m: HydratedMatchUp) => m.structureId === loserStructureId && places(m).length > 2;
+  return loserStructureId && direction?.loser && matchUps.some(overfull) ? { error: INVALID_MATCHUP } : undefined;
 }
 
 function conflictingArrival(

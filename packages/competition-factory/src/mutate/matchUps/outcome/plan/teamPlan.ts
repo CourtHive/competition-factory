@@ -4,6 +4,7 @@ import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
 import {
   byeDualsHoldingLineResults,
   departedTeamDuals,
@@ -341,10 +342,19 @@ export function clearedLineOps({ request, view, outerDual }: PlanArgs, drawDefin
 }
 
 /** The lines of a dual that a team has left, or that is a BYE now, lose what they held: it was between two teams. */
-export function emptiedLineOps(before: DrawDefinition, { drawDefinition, matchUpsMap }: WorkingView): OutcomeOp[] {
+export function emptiedLineOps(before: DrawDefinition, working: WorkingView): OutcomeOp[] {
+  const { drawDefinition, inContextDrawMatchUps, matchUpsMap } = working;
   const departed = departedTeamDuals({ teamsBefore: dualTeams(before), drawDefinition });
-  const duals = new Set([...departed, ...byeDualsHoldingLineResults(matchUpsMap.drawMatchUps)]);
-  return [...duals].flatMap(lineClears);
+  // an older record can hold a result beside a BYE, a team's or a player's: the match is the BYE
+  const beside = byeMatchUpsHoldingResults({ inContextDrawMatchUps, matchUpsMap });
+  const duals = new Set([...departed, ...beside, ...byeDualsHoldingLineResults(matchUpsMap.drawMatchUps)]);
+  return [
+    ...beside.flatMap(({ matchUpId }): OutcomeOp[] => [
+      { op: 'setMatchUpBye', matchUpId },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    ]),
+    ...[...duals].flatMap(lineClears),
+  ];
 }
 
 const lineClears = (dual?: MatchUp): OutcomeOp[] =>
