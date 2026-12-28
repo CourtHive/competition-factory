@@ -1433,7 +1433,10 @@ export function withdrawnClaims(
     return undefined;
   const state: Withdrawal = { draw: { drawDefinition, inContextDrawMatchUps }, lost: new Map(), ops: [], queue: [] };
   state.clearing = write?.matchUpStatus === TO_BE_PLAYED && !write.winningSide;
-  if (linkedOnly || linkedClear) state.linkedRepeat = new Map();
+  // A held winner does not hold the loser's exit. The linked
+  // withdrawal keeps reservations and releases only automatic awards.
+  const individualLoss = loserOnly && !view.isTeam && !view.line;
+  if (linkedOnly || linkedClear || individualLoss) state.linkedRepeat = new Map();
   if (linkedClear) state.deferredByes = [];
   state.clearWinner =
     linkedClear && !view.isTeam && !view.line && !!existing.winningSide && request.matchUpStatus === TO_BE_PLAYED;
