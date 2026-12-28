@@ -2,7 +2,7 @@ import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { indexed, positionsOf, scoreless } from './planShared';
 import { buildTargetIndex } from '@Query/matchUp/targetIndex';
-import { closedLoss } from './placementClaims';
+import { closedLoss, otherLossStands } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
@@ -10,7 +10,29 @@ import { holdsReasons } from '../reasons';
 import { DEFAULTED, DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import type { OutcomeView } from '../types';
+import type { OutcomeView, WinnerLoserSeat } from '../types';
+
+// An independent hand BYE and the player another loser link placed
+// beside it both stay put when this award is withdrawn.
+function keepsIndirectSeat(
+  view: OutcomeView,
+  drawDefinition: DrawDefinition,
+  award: HydratedMatchUp,
+  indirect: WinnerLoserSeat,
+  withdrawing: boolean,
+) {
+  if (indirect.matchUpId !== award.loserMatchUpId) return false;
+  if (indirect.seat?.byeFromPropagation) return true;
+  if (!withdrawing) return false;
+  if (indirect.seat?.bye) return true;
+  const receiver = indexed(view, indirect.matchUpId);
+  const { inContextDrawMatchUps } = view;
+  return (
+    receiver &&
+    inContextDrawMatchUps &&
+    otherLossStands({ drawDefinition, inContextDrawMatchUps }, award, receiver, indirect.drawPosition)
+  );
+}
 
 /** An award recorded by the source's own exit, with both original participants still
  * in place. The withdrawn seat must not already have sent either into the other structure. */
@@ -43,13 +65,7 @@ export function liveWinnerAward(
     (holdsReasons(award) && (!withdrawing || award.matchUpStatusCode || award.sideStatusCodes?.[award.winningSide]))
   )
     return undefined;
-  if (
-    indirect &&
-    (!indirect.seat?.bye ||
-      (!indirect.seat.byeFromPropagation && !withdrawing) ||
-      indirect.matchUpId !== award.loserMatchUpId)
-  )
-    return undefined;
+  if (indirect && !keepsIndirectSeat(view, drawDefinition, award, indirect, withdrawing)) return;
   const origin = award.sideExitProvenance?.[3 - award.winningSide];
   const status = source.matchUpStatus === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER;
   if (

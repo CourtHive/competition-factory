@@ -15,6 +15,9 @@ import { validateScore } from '@Scoring/analysis/validateScore';
 import { heldBeyondDoubleExit } from './plan/heldByEnteredResult';
 import { entersCarriedLoss } from './plan/pendingExit';
 import { linkedAwardBlocker } from './plan/linkedRoundResults';
+import { relabelledAward } from './plan/relabelDoubleExit';
+import { withoutReasons } from './plan/submittedReasons';
+import { planWrite } from './write';
 import { awaitedSides } from './plan/awaitedOpponent';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { definedAttributes } from '@Tools/definedAttributes';
@@ -248,6 +251,16 @@ export function blockedCorrection(request: OutcomeRequest, view: OutcomeView): R
   });
 }
 
+// Changing the exit label can leave the entered result and both of
+// its players in place. Require the same proof as the individual plan.
+function keepsEnteredResult(request: OutcomeRequest, view: OutcomeView) {
+  if (view.isTeam || view.line || !isDoubleExit(request.matchUpStatus) || !isDoubleExit(view.existing.matchUpStatus))
+    return false;
+  const outcome = withoutReasons(request) ?? request;
+  const route = chooseRoute(outcome, view);
+  return route && relabelledAward({ view, request: outcome, route, write: planWrite(outcome, view, route) });
+}
+
 /** § 2.1 (row 6's second clause), row 12, and row 9's two downstream conditions */
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
@@ -307,7 +320,12 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
   if (!view.matchUpTieId) {
     const nonDirecting = !!matchUpStatus && isNonDirectingMatchUpStatus({ matchUpStatus });
     // v1 (`checkDownstreamCompatibility`) returns `activeDownstream` and `winningSide` beside `error`, not in a context
-    if (view.activeDownstream && !winningSide && (nonDirecting || isDoubleExit(matchUpStatus)))
+    if (
+      view.activeDownstream &&
+      !winningSide &&
+      (nonDirecting || isDoubleExit(matchUpStatus)) &&
+      !keepsEnteredResult(request, view)
+    )
       return (
         blockedClear(view) ?? refuse(9, INCOMPATIBLE_MATCHUP_STATUS, { extra: { activeDownstream: true, winningSide } })
       );

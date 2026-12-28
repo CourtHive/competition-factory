@@ -1,3 +1,4 @@
+import { noScoreSubmitted } from '../noScoreSubmitted';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { indexed } from './planShared';
@@ -35,7 +36,17 @@ export function withReasons(request: OutcomeRequest, view: OutcomeView, ops: Out
 
   // the same result entered again writes nothing but its reasons
   const source = indexed(view, matchUpId);
-  if (!source || request.matchUpStatus !== source.matchUpStatus || request.score || request.matchUpFormat) return;
+  if (!source || request.matchUpStatus !== source.matchUpStatus || request.matchUpFormat) return;
+  // An empty score beside an unscored exit still leaves just its reasons to write.
+  if (
+    request.score &&
+    (view.isTeam ||
+      view.line ||
+      view.existing.scoreHasValue ||
+      !isAnyExit(request.matchUpStatus) ||
+      !noScoreSubmitted(request.score))
+  )
+    return;
   if ((request.winningSide ?? undefined) !== source.winningSide) return;
   return [asItStands(source, { statusReasons }), stamp(source), ...ops];
 }

@@ -524,6 +524,42 @@ function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number): Clai
     Object.values(match.sideExitProvenance ?? {})[0]?.sourceMatchUpId === feed.originId
   )
     return peer;
+  // A player arriving through a BYE replaces the empty arm of a double
+  // exit. Both receipts must still trace back to their own feeders.
+  if (
+    (status === DOUBLE_WALKOVER || status === DOUBLE_DEFAULT) &&
+    !match.tieMatchUps &&
+    !match.collectionId &&
+    feed.originId &&
+    feed.claim.kind === 'exit' &&
+    feed.claim.participantId &&
+    feed.feeder.matchUpStatus === BYE &&
+    feed.feeder.winnerMatchUpId === match.matchUpId &&
+    peer.kind === 'entrant'
+  ) {
+    const exits = match.sideExitProvenance;
+    const prior = exits?.[3 - side];
+    const opposite = exits?.[side];
+    if (
+      prior &&
+      opposite &&
+      (prior.previousMatchUpStatus === DOUBLE_DEFAULT || prior.previousMatchUpStatus === DOUBLE_WALKOVER) &&
+      (opposite.matchUpStatus === WALKOVER || opposite.matchUpStatus === DEFAULTED) &&
+      supportedExit(
+        draw,
+        { ...match, matchUpStatus: prior.matchUpStatus, sideExitProvenance: { [3 - side]: prior } },
+        3 - side,
+        feed.originId,
+      ) &&
+      supportedExit(
+        draw,
+        { ...match, matchUpStatus: opposite.matchUpStatus, sideExitProvenance: { [side]: opposite } },
+        side,
+        feed.originId,
+      )
+    )
+      return { kind: 'exit', status: opposite.matchUpStatus, participantId: peer.participantId };
+  }
   if (status !== DEFAULTED && status !== WALKOVER) return match.sideExitProvenance ? undefined : peer;
   // Receipts describe the seat before this placement. Sorting in a new
   // reservation can move an existing carrier to the opposite side.
