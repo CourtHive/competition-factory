@@ -2330,13 +2330,25 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
   const stays = new Set(
     open.filter((m) => relabel || (sameWinner && m.matchUpId === view.targets.winnerMatchUpId)).map((m) => m.matchUpId),
   );
+  // A withdrawn award can temporarily unseat a player farther on. Keep the
+  // entered result and score if both places survive and no exit reaches them.
+  const final = sameWinner ? args.project?.(entered.ops)?.inContextDrawMatchUps : undefined;
+  const moving = open.filter(({ matchUpId }) => {
+    const after = final?.find((m) => m.matchUpId === matchUpId);
+    const target = indexed(view, matchUpId)!;
+    if (!after || after.sideExitProvenance || after.matchUpStatus !== target.matchUpStatus) return true;
+    if (target.sides?.length !== 2 || !target.sides.every((s) => holdsPosition(after, s.participantId, s.drawPosition)))
+      return true;
+    stays.add(matchUpId);
+    return false;
+  });
   const steps = stays.size
     ? entered.ops.filter((op) => {
         if (op.op === 'setMatchUpDrawPositions') return !stays.has(op.matchUpId);
         return op.op !== 'stampUpdatedAt' || op.entity !== 'matchUp' || !stays.has(op.id);
       })
     : entered.ops;
-  const reset = open.filter(({ matchUpId }) => {
+  const reset = moving.filter(({ matchUpId }) => {
     const target = indexed(view, matchUpId)!;
     return steps.some((op) =>
       op.op === 'clearPosition'
