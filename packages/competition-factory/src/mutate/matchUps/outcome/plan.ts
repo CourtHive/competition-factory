@@ -1700,6 +1700,8 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   if (!args.route) return plan;
   // planned ops that settle clean are the call's plan; the fold that asks is the one `finalizePlan` then takes
   const needsRecording = plan.ops ? args.settles?.(plan.ops) : RECORDED_WHOLE.has(plan.abstain);
+  const released = releasesCalledOff(args) && withLinesAndLineUps(args, args.asPlayers?.());
+  if (released) return released;
   if (!needsRecording) {
     // A linked placement can lose a player without changing its draw position.
     if (plan.ops?.some((op) => op.op === 'clearPosition')) return beforeUnfinishedMatch(args, plan) ?? plan;
@@ -2258,6 +2260,17 @@ function withPointsPlayed({ request, view, write }: PlanArgs, ops: OutcomeOp[]):
 }
 
 const UNFINISHED = new Set<string | undefined>([INCOMPLETE, ABANDONED, CANCELLED, SUSPENDED]);
+
+// A team that leaves a match called off, with none of its lines played, takes that label with it.
+function releasesCalledOff({ view, write }: PlanArgs): boolean {
+  if (!view.isTeam || !view.existing.winningSide || write?.winningSide === view.existing.winningSide) return false;
+  const calledOff = (matchUpId?: string): boolean => {
+    const target = indexed(view, matchUpId);
+    if (target?.matchUpStatus === BYE) return calledOff(target.winnerMatchUpId);
+    return target?.matchUpStatus === ABANDONED || target?.matchUpStatus === CANCELLED;
+  };
+  return calledOff(view.targets.winnerMatchUpId) || calledOff(view.targets.loserMatchUpId);
+}
 
 // An unfinished match without points holds neither place. Plan on the open places,
 // but remove the label and its reason only if the players actually change.
