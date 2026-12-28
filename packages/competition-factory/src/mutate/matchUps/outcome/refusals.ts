@@ -352,6 +352,9 @@ function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal
   return undefined;
 }
 
+const clearsUndirectedLine = (request: OutcomeRequest, { line }: OutcomeView) =>
+  !!line && !line.dualWinningSide && isClearOutcome(request);
+
 /** § 2.1 (row 6's second clause), row 12, and row 9's two downstream conditions */
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
@@ -554,8 +557,9 @@ function refuseRoute(given: OutcomeRequest, view: OutcomeView): Refusal | undefi
     return refuse(6, INVALID_MATCHUP_STATUS, { info: 'matchUpStatus: ' + given.matchUpStatus });
   const route = chooseRoute(request, view);
   // a line under manual scoring (the dual's auto-calc disabled) goes to `attemptToModifyScore`, not the removal
+  // nor is a line cleared under a dual that holds no winner: the dual sent nobody on, so nothing is taken back
   if (route === 'remove-directed')
-    return view.removalMissingDrawPositions && !view.line?.autoCalcDisabled
+    return view.removalMissingDrawPositions && !view.line?.autoCalcDisabled && !clearsUndirectedLine(request, view)
       ? refuse(24, MISSING_DRAW_POSITIONS)
       : undefined;
   // a decided result turned into a double exit takes back what it directed first, through the same removal: on a
@@ -669,8 +673,11 @@ function refuseUnearnedPlace(request: OutcomeRequest, view: OutcomeView): Refusa
 function refuseLineWithoutTeams(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, score, flags } = request;
   if (!view.line?.missesTeam || flags.propagatingExit) return undefined;
-  // a retirement is play, a walkover or a default is not
-  if (matchUpStatus && EXITS.has(matchUpStatus)) return undefined;
+  // a retirement is play, a walkover or a default is not: it needs one team, whose player it is given to or against
+  if (matchUpStatus && EXITS.has(matchUpStatus)) {
+    if (!view.line.withoutTeams) return undefined;
+    return refuse(33, MISSING_ASSIGNMENTS, { info: 'a TEAM line takes no walkover or default before a team is there' });
+  }
   if (!winningSide && !checkScoreHasValue({ score })) return undefined;
   return refuse(33, MISSING_ASSIGNMENTS, { info: 'a TEAM line is played between two teams: its dual is short of one' });
 }

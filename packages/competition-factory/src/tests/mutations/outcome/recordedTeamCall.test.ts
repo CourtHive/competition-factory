@@ -524,6 +524,7 @@ function playOlder(prepared: Tournament, call: Call) {
 // Each walk is played three times per step: about 4s alone, and 16-31s under CI's coverage instrumentation, where
 // the default 30s limit timed one out with nothing wrong. The walk's length is what it tests; its limit is set to fit.
 const WALK_TIMEOUT = 120_000;
+const FLOOR = 10;
 
 describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw', () => {
   it.each(WALKS)('%s', { timeout: WALK_TIMEOUT }, (_label, drawProfile, seed) => {
@@ -552,7 +553,9 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
         expect(standing(v2.record), context).toEqual(standing(older.record));
         total.agreed += 1;
       } else if (older.succeeded) {
-        // the older writer erases a line two teams have played, or leaves it with a team that did not play it
+        // the older writer gives a line a walkover or a default before any team is there,
+        if (/ERR_MISSING_ASSIGNMENTS/.test(v2.results)) continue;
+        // erases a line two teams have played, or leaves it with a team that did not play it
         expect(v2.results, context).toMatch(/ERR_RESULTS_DOWNSTREAM|ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE/);
         tournamentEngine.setState(structuredClone(prior));
         expect(
@@ -567,11 +570,11 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       total.made += v2.made;
       if (v2.made && !v2.v1Writes) total.owned += 1;
     }
-    // Keep checking the manual lines and these clears after they move off the recorder. A walkover on a line before
-    // the opposing team arrives is planned as any line is, and is no longer among them.
-    expect(total.made + total.native).toBeGreaterThanOrEqual(14);
-    expect(total.owned + total.native).toBeGreaterThanOrEqual(15);
-    expect(total.agreed).toBeGreaterThanOrEqual(15);
+    // Keep checking the manual lines and these clears after they move off the recorder. A walkover on a line with one
+    // team there is planned as any line is, and one with no team there is refused: neither is among them any more.
+    expect(total.made + total.native).toBeGreaterThanOrEqual(FLOOR);
+    expect(total.owned + total.native).toBeGreaterThanOrEqual(FLOOR);
+    expect(total.agreed).toBeGreaterThanOrEqual(FLOOR);
   });
 });
 

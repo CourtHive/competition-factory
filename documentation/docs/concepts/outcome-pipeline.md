@@ -274,7 +274,8 @@ two participants, with one family of exceptions and one rule inside it:
 - On a line of a TEAM matchUp, switching it off lets a line be scored before its players are named. Both teams must be
   known: a win, a retirement or a score on a line of a matchUp short of a team is refused with
   `ERR_MISSING_ASSIGNMENTS`. A walkover or default is not play: with one team there it is accepted for either side,
-  for the team that is there or against a player of it who cannot play, whether or not the policy requires participants.
+  for the team that is there or against a player of it who cannot play, whether or not the policy requires participants. With
+  no team there yet it is refused, single or double, with `ERR_MISSING_ASSIGNMENTS`; a line that holds one can be cleared.
 - **A result needs a known opponent, under any policy.** While an opponent still has to come from another matchUp, a
   score, a win, a walkover, a default, a retirement or a double exit is refused with `ERR_MISSING_ASSIGNMENTS`. The
   participant who is there can be out: a walkover or default awarded to the empty side goes to whoever arrives, and one
