@@ -157,7 +157,7 @@ export function replacementAfterExit(args: PlanArgs): OutcomePlan | undefined {
     (status !== WALKOVER && status !== DEFAULTED) ||
     !request.flags.propagateExitStatus ||
     !bareResultRequest(request) ||
-    exitWriteIsV1s(request, view, write)
+    exitWriteIsV1s(request, write)
   )
     return undefined;
   const source = indexed(view, request.matchUpId);

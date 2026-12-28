@@ -447,7 +447,6 @@ export type OutcomeView = {
     /**
      * Policy codes for defaulted matches with an incomplete assignment.
      */
-    defaultProcessCodes?: boolean;
     incompleteAssignmentCodes?: string[];
     /**
      * the progression policy's `doubleExitPropagateBye` as v1 reads it (`propagatesByeOnDoubleExit`): off, a double

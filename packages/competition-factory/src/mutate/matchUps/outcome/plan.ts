@@ -123,7 +123,6 @@ import {
   seatedLineUp,
   initialRelayLineUpOps,
   dualTallyOps,
-  lineExitReason,
   lineValidToScore,
   lineUpCarry,
   withKeptLineUps,
@@ -308,7 +307,7 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Rela
   if (satisfiedDoubleExit(view, request, route)) return undefined;
   // a line's double exit sent nobody anywhere
   if (route === 'winner' && isDoubleExit(existing.matchUpStatus))
-    return view.line ? lineExitReason(view, write) : givenWinnerReason(args);
+    return view.line ? undefined : givenWinnerReason(args);
   if (route === CLEAR_SCORE && isDoubleExit(existing.matchUpStatus))
     return write?.matchUpStatus === TO_BE_PLAYED &&
       !direction &&
@@ -316,17 +315,17 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Rela
       ? undefined
       : 'exit';
   // a line's own exit is written where it stands, whatever its dual has directed
-  if (view.line && route === APPLY_VALUES) return lineExitReason(view, write);
+  if (view.line && route === APPLY_VALUES) return undefined;
   if (clearedSingleExit(view, route, write)) return undefined;
   if (correctedSingleExit(args)) return undefined;
   if (route === APPLY_VALUES || route === 'swap' || retirementInPlace(args)) return relabelDecision(args);
   // a TEAM line's own single exit: the line directs nothing of the draw's; v1 writes it as a line result, and what
   // it does to the dual is the dual's own call (`decidingLineOps`, `undecidingLineOps`)
-  if (view.line) return lineExitReason(view, write);
+  if (view.line) return undefined;
   if (route !== 'winner' || !write?.winningSide || !SINGLE_EXITS.has(write.matchUpStatus)) return 'exit';
   if (request.matchUpStatus !== write.matchUpStatus) return 'exit';
   if (!openForSingleExit(args)) return 'exit';
-  if (exitWriteIsV1s(request, view, write)) return 'exit';
+  if (exitWriteIsV1s(request, write)) return 'exit';
   const loser = direction?.loser;
   // a final's exit that does not propagate is directed into its Decider as a played result is (BATCH 1, A2); one that
   // would propagate puts every settle pass in reach (`predictSettleWork`), and stays v1's
@@ -411,10 +410,9 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   // planWithReasons already tried this result without the submitted reasons.
   // Reasons describe a placement. They cannot make a failed placement possible.
   if (request.statusReasons?.input.submitted) return 'status-codes';
-  if (view.line?.autoCalcDisabled) return lineExitReason(view, write);
+  if (view.line?.autoCalcDisabled) return undefined;
   // a TEAM line's double exit (`only-score`), written as it stands: it directs nothing of its own, its targets being
-  // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
-  // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
+  // its dual's, and its dual is tallied without it.
   if (view.line && isDoubleExit(request.matchUpStatus)) return undefined;
   if (!request.winningSide && unawardedExit(args)) return undefined;
   if (unstampedTeamExit(args)) return 'exit';
@@ -2637,43 +2635,22 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
     : { ops: ordered, shape: args.route === APPLY_VALUES ? 'local' : plan.shape };
 }
 
-// With both assignments empty no participant can travel along either edge.
-// A default can still carry codes supplied by the scoring policy.
+// With both places unassigned no participant can travel along either edge.
 function unassignedDefault(args: PlanArgs) {
   const { view, request, write, route } = args;
-  const codes = view.draw.incompleteAssignmentCodes;
   const { targets, existing } = view;
-  if (
-    !Array.isArray(codes) ||
-    view.isTeam ||
-    view.line ||
-    !write ||
-    !view.draw.standsAlone ||
-    view.group ||
-    targets.winnerLink ||
-    targets.loserMatchUpId ||
-    targets.sideParticipantIds[1] ||
-    targets.sideParticipantIds[2] ||
-    existing.hasSideExitProvenance ||
-    !bareResultRequest(request)
-  )
+  const { 1: first, 2: second } = targets.sideParticipantIds;
+  if (first || second || view.isTeam || view.line || view.group || !view.draw.standsAlone || !write) return;
+  if (targets.winnerLink || targets.loserMatchUpId || existing.hasSideExitProvenance || !bareResultRequest(request))
     return;
   const source = indexed(view, request.matchUpId);
   const next = indexed(view, targets.winnerMatchUpId);
   if (!source || next?.drawPositions?.some((p) => p && source.drawPositions?.includes(p))) return;
-  const current = source.processCodes;
-  const entering = route === 'winner' && write.matchUpStatus === DEFAULTED && existing.matchUpStatus === TO_BE_PLAYED;
-  const reopening =
-    route === REMOVE_DIRECTED && write.matchUpStatus === TO_BE_PLAYED && existing.matchUpStatus === DEFAULTED;
-  if (!entering && !reopening) return;
-  const processCodes = entering ? [...new Set([...(current ?? []), ...codes])] : current?.slice();
-  if (reopening && processCodes) {
-    for (const code of codes) {
-      const index = code ? processCodes.lastIndexOf(code) : -1;
-      if (index >= 0) processCodes.splice(index, 1);
-    }
-  }
-  return firstResultProgram({ ...args, write: { ...write, processCodes } }, [], entering ? 'direction' : 'local');
+  const statuses = [existing.matchUpStatus, write.matchUpStatus];
+  if (route === 'winner' && statuses[0] === TO_BE_PLAYED && statuses[1] === DEFAULTED)
+    return firstResultProgram(args, [], 'direction');
+  const reopened = route === REMOVE_DIRECTED && statuses[0] === DEFAULTED && statuses[1] === TO_BE_PLAYED;
+  return reopened ? firstResultProgram(args, [], 'local') : undefined;
 }
 
 function standingReentry(args: PlanArgs) {
@@ -3406,8 +3383,7 @@ function pendingExitPlan(args: PlanArgs): OutcomePlan {
     convertedShapeReason(args) ||
     scheduleReason(args) ||
     notesReason(request, view, args.route) ||
-    (request.statusReasons?.input.submitted && view.isTeam) ||
-    (request.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes);
+    (request.statusReasons?.input.submitted && view.isTeam);
   const ops = walled || !drawDefinition ? undefined : pendingExitOps(args, drawDefinition);
   // with exit propagation on, v1 reaches the same write through `directParticipants`, whose return carries a context
   return ops ? { ops, shape: request.flags.propagateExitStatus ? 'direction' : 'local' } : { abstain: 'exit' };
@@ -3762,7 +3738,6 @@ function ownResultOps(
     returnsQualifierRemoved(args),
   );
   const result = ops[0];
-  if (result.op === 'setMatchUpResult' && write.processCodes) result.processCodes = write.processCodes;
   reportStandingsLinks(args, result);
   lineResult(result, view.line);
   if (view.line) dropsLineScore(result);

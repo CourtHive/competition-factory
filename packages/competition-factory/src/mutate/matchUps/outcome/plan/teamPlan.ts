@@ -63,18 +63,6 @@ import type {
  */
 
 /**
- * a TEAM line's own single exit (WALKOVER, DEFAULTED, RETIRED), deciding its dual (`winner`) or un-deciding a dual
- * decided before (`line-score`: its lines, with this one, project no winner). The line is written as v1 writes a line
- * result, with the exit's status and its winner; nothing of the draw is directed by a line, and the dual's part is the
- * dual's own call. Only a fresh line's single exit reaches here: a line's exit cleared or corrected is read before
- * (`clearedSingleExit`, `correctedSingleExit`), and `teamReason` keeps v1's every line not to be played. Stays v1's: a
- * DEFAULTED under a scoring policy's process codes (v1 writes the codes on the line).
- */
-export function lineExitReason(view: OutcomeView, write?: MatchUpWrite): AbstainReason | undefined {
-  return write?.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes ? 'exit' : undefined;
-}
-
-/**
  * a TEAM call is v1's but for its owned shape: a line's first result (scored, a winner alone, a single exit:
  * WALKOVER, DEFAULTED, RETIRED, or a double exit written as it stands), whose dual's tally follows from it. v1 writes the
  * line, then `updateTieMatchUpScore` writes the dual through `modifyMatchUpScore`: the sides it
@@ -112,11 +100,9 @@ export function teamReason({
   }
   if (!view.isTeam && !view.line && !view.matchUpTieId && !view.existing.collectionId) return undefined;
   if (view.isTeam && !view.line) return dualCallReason(view, route, request, drawDefinition);
-  const { line, existing } = view;
+  const { line } = view;
   // a line's result with a winner, or its double exit (written as it stands, `only-score`, its dual tallied without it)
   if (!line || view.isTeam) return 'team';
-  // A default can have put the scoring policy's process codes on the line. They leave with it.
-  if (existing.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes) return 'team';
   if (line.autoCalcDisabled) return manualLineReason(view, request, route, dual);
   // a line's result removed, or a line cleared: v1 clears it and re-reads its dual's tally (`removeDirectedParticipants`)
   const removing = route === REMOVE_DIRECTED || route === CLEAR_SCORE;

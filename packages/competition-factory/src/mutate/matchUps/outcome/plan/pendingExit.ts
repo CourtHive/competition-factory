@@ -109,10 +109,7 @@ export function unawardedExit({ request, route, view, write, direction }: PlanAr
   if (!write || direction || request.flags.propagatingExit || request.winningSide || write.winningSide) return false;
   if (existing.score || !noScoreSubmitted(request.score)) return false;
   const status = write.matchUpStatus;
-  return (
-    request.matchUpStatus === status &&
-    (status === WALKOVER || (status === DEFAULTED && !view.draw.defaultProcessCodes))
-  );
+  return request.matchUpStatus === status && (status === WALKOVER || status === DEFAULTED);
 }
 
 function pendingKey(

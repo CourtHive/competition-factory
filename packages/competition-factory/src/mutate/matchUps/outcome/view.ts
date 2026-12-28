@@ -2349,9 +2349,6 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
         !!matchUp.winningSide &&
         !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers,
       incompleteAssignmentCodes: appliedPolicies?.[POLICY_TYPE_SCORING]?.processCodes?.incompleteAssignmentsOnDefault,
-      defaultProcessCodes: Array.isArray(
-        appliedPolicies?.[POLICY_TYPE_SCORING]?.processCodes?.incompleteAssignmentsOnDefault,
-      ),
       teamRoundRobin: !!(matchUp.tieMatchUps && !matchUp.roundPosition && inContextMatchUp?.containerStructureId),
       includesBye: !!matchUp.drawPositions?.some((position) =>
         allAssignments.some((assignment) => assignment.bye && assignment.drawPosition === position),

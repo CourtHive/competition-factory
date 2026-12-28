@@ -396,7 +396,7 @@ export function correctedSingleExit(args: ExitReasonArgs): boolean {
   const { existing } = view;
   if (route !== 'winner' || !existing.winningSide || !directedBothSides(view, write)) return false;
   if (withdrawsCarriedExit(args) && SINGLE_EXITS.has(write.matchUpStatus)) return false;
-  if (exitWriteIsV1s(request, view, write)) return false;
+  if (exitWriteIsV1s(request, write)) return false;
   if (directsElsewhere(direction)) return false;
   const loser = direction?.loser;
   // the same winner relabelled an exit its loser carries across their link: the carry lands where they stand
@@ -435,7 +435,7 @@ const withdrawsCarriedExit = (args: ExitReasonArgs): boolean =>
 export function relabelledExit(args: ExitReasonArgs): boolean | 'project' {
   const { request, view, write, direction, route } = args;
   const previous = view.existing.winningSide;
-  if (!previous || !directedBothSides(view, write) || exitWriteIsV1s(request, view, write)) return false;
+  if (!previous || !directedBothSides(view, write) || exitWriteIsV1s(request, write)) return false;
   if ((route === 'swap') !== (write.winningSide !== previous)) return false;
   if (directsElsewhere(direction) || (direction?.winner && route !== 'swap')) return false;
   if (heldCarryCorrectionOps(args)) return true;

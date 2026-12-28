@@ -1,5 +1,6 @@
 import { validMatchUps } from '@Validators/validMatchUp';
 import { enteredFrom } from './plan/heldByEnteredResult';
+import { withDefaultCodes } from './plan/defaultCodes';
 
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
 import { arrivedLineUpOps, keptLineUpOps, reopenedTallyOps, storedSide, strandedPlayedLine } from './plan/teamPlan';
@@ -113,6 +114,12 @@ function planWithReasons(args: BuildViewArgs, view: OutcomeView, composing?: Pic
   return ops && { ...call, outcome: { ...call.outcome, ops } };
 }
 
+/** A plan of the call's own, with the codes a scoring policy names for a default. */
+function withPolicyCodes(rebuild: RebuildView, view: OutcomeView, outcome: OutcomePlan, route?: Route): OutcomePlan {
+  if (!outcome.ops || outcome.recordedResult || !route || !view.draw.incompleteAssignmentCodes) return outcome;
+  return { ...outcome, ops: withDefaultCodes(view, outcome.ops, rebuild(outcome.ops, route)?.view) };
+}
+
 function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanArgs, 'outerDual'>) {
   // v1's refusal of the call on a copy, where the recorder ran it whole and v1 refused
   let refusedOnCopy: ResultType | undefined;
@@ -200,6 +207,7 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   if (allowed.ops)
     outcome =
       folded && 'ops' in folded && !folded.sites.length ? { ...allowed, ops: folded.ops } : { abstain: 'settle' };
+  outcome = withPolicyCodes(rebuildView(args, view, effective), view, outcome, route);
   // The ordered phases cover the result and arrival only. A ratings update
   // must share the result's captured instant with the draw notice it issues.
   const phases =

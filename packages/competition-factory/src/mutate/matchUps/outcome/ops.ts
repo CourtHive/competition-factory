@@ -745,7 +745,8 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   const dualBefore = dualResultBefore(matchUp, op, context);
   const ordinary = phase === 'ordinary-result';
   applyExitReceipt(matchUp, op);
-  if (op.processCodes) matchUp.processCodes = [...op.processCodes];
+  if (op.processCodes?.length) matchUp.processCodes = [...op.processCodes];
+  else if (op.processCodes) delete matchUp.processCodes;
   if (op.disableAutoCalc !== undefined)
     setFirstClassOrExtension({
       element: matchUp,
