@@ -323,13 +323,8 @@ function closedFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undef
   const target = indexed(view, loserMatchUpId);
   if (!target?.hasFedDrawPosition || target.matchUpStatus !== BYE || !target.winnerMatchUpId) return;
   const loss = planDirection(request, view, 'winner')?.loser;
-  if (!loss?.arrives || loss.matchUpId !== target.matchUpId) return;
-  if (
-    !view.inContextDrawMatchUps?.some(
-      (m) => m.structureId === target.structureId && m.winnerMatchUpId === target.matchUpId,
-    )
-  )
-    return;
+  // A double exit can leave a winner with no loser to send.
+  if (!loss?.arrives) return;
   return refuse(5, INVALID_VALUES, {
     info: `A hand-placed BYE at draw position ${position} blocks the losing ${view.isTeam ? 'team' : 'player'}'s exit into matchUp ${target.matchUpId}.`,
   });
