@@ -1754,6 +1754,11 @@ export function priorExitArrivals(args: PlanArgs, ops: OutcomeOp[]) {
     return tail && [...prefix, ...tail];
   }
   if (view.isTeam || view.line) return;
+  return remainingExitArrival(args, ops, working);
+}
+
+function remainingExitArrival(args: PlanArgs, ops: OutcomeOp[], working: ClaimDraw) {
+  const { view } = args;
   // Removing one exit from a BYE leaves the other player's exit
   // standing one round on, even where only its receipt was retained.
   for (const feeder of working.inContextDrawMatchUps) {
@@ -1801,6 +1806,19 @@ function retainsFirstMatchBye({ corrected, view }: PlanArgs) {
     firstMatchBye(corrected) &&
     doubleExitKeepsFirstMatchBye(corrected) &&
     view.targets.loserTargetSeat?.bye
+  );
+}
+
+function acceptsDoubleExit(view: OutcomeView, loser: HydratedMatchUp) {
+  // A double exit supplies no player for a seat closed independently.
+  return (
+    view.isTeam ||
+    (!view.draw.propagatesByeOnDoubleExit &&
+      !loser.hasFedDrawPosition &&
+      !loser.sideExitProvenance &&
+      !loser.sides?.some((s) => s.participantId)) ||
+    !view.targets.loserTargetSeat?.bye ||
+    view.targets.loserTargetSeat.byeFromPropagation
   );
 }
 
@@ -1853,14 +1871,7 @@ export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined 
   if (
     edges.loserMatchUp &&
     !retainsFirstMatchBye(args) &&
-    // A double exit supplies no player for a seat closed independently.
-    (view.isTeam ||
-      (!view.draw.propagatesByeOnDoubleExit &&
-        !edges.loserMatchUp.hasFedDrawPosition &&
-        !edges.loserMatchUp.sideExitProvenance &&
-        !edges.loserMatchUp.sides?.some((s) => s.participantId)) ||
-      !view.targets.loserTargetSeat?.bye ||
-      view.targets.loserTargetSeat.byeFromPropagation) &&
+    acceptsDoubleExit(view, edges.loserMatchUp) &&
     (view.isTeam || !otherLossStands(draw, feeder, edges.loserMatchUp, edges.loserTargetDrawPosition))
   ) {
     if (!edges.loserTargetDrawPosition) return undefined;
