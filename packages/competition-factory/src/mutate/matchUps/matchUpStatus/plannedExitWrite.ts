@@ -10,7 +10,6 @@ import type { ExitWriter } from '@Mutate/matchUps/drawPositions/progressExitStat
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 import type { CallStatusReasons } from './sideStatusCodes';
 import { MATCHUP_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { SUCCESS } from '@Constants/resultConstants';
 
 /**
  * AN EXIT THAT ARRIVES WITH ITS PLAYER, recorded on the matchUp they reach. With nobody opposite it waits there and
@@ -61,6 +60,6 @@ export const plannedExitWrite: ExitWriter = (params) => {
 
   const tournamentRecords = tournamentRecord ? { [tournamentRecord.tournamentId]: tournamentRecord } : {};
   const decided = decideOutcomeV2({ ...args, tournamentRecords });
-  if (decided.owned) return { ...SUCCESS, ...decided.owned };
-  return decided.refused ?? setMatchUpState(params);
+  // an owned plan can still be refused at the write, so its own answer is passed on
+  return decided.owned ?? decided.refused ?? setMatchUpState(params);
 };
