@@ -7,6 +7,7 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { COMPLETED, DEFAULTED, DOUBLE_WALKOVER, IN_PROGRESS, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
@@ -126,3 +127,34 @@ it.each(DRAW_TYPES.flatMap((drawType) => ([WALKOVER, DOUBLE_WALKOVER] as const).
     expect(all().find((m) => m.matchUpId === matchUpId)?.matchUpStatus).toBe(line);
   },
 );
+
+it.each(
+  DRAW_TYPES.flatMap((drawType) => [
+    { drawType, line: { ...won, winningSide: 1 } as MatchUpOutcome, refused: true },
+    { drawType, line: { matchUpStatus: DOUBLE_WALKOVER } as MatchUpOutcome, refused: false },
+  ]),
+)('$drawType: an exit entered again is not carried over a line somebody won: refused $refused', (each) => {
+  const { drawType, line, refused } = each;
+  draw(drawType);
+  const exit = { matchUpStatus: WALKOVER, winningSide: 1 } as const;
+  for (const position of [1, 2]) enter(main(1, position).matchUpId, exit, false);
+  const losers = [1, 2].map((position) => defined(main(1, position).sides?.[1].participantId));
+  const meeting = defined(
+    all().find((m) => m.tieMatchUps && losers.every((loser) => m.sides?.some((side) => side.participantId === loser))),
+  );
+  enter(defined(meeting.tieMatchUps)[0].matchUpId, line, false);
+  const before = structuredClone(engine.getTournament().tournamentRecord);
+  const result = engine.setMatchUpStatus({
+    matchUpId: main(1, 1).matchUpId,
+    propagateExitStatus: true,
+    outcome: exit,
+    drawId,
+  });
+  if (refused) {
+    expect(result.error).toEqual(CANNOT_CHANGE_OUTCOME);
+    expect(engine.getTournament().tournamentRecord).toEqual(before);
+  } else {
+    expect(result.success).toBe(true);
+    expect(all().find((m) => m.matchUpId === meeting.matchUpId)?.matchUpStatus).toBe(WALKOVER);
+  }
+});

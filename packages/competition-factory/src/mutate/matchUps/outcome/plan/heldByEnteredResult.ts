@@ -87,12 +87,27 @@ export function heldByWithdrawnAward(request: OutcomeRequest, view: OutcomeView)
   return enteredFrom(view, indexed(view, match.winnerMatchUpId));
 }
 
+/** The match of two teams, with a line one of them has won, that an exit would now decide over it. */
+function carriedOverPlayedLine({ matchUpId }: OutcomeRequest, view: OutcomeView, after: MatchUp[]) {
+  const exits = new Set(after.flatMap((m) => (isAnyExit(m.matchUpStatus) ? [m.matchUpId] : [])));
+  return view.inContextDrawMatchUps?.find(
+    (matchUp) =>
+      matchUp.matchUpId !== matchUpId &&
+      matchUp.matchUpStatus === IN_PROGRESS &&
+      exits.has(matchUp.matchUpId) &&
+      matchUp.tieMatchUps?.some((line) => line.winningSide) &&
+      heldByPlayedLine(matchUp),
+  )?.matchUpId;
+}
+
 /**
  * AN ENTERED RESULT FURTHER ON HOLDS THOSE WHO ARE IN IT. A corrected result can owe a change there: the exit it had
  * carried on taken back, or a new one carried on. Where such a result stands in the way the plan leaves the draw beyond as
  * it was, and the matchUp that holds it is returned, for the correction to be refused until that result is cleared.
  */
 export function heldByEnteredResult(request: OutcomeRequest, view: OutcomeView, after: MatchUp[]): string | undefined {
+  const carriedOver = view.isTeam && carriedOverPlayedLine(request, view, after);
+  if (carriedOver) return carriedOver;
   const sourceMatchUpId = view.line ? view.matchUpTieId : request.matchUpId;
   const source = indexed(view, sourceMatchUpId);
   const status = after.find((m) => m.matchUpId === sourceMatchUpId)?.matchUpStatus;
