@@ -482,6 +482,7 @@ import type { getPublishState } from '@Query/publishing/getPublishState';
 import type { getSeasonMovement } from '@Query/season/getSeasonMovement';
 import type { generateCourts } from '@Generators/venues/generateCourts';
 import type { addOnlineResource } from '@Mutate/base/addOnlineResource';
+import type { setMatchUpNotes } from '@Mutate/matchUps/setMatchUpNotes';
 import type { unPublishEvent } from '@Mutate/publishing/unPublishEvent';
 import type { getEvaluations } from '@Query/officiating/getEvaluations';
 import type { parseScoreString } from '@Scoring/parse/parseScoreString';
@@ -1222,6 +1223,7 @@ export interface MethodSignatures {
   setMatchUpDailyLimits: EngineMethod<typeof setMatchUpDailyLimits>;
   setMatchUpFormat: EngineMethod<typeof setMatchUpFormat>;
   setMatchUpHomeParticipantId: EngineMethod<typeof setMatchUpHomeParticipantId>;
+  setMatchUpNotes: EngineMethod<typeof setMatchUpNotes>;
   setMatchUpScheduleLock: EngineMethod<typeof setMatchUpScheduleLock>;
   setMatchUpStatus: EngineMethod<typeof setMatchUpStatus>;
   setOrderOfFinish: EngineMethod<typeof setOrderOfFinish>;

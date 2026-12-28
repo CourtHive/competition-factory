@@ -1237,6 +1237,27 @@ engine.setMatchUpFormat({
 
 ---
 
+## setMatchUpNotes
+
+Writes, replaces or removes the `notes` of a `matchUp`, of a TEAM `matchUp` or one of its lines, or of a BYE. Nothing
+else changes: the result, the status and everything they sent on in the draw stay as they are. Announced with
+`MODIFY_MATCHUP`; the text that is already there is accepted and announces nothing.
+
+```ts
+engine.setMatchUpNotes({
+  notes: 'Played before the final was corrected: 6-3 6-3', // required - '' or null removes the notes
+  matchUpId, // required
+  drawId, // required
+});
+```
+
+Notes are for those who run the event. Reads with `usePublishState: true` leave the notes of matchUps out.
+
+[`setMatchUpStatus`](#setmatchupstatus) also takes `notes`, to store them together with a result. Without an outcome
+that call takes the result away, so use `setMatchUpNotes` for a note alone.
+
+---
+
 ## setMatchUpState
 
 **Removed in 8.0.0.** This was the internal state writer behind [`setMatchUpStatus`](#setmatchupstatus), and called
