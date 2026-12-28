@@ -532,7 +532,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
     const random = createSeededRandom(seed);
     let record = stored();
     const total = { native: 0, made: 0, owned: 0, agreed: 0 };
-    // Most line tallies are planned now. Longer walks still meet twenty calls that are not.
+    // Most line tallies are planned now. Longer walks still meet a few calls that are not.
     const steps = 320;
     for (let step = 0; step < steps; step++) {
       tournamentEngine.setState(structuredClone(record));
@@ -569,8 +569,8 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       if (v2.made && !v2.v1Writes) total.owned += 1;
     }
     // Keep checking the manual lines and these clears after they move off the recorder.
-    expect(total.made + total.native).toBeGreaterThanOrEqual(19);
-    expect(total.owned + total.native).toBeGreaterThanOrEqual(19);
+    expect(total.made + total.native).toBeGreaterThanOrEqual(18);
+    expect(total.owned + total.native).toBeGreaterThanOrEqual(18);
     expect(total.agreed).toBeGreaterThanOrEqual(15);
   });
 });

@@ -351,11 +351,14 @@ function plannedAsPlayers(
       request,
     };
     const { outcome } = planSubmitted(next, buildOutcomeView(next));
-    // lines played in another match hold its teams, which this draw does not show
+    // Lines played in another match hold its teams, which this draw does not show. Their opponent can still come;
+    // no exit can be carried over the lines.
     const begun = args.matchUpsMap?.drawMatchUps.filter(({ tieMatchUps }) => linesInPlay(tieMatchUps)) ?? [];
     const held = new Set(begun.map((matchUp) => matchUp.matchUpId).filter((id) => id !== request.matchUpId));
-    const reaches = outcome?.ops?.some((op) => 'matchUpId' in op && !!op.matchUpId && held.has(op.matchUpId));
-    return reaches ? undefined : outcome;
+    const reaches = outcome?.ops?.some((op) => op.op === 'setMatchUpResult' && held.has(op.matchUpId));
+    if (reaches || !outcome?.ops) return reaches ? undefined : outcome;
+    // more is still added to this plan, and the clean-up at its end follows from the whole
+    return { ...outcome, ops: outcome.ops.filter(({ op }) => op !== 'clearMatchUpScoredTime') };
   };
 }
 
