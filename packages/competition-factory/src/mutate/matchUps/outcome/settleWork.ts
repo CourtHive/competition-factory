@@ -66,7 +66,7 @@ export type SettleSite =
 export const PREDICTED_CALL = '(call)';
 
 // A hand BYE closes one of the two linked places. When the other
-// already belongs to a winner, a second winner has no vacant seat.
+// already belongs to either feeder, a late winner has no vacant seat.
 function filledBesideBye(draw: DrawDefinition, target: HydratedMatchUp, matches: HydratedMatchUp[]) {
   if (target.matchUpStatus !== BYE || target.roundNumber !== 1) return false;
   const structure = draw.structures?.find((s) => s.structureId === target.structureId);
@@ -75,12 +75,12 @@ function filledBesideBye(draw: DrawDefinition, target: HydratedMatchUp, matches:
   const occupant = seats.find((s) => s.participantId)?.participantId;
   return (
     occupant &&
-    matches.some(
-      (m) =>
-        m.winnerMatchUpId === target.matchUpId &&
-        m.winningSide &&
-        m.sides?.some((s) => s.sideNumber === m.winningSide && s.participantId === occupant),
-    )
+    matches.some((m) => {
+      if (!m.winningSide) return false;
+      const side = m.sides?.find((s) => s.participantId === occupant)?.sideNumber;
+      if (!side) return false;
+      return (side === m.winningSide ? m.winnerMatchUpId : m.loserMatchUpId) === target.matchUpId;
+    })
   );
 }
 

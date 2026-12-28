@@ -325,3 +325,22 @@ it.each([DOUBLES, TEAM] as const)('%s cannot score a final once the award that s
     expect(checkFinal()).toStrictEqual(corrected);
   }
 });
+
+it('a loser already beside a hand bye keeps that place when the other winner arrives', () => {
+  open(DOUBLES);
+  const policyDefinitions = { progression: { doubleExitPropagateBye: false } };
+  const options = { policyDefinitions };
+  enter(first, codedDouble, false, options);
+  const structureId = round(award).structureId;
+  expect(engine.assignDrawPositionBye({ drawId, structureId, drawPosition: 2 }).success).toBe(true);
+  enter(first, won(1), false, options);
+  const [direct, loser] = seats(first);
+  expect(seats(award)).toStrictEqual([loser, undefined]);
+  expect(seats(final)).toStrictEqual([direct, loser]);
+  enter(other, retiredOne, true, options);
+  expect(match(award).matchUpStatus).toBe(BYE);
+  expect(seats(award)).toStrictEqual([loser, undefined]);
+  expect(assignments(award)[1].bye).toBe(true);
+  expect(seats(final)).toStrictEqual([direct, loser]);
+  expect(match(final).matchUpStatus).toBe(TO_BE_PLAYED);
+});
