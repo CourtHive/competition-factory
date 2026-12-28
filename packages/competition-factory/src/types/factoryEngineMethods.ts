@@ -717,6 +717,7 @@ export type FactoryEngineMethod =
   | 'setMatchUpDailyLimits'
   | 'setMatchUpFormat'
   | 'setMatchUpHomeParticipantId'
+  | 'setMatchUpNotes'
   | 'setMatchUpScheduleLock'
   | 'setMatchUpState'
   | 'setMatchUpStatus'
@@ -1539,6 +1540,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'setMatchUpDailyLimits',
   'setMatchUpFormat',
   'setMatchUpHomeParticipantId',
+  'setMatchUpNotes',
   'setMatchUpScheduleLock',
   'setMatchUpState',
   'setMatchUpStatus',
