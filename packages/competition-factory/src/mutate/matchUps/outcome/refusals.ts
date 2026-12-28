@@ -356,8 +356,16 @@ function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
   const { participants } = view;
+  // A walkover or a default on a line is given to a player of a team that is there, or against one. The team opposite
+  // may still have to come, whatever the scoring policy requires.
+  const lineExit =
+    !!view.line?.missesTeam &&
+    !view.line.withoutTeams &&
+    !!matchUpStatus &&
+    EXITS.has(matchUpStatus) &&
+    !isDoubleExit(matchUpStatus);
 
-  if (participants.requireForScoring) {
+  if (participants.requireForScoring && !lineExit) {
     const exitWithOne =
       !!matchUpStatus &&
       EXITS.has(matchUpStatus) &&
@@ -378,7 +386,7 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
     return refuse(6, INVALID_MATCHUP_STATUS, resultOppositeAByeDetail({ matchUpStatus, winningSide }));
 
   // row 33: a TEAM line won by a side of its dual that holds no team (v1's `checkParticipants` caller asks it next)
-  if (participants.requireForScoring && !flags.propagatingExit && view.line?.winnerSeatEmpty)
+  if (participants.requireForScoring && !flags.propagatingExit && view.line?.winnerSeatEmpty && !lineExit)
     return refuse(33, MISSING_ASSIGNMENTS, lineWinnerSeatEmptyDetail(winningSide));
 
   const blocked = refuseLinkedChange(request, view);

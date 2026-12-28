@@ -119,7 +119,6 @@ import {
   arrivedLineUpOps,
   calledOffPointsOps,
   leavesDualAlone,
-  recordsLineAlone,
   dualLineUpOps,
   seatedLineUp,
   initialRelayLineUpOps,
@@ -3906,7 +3905,8 @@ function recordsPendingExit({ request, view }: PlanArgs): boolean {
   return (
     !flags.propagatingExit &&
     !!winningSide &&
-    !recordsLineAlone(view) &&
+    // the award that waits belongs to a match; a line is scored as a line, and its dual tallies it
+    !view.line &&
     (matchUpStatus === WALKOVER || matchUpStatus === DEFAULTED) &&
     view.participants.count === 1 &&
     (view.participants.exitAwardable || waitsForOtherLoser(view, request))

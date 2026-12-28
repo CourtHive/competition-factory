@@ -567,8 +567,9 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       total.made += v2.made;
       if (v2.made && !v2.v1Writes) total.owned += 1;
     }
-    // Keep checking the manual lines and these clears after they move off the recorder.
-    expect(total.made + total.native).toBeGreaterThanOrEqual(15);
+    // Keep checking the manual lines and these clears after they move off the recorder. A walkover on a line before
+    // the opposing team arrives is planned as any line is, and is no longer among them.
+    expect(total.made + total.native).toBeGreaterThanOrEqual(14);
     expect(total.owned + total.native).toBeGreaterThanOrEqual(15);
     expect(total.agreed).toBeGreaterThanOrEqual(15);
   });

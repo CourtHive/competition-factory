@@ -2428,6 +2428,7 @@ function lineViewOf({
         projectsByeWinner: !autoCalcDisabled && projectsByeWinner,
         winnerSeatEmpty: lineWinnerSeatEmpty({ dualMatchUp, winningSide: request.winningSide }),
         missesTeam: lineMissesTeam(dualMatchUp),
+        withoutTeams: [1, 2].every((winningSide) => lineWinnerSeatEmpty({ dualMatchUp, winningSide })),
         projectedWinningSide: keepsDualDecision ? dualMatchUp.winningSide : projectedWinningSide,
         dualMatchUpId: matchUpTieId,
         dualMatchUpStatus: dualMatchUp.matchUpStatus,

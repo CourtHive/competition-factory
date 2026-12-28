@@ -185,6 +185,8 @@ export type OutcomeView = {
     winnerSeatEmpty?: boolean;
     /** the dual is short of a team: no play on the line, whatever the scoring policy requires */
     missesTeam?: boolean;
+    /** the dual holds no team at all: nobody is there to be walked over or defaulted */
+    withoutTeams?: boolean;
     dualMatchUpId: string;
     dualMatchUpStatus?: MatchUpStatusUnion;
     dualWinningSide?: number;
