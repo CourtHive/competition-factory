@@ -2278,12 +2278,20 @@ function beforeUnfinishedMatch(
   { view, request, write, step, settles }: PlanArgs,
   planned?: OutcomePlan,
 ): OutcomePlan | undefined {
-  if (!step || view.isTeam || view.line || !view.existing.winningSide) return;
+  const double = isDoubleExit(view.existing.matchUpStatus);
+  if (!step || view.isTeam || view.line || !(view.existing.winningSide || double)) return;
   const open: Extract<OutcomeOp, { op: 'setMatchUpResult' }>[] = [];
   const receivers = new Set([view.targets.winnerMatchUpId, view.targets.loserMatchUpId]);
   for (const id of receivers) {
     const target = indexed(view, id);
-    if (target?.matchUpStatus === BYE) {
+    // A double exit can award the next match to the other player. Its winner,
+    // like a player advancing through a BYE, can be the one leaving a later match.
+    const award = double && target?.winningSide ? target.sideExitProvenance?.[3 - target.winningSide] : undefined;
+    if (
+      target &&
+      (target.matchUpStatus === BYE ||
+        (award?.sourceMatchUpId && award.sourceMatchUpId !== id && carriedExitStatus(award) === target.matchUpStatus))
+    ) {
       receivers.add(target.winnerMatchUpId);
       continue;
     }
@@ -2309,12 +2317,16 @@ function beforeUnfinishedMatch(
   if (!entered?.ops) return;
   // Replacing an exit can take the winner back and immediately seat the same
   // player. Those two temporary moves must not cancel the receiver's own status.
-  const stays =
-    write?.winningSide === view.existing.winningSide && open.some((m) => m.matchUpId === view.targets.winnerMatchUpId);
-  const steps = stays
+  const sameWinner = !!view.existing.winningSide && write?.winningSide === view.existing.winningSide;
+  // Changing only the label of a double exit also keeps the awarded winner.
+  const relabel = double && isDoubleExit(request.matchUpStatus);
+  const stays = new Set(
+    open.filter((m) => relabel || (sameWinner && m.matchUpId === view.targets.winnerMatchUpId)).map((m) => m.matchUpId),
+  );
+  const steps = stays.size
     ? entered.ops.filter((op) => {
-        if (op.op === 'setMatchUpDrawPositions') return op.matchUpId !== view.targets.winnerMatchUpId;
-        return op.op !== 'stampUpdatedAt' || op.entity !== 'matchUp' || op.id !== view.targets.winnerMatchUpId;
+        if (op.op === 'setMatchUpDrawPositions') return !stays.has(op.matchUpId);
+        return op.op !== 'stampUpdatedAt' || op.entity !== 'matchUp' || !stays.has(op.id);
       })
     : entered.ops;
   const reset = open.filter(({ matchUpId }) => {
@@ -2326,7 +2338,7 @@ function beforeUnfinishedMatch(
           op.matchUpId === matchUpId,
     );
   });
-  if (planned && !reset.length && !stays) return;
+  if (planned && !reset.length && !stays.size) return;
 
   const ops = [...reset, ...steps];
   return settles?.(ops) ? undefined : { ops, shape: entered.shape };
