@@ -2677,7 +2677,7 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
 // within this structure without a participant assignment.
 function unnamedWinner(args: PlanArgs) {
   const { view, write, route } = args;
-  const { source, winner, winnerMatchUpId, sideDrawPositions } = view.targets;
+  const { source, winner, winnerMatchUpId } = view.targets;
   if (
     view.isTeam ||
     view.line ||
@@ -2688,7 +2688,7 @@ function unnamedWinner(args: PlanArgs) {
     view.existing.matchUpStatus !== TO_BE_PLAYED ||
     source.roundNumber !== 1 ||
     view.targets.sideParticipantIds[write.winningSide as 1 | 2] ||
-    !sideDrawPositions[write.winningSide as 1 | 2] ||
+    !sideDrawPosition(view, write.winningSide as 1 | 2) ||
     !winnerMatchUpId ||
     !winner ||
     winner.structureId !== source.structureId ||
