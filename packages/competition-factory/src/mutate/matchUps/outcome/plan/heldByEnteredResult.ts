@@ -1,8 +1,8 @@
 import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { heldByPlayedLine, linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
-import { indexed, SINGLE_EXITS } from './planShared';
-import { isAnyExit } from '@Validators/isExit';
+import { indexed, propagatesSingleExit, SINGLE_EXITS } from './planShared';
+import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 
 // constants and types
 import { BYE, DEFAULTED, IN_PROGRESS, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -20,7 +20,7 @@ const entered = (matchUp: HydratedMatchUp) =>
   (matchUp.matchUpStatus !== BYE && hasEarnedResult(matchUp));
 
 /** the first entered result met from `matchUp` on, past what was only awarded */
-function enteredFrom(view: OutcomeView, matchUp?: HydratedMatchUp): string | undefined {
+export function enteredFrom(view: OutcomeView, matchUp?: HydratedMatchUp): string | undefined {
   const seen = new Set<string>();
   while (matchUp && !seen.has(matchUp.matchUpId)) {
     if (entered(matchUp)) return matchUp.matchUpId;
@@ -31,12 +31,83 @@ function enteredFrom(view: OutcomeView, matchUp?: HydratedMatchUp): string | und
   return undefined;
 }
 
+// A played result in place of an exit separates two losses. Follow
+// the award that the pair produced to the first result entered on it.
+export function heldBeyondDoubleExit(request: OutcomeRequest, view: OutcomeView) {
+  if (
+    view.isTeam ||
+    view.line ||
+    !request.matchUpId ||
+    !request.winningSide ||
+    request.winningSide !== view.existing.winningSide ||
+    !SINGLE_EXITS.has(view.existing.matchUpStatus) ||
+    (request.matchUpStatus && isAnyExit(request.matchUpStatus))
+  )
+    return;
+  const target = indexed(view, view.targets.loserMatchUpId);
+  if (
+    target &&
+    isDoubleExit(target.matchUpStatus) &&
+    exitCarriedFrom({ sourceMatchUpId: request.matchUpId, matchUp: target })
+  )
+    return enteredFrom(view, indexed(view, target.winnerMatchUpId));
+  return undefined;
+}
+
+// A loser can carry an exit through a BYE. Withdrawing the award
+// would undo the opponent's advance, even in a draw that otherwise
+// lets the players exchange positions under later results.
+export function heldByWithdrawnAward(request: OutcomeRequest, view: OutcomeView) {
+  if (
+    view.isTeam ||
+    view.line ||
+    !request.matchUpId ||
+    !view.existing.winningSide ||
+    request.winningSide === view.existing.winningSide ||
+    !request.winningSide ||
+    propagatesSingleExit(request)
+  )
+    return;
+  const sourceMatchUpId = request.matchUpId;
+  let match = indexed(view, view.targets.loserMatchUpId);
+  if (match?.matchUpStatus !== BYE) return;
+  const seen = new Set<string>();
+  while (match && match.matchUpStatus === BYE) {
+    if (seen.has(match.matchUpId) || !exitCarriedFrom({ sourceMatchUpId, matchUp: match })) return;
+    seen.add(match.matchUpId);
+    match = indexed(view, match.winnerMatchUpId);
+  }
+  if (
+    !match?.winningSide ||
+    !SINGLE_EXITS.has(match.matchUpStatus) ||
+    match.sideExitProvenance?.[3 - match.winningSide]?.sourceMatchUpId !== sourceMatchUpId ||
+    entered(match)
+  )
+    return;
+  return enteredFrom(view, indexed(view, match.winnerMatchUpId));
+}
+
+/** The match of two teams, with a line one of them has won, that an exit would now decide over it. */
+function carriedOverPlayedLine({ matchUpId }: OutcomeRequest, view: OutcomeView, after: MatchUp[]) {
+  const exits = new Set(after.flatMap((m) => (isAnyExit(m.matchUpStatus) ? [m.matchUpId] : [])));
+  return view.inContextDrawMatchUps?.find(
+    (matchUp) =>
+      matchUp.matchUpId !== matchUpId &&
+      matchUp.matchUpStatus === IN_PROGRESS &&
+      exits.has(matchUp.matchUpId) &&
+      matchUp.tieMatchUps?.some((line) => line.winningSide) &&
+      heldByPlayedLine(matchUp),
+  )?.matchUpId;
+}
+
 /**
  * AN ENTERED RESULT FURTHER ON HOLDS THOSE WHO ARE IN IT. A corrected result can owe a change there: the exit it had
  * carried on taken back, or a new one carried on. Where such a result stands in the way the plan leaves the draw beyond as
  * it was, and the matchUp that holds it is returned, for the correction to be refused until that result is cleared.
  */
 export function heldByEnteredResult(request: OutcomeRequest, view: OutcomeView, after: MatchUp[]): string | undefined {
+  const carriedOver = view.isTeam && carriedOverPlayedLine(request, view, after);
+  if (carriedOver) return carriedOver;
   const sourceMatchUpId = view.line ? view.matchUpTieId : request.matchUpId;
   const source = indexed(view, sourceMatchUpId);
   const status = after.find((m) => m.matchUpId === sourceMatchUpId)?.matchUpStatus;
@@ -62,5 +133,19 @@ export function heldByEnteredResult(request: OutcomeRequest, view: OutcomeView, 
   const loserId = sideParticipantIds[source.winningSide === 1 ? 2 : 1];
   if (!loserStructureId || !loserId || request.winningSide !== source.winningSide) return undefined;
   const standing = standingMatchUp(view.inContextDrawMatchUps, loserStructureId, loserId);
+  // An exit entered against the sole player still stands. The new
+  // carry takes nobody out of a match that has been played.
+  if (
+    !view.isTeam &&
+    standing &&
+    standing.matchUpId === view.targets.loserMatchUpId &&
+    after.some(
+      (m) =>
+        m.matchUpId === standing.matchUpId &&
+        !m.winningSide &&
+        Object.values(m.sideExitProvenance ?? {}).some((mark) => mark.sourceMatchUpId === m.matchUpId),
+    )
+  )
+    return undefined;
   return standing && entered(standing) ? standing.matchUpId : undefined;
 }

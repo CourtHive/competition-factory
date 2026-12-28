@@ -1,6 +1,7 @@
-import { COMPLETED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DEFAULTED, RETIRED, WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -98,46 +99,34 @@ function fixture(status: typeof WALKOVER | typeof RETIRED | typeof DEFAULTED, wi
 }
 
 describe('respects an independently recorded consolation result', () => {
-  it.each([WALKOVER, DEFAULTED, RETIRED] as const)('preserves a %s award on a linked loser replacement', (status) => {
+  it.each([WALKOVER, DEFAULTED] as const)('keeps the teams of a %s entered before the opponent came', (status) => {
     const params = fixture(status, 1);
-    const { consolation, onward } = draw();
-    const held = [...onward.drawPositions!];
-    const winningPosition = consolation.drawPositions![consolation.winningSide! - 1];
-    expect(held).toContain(winningPosition);
-    const saved = structuredClone(record());
-    for (const freeOnward of [false, true]) {
-      for (const direct of [true, false]) {
-        engine.setState(structuredClone(saved));
-
-        if (freeOnward) draw().onward.drawPositions = held.filter((position) => position !== winningPosition);
-        const beforeOnward = [...draw().onward.drawPositions!];
-        const result = direct
-          ? engine.setMatchUpStatus(params)
-          : engine.executionQueue([{ method: 'setMatchUpStatus', params }], false);
-        expect(result.error).toBeUndefined();
-        expect(result.success).toBe(true);
-        const after = draw();
-        expect(after.source.matchUpStatus).toBe(COMPLETED);
-        expect(after.source.winningSide).toBe(1);
-        expect(after.semifinal.drawPositions).toEqual([5, 7]);
-        expect(after.consolation.matchUpStatus).toBe(status);
-        expect(after.consolation.drawPositions![after.consolation.winningSide! - 1]).toBe(winningPosition);
-        expect(after.onward.drawPositions).toEqual(beforeOnward);
-      }
-    }
-  });
-  it('keeps the award on the winning seat when its occupant is replaced', () => {
-    const params = fixture(RETIRED, 2);
-    const before = draw();
-    const position = before.consolation.drawPositions![before.consolation.winningSide! - 1];
-    expect(before.onward.drawPositions).toContain(position);
-
+    const { consolation } = draw();
+    const before = structuredClone(record());
     const result = engine.setMatchUpStatus(params);
-    expect(result.error).toBeUndefined();
-    const after = draw();
-    expect(after.source.winningSide).toBe(1);
-    expect(after.consolation.matchUpStatus).toBe(RETIRED);
-    expect(after.consolation.drawPositions![after.consolation.winningSide! - 1]).toBe(position);
-    expect(after.onward.drawPositions).toContain(position);
+    expect(result.error).toBeDefined();
+    expect(record()).toEqual(before);
+
+    // once it is cleared the other team takes its place there
+    const cleared = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] } };
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: consolation.matchUpId, outcome: cleared }).success).toBe(true);
+    expect(engine.setMatchUpStatus(params).success).toBe(true);
+    expect(draw().source.winningSide).toBe(1);
+    expect(draw().consolation.winningSide).toBeUndefined();
+  });
+  it.each([1, 2])('keeps the teams of a consolation match that was played (won by side %s)', (winningSide) => {
+    const params = fixture(RETIRED, winningSide);
+    const { consolation } = draw();
+    const before = structuredClone(record());
+    const result = engine.setMatchUpStatus(params);
+    expect(result.error).toEqual(RESULTS_DOWNSTREAM);
+    expect(result.context?.blockingMatchUpId).toBe(consolation.matchUpId);
+    expect(record()).toEqual(before);
+
+    // once that result is cleared the other team takes its place there
+    const cleared = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] } };
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: consolation.matchUpId, outcome: cleared }).success).toBe(true);
+    expect(engine.setMatchUpStatus(params).success).toBe(true);
+    expect(draw().source.winningSide).toBe(1);
   });
 });

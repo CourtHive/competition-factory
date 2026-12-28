@@ -25,3 +25,4 @@ export { publicFindMatchUp as findMatchUp } from '@Acquire/findMatchUp';
 export { applyLineUps } from '@Mutate/matchUps/lineUps/applyLineUps';
 export { resetTieFormat } from '@Mutate/tieFormat/resetTieFormat';
 export { resetScorecard } from '@Mutate/matchUps/resetScorecard';
+export { setMatchUpNotes } from '@Mutate/matchUps/setMatchUpNotes';

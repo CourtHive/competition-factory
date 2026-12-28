@@ -1,3 +1,4 @@
+import { usePreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { clear, draw, drawId, frozenInstant, snapshot } from './clearRecord';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,7 +113,10 @@ afterEach(() => {
 describe.each(['normal', 'previous'])('a late BYE crosses a winner link on the %s path', (path) => {
   beforeEach(() => {
     setClock(frozenInstant);
-    if (path === 'previous') vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    if (path === 'previous') {
+      usePreviousExitWriter();
+      vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    }
   });
 
   describe.each([8, 16])('%i players', (size) => {

@@ -50,6 +50,9 @@ function retractionGap(
     for (const match of matches) {
       if (!match.roundNumber || !readRetractionFeeds(match, outgoing, missing)) return undefined;
       if (match.roundNumber < last && !match.winnerMatchUpId) {
+        // A pending match has sent nobody on. Its own outgoing edge
+        // is unnecessary when taking back a player or award it holds.
+        if (match.matchUpStatus === TO_BE_PLAYED && !match.winningSide && missing.lostFeed) continue;
         if (
           missing.gap ||
           missing.lostFeed ||

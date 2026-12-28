@@ -1,3 +1,4 @@
+import { withPreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -85,7 +86,7 @@ it.each([
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const whole = vi.spyOn(recording, 'recordWholeCall');
   const withheld = vi.spyOn(planner, 'planOutcome').mockReturnValue({ abstain: 'exit' });
-  const reference = playCall(call);
+  const reference = withPreviousExitWriter(() => playCall(call));
   withheld.mockRestore();
   expect(reference.result.success).toBe(true);
   expect(writer).toHaveBeenCalled();

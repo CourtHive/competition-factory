@@ -1,6 +1,7 @@
+import { defined } from '@Tests/helpers/defined';
 import { completeMatchUp, verifyMatchUps } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
-import { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
@@ -50,7 +51,7 @@ it('can direct winners and losers', () => {
   const matchUp = matchUps?.find(
     (matchUp) => matchUp.structureId === mainStructureId && matchUp.roundNumber === 1 && matchUp.roundPosition === 2,
   );
-  const { matchUpId } = matchUp ?? {};
+  const { matchUpId } = defined(matchUp);
   expect(result.success).toEqual(true);
 
   verifyMatchUps({
@@ -76,14 +77,10 @@ it('can direct winners and losers', () => {
     drawDefinition,
   });
 
-  matchUpId &&
-    setMatchUpState({
-      matchUpStatus: TO_BE_PLAYED,
-      winningSide: undefined,
-      score: { sets: [] },
-      drawDefinition,
-      matchUpId,
-    });
+  expect(
+    setMatchUpStatus({ drawDefinition, matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED, score: { sets: [] } } })
+      .success,
+  ).toBe(true);
 
   verifyMatchUps({
     expectedRoundCompleted: [0, 0],
@@ -145,7 +142,7 @@ it('can direct winners and losers', () => {
   const matchUp = matchUps?.find(
     (matchUp) => matchUp.structureId === mainStructureId && matchUp.roundNumber === 1 && matchUp.roundPosition === 2,
   );
-  const { matchUpId } = matchUp ?? {};
+  const { matchUpId } = defined(matchUp);
   expect(result.success).toEqual(true);
 
   verifyMatchUps({
@@ -174,12 +171,7 @@ it('can direct winners and losers', () => {
     drawDefinition,
   });
 
-  matchUpId &&
-    setMatchUpState({
-      drawDefinition,
-      matchUpId,
-      ...toBePlayed,
-    });
+  expect(setMatchUpStatus({ drawDefinition, matchUpId, outcome: { ...toBePlayed } }).success).toBe(true);
 
   verifyMatchUps({
     expectedRoundCompleted: [0, 0],

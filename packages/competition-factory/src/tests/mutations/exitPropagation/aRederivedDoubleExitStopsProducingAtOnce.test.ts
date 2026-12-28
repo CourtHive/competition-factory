@@ -1,9 +1,10 @@
+import { itWithBothExitWriters } from '@Tests/testHarness/outcome/previousExitWriter';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { expect } from 'vitest';
 
 // constants
 import { DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -70,18 +71,21 @@ const BEFORE: [string, any][] = [
   ['Main|1|4', { matchUpStatus: WALKOVER, winningSide: 1 }],
 ];
 
-it('re-scored from a walkover to a played win, the stale produced exit goes before the winner is directed', () => {
-  const direct = play([...BEFORE, ['Main|2|1', { winningSide: 1 }], ['Main|3|1', { winningSide: 2 }]]);
-  const corrected = play([
-    ...BEFORE,
-    ['Main|2|1', { matchUpStatus: WALKOVER, winningSide: 1 }],
-    ['Main|3|1', { winningSide: 2 }],
-    ['Main|2|1', { winningSide: 1 }],
-  ]);
-  expect(corrected).toEqual(direct);
-  expect(corrected.issues).toEqual([]);
-  // the Backdraw final is Main|3|1's loser against Main|2|1's loser, to be played
-  const final = corrected.backdraw.find((matchUp) => matchUp.key === 'Backdraw|4|1');
-  expect(final?.matchUpStatus).toEqual(TO_BE_PLAYED);
-  expect(final?.participants.filter(Boolean)).toHaveLength(2);
-});
+itWithBothExitWriters(
+  're-scored from a walkover to a played win, the stale produced exit goes before the winner is directed',
+  () => {
+    const direct = play([...BEFORE, ['Main|2|1', { winningSide: 1 }], ['Main|3|1', { winningSide: 2 }]]);
+    const corrected = play([
+      ...BEFORE,
+      ['Main|2|1', { matchUpStatus: WALKOVER, winningSide: 1 }],
+      ['Main|3|1', { winningSide: 2 }],
+      ['Main|2|1', { winningSide: 1 }],
+    ]);
+    expect(corrected).toEqual(direct);
+    expect(corrected.issues).toEqual([]);
+    // the Backdraw final is Main|3|1's loser against Main|2|1's loser, to be played
+    const final = corrected.backdraw.find((matchUp) => matchUp.key === 'Backdraw|4|1');
+    expect(final?.matchUpStatus).toEqual(TO_BE_PLAYED);
+    expect(final?.participants.filter(Boolean)).toHaveLength(2);
+  },
+);

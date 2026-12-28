@@ -1,5 +1,5 @@
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
-import { scheduleRefusal as scheduleWriteRefusal } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
+import { addMatchUpScheduleItems } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { fedLoserPlacementRefusal } from '@Mutate/matchUps/drawPositions/reconcileFedLoserEligibility';
@@ -1206,6 +1206,7 @@ function swapFeedEligibility({
   event?: Event;
 }): boolean | { feederId: string; eligibleAfter: boolean } {
   const flippedRoundNumber = inContextMatchUp.roundNumber ?? 0;
+  let directLoss = false;
   if (loserTargetLink?.linkCondition === FIRST_MATCHUP) {
     const before = teamLevelMatchUps(
       inContextDrawMatchUps.filter(
@@ -1217,7 +1218,10 @@ function swapFeedEligibility({
     const oldLoserId = inContextMatchUp.sides?.find((side) => side.drawPosition === positionB)?.participantId;
     const { structure: target } = findStructure({ drawDefinition, structureId: loserTargetLink.target?.structureId });
     const oldLoserSeated = !!oldLoserId && !!positionAssignmentsOf(target)?.some((a) => a.participantId === oldLoserId);
-    if (eligibleNew !== oldLoserSeated) return false;
+    if (eligibleNew !== oldLoserSeated) {
+      if (eligibleNew || inContextMatchUp.tieMatchUps || inContextMatchUp.collectionId) return false;
+      directLoss = true;
+    }
   }
   const changes = relabelledPathFeedChanges({
     existingWinnerDrawPosition: positionA,
@@ -1232,6 +1236,7 @@ function swapFeedEligibility({
     matchUp,
     event,
   });
+  if (directLoss) return changes.length ? false : { feederId: inContextMatchUp.matchUpId, eligibleAfter: false };
   if (changes.length !== 1) return !changes.length;
   const [{ feed, eligibleAfter }] = changes;
   return { feederId: feed.inContextMatchUp.matchUpId, eligibleAfter };
@@ -1555,7 +1560,7 @@ function hasResult(matchUp?: HydratedMatchUp): boolean {
   );
 }
 
-function luckyPreFeed(drawDefinition: DrawDefinition, matchUp: MatchUp, structure?: Structure): boolean {
+export function luckyPreFeed(drawDefinition: DrawDefinition, matchUp: MatchUp, structure?: Structure): boolean {
   const structureMatchUps = matchUpsOf(structure);
   if (!isLuckyBasedDraw(drawDefinition?.drawType) || !matchUp.roundNumber || !structureMatchUps) return false;
   return structureMatchUps.filter((m) => m.roundNumber === matchUp.roundNumber).length % 2 !== 0;
@@ -1779,11 +1784,7 @@ function tallyGroup({
   };
 }
 
-/**
- * § 2 rows 16, 25 and 27: v1's writer's refusal of the schedule a call carries, asked as v1 asks it before the outcome
- * lands (`scheduleRefusal`: every refusal, the write's own met on a copy of the draw, nothing written). Its result is kept whole, so
- * v2's refusal returns what v1 returns
- */
+/** Keep the scheduling module's complete refusal before any outcome writes. */
 function scheduleRefusal({
   tournamentRecord,
   drawDefinition,
@@ -1791,14 +1792,14 @@ function scheduleRefusal({
 }: Pick<BuildViewArgs, 'tournamentRecord' | 'drawDefinition' | 'request'>): OutcomeView['scheduleRefusal'] {
   const schedule = request.carries?.schedule;
   if (!schedule || !drawDefinition || !tournamentRecord || !request.matchUpId) return undefined;
-  // v1's own question (`setMatchUpState`): the refusals, and the write's own on a copy of the draw
-  const check: Record<string, unknown> | undefined = scheduleWriteRefusal({
+  const check: Record<string, unknown> = addMatchUpScheduleItems({
+    validateOnly: true,
     matchUpId: request.matchUpId,
     tournamentRecord,
     drawDefinition,
     schedule,
   });
-  if (!check?.error) return undefined;
+  if (!check.error) return undefined;
   const { error, info, context, stack: _stack, ...extra } = check;
   return {
     error: error as ErrorType,
@@ -2344,9 +2345,6 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
         !!matchUp.winningSide &&
         !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers,
       incompleteAssignmentCodes: appliedPolicies?.[POLICY_TYPE_SCORING]?.processCodes?.incompleteAssignmentsOnDefault,
-      defaultProcessCodes: Array.isArray(
-        appliedPolicies?.[POLICY_TYPE_SCORING]?.processCodes?.incompleteAssignmentsOnDefault,
-      ),
       teamRoundRobin: !!(matchUp.tieMatchUps && !matchUp.roundPosition && inContextMatchUp?.containerStructureId),
       includesBye: !!matchUp.drawPositions?.some((position) =>
         allAssignments.some((assignment) => assignment.bye && assignment.drawPosition === position),
@@ -2399,7 +2397,10 @@ function lineViewOf({
           matchUp,
           event,
         });
-      const autoCalcDisabled = !!(dualMatchUp.disableAutoCalc ?? dualMatchUp._disableAutoCalc);
+      // a reported score is the team match's own: its lines do not change it, as with automatic scoring off
+      const scoreSource = resolveTieScoreSource({ matchUp: dualMatchUp, drawDefinition, structure, event });
+      const autoCalcDisabled =
+        !!(dualMatchUp.disableAutoCalc ?? dualMatchUp._disableAutoCalc) || scoreSource === TieScoreSourceEnum.REPORTED;
       // v1's own read (`resolveTieMatchUpContext`): a dual decided by its own exit or call keeps its winner while its
       // lines project none, and that winner is the projected one (class 4)
       const { keepsDecision: keepsDualDecision, lineDecided: dualLineDecided } = dualKeepsOwnDecision({

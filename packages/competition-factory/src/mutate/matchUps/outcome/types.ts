@@ -447,7 +447,6 @@ export type OutcomeView = {
     /**
      * Policy codes for defaulted matches with an incomplete assignment.
      */
-    defaultProcessCodes?: boolean;
     incompleteAssignmentCodes?: string[];
     /**
      * the progression policy's `doubleExitPropagateBye` as v1 reads it (`propagatesByeOnDoubleExit`): off, a double
@@ -752,6 +751,7 @@ export type OutcomePlan =
  */
 /** the dual's own call a deciding line makes, planned on a view of the dual (`decide.ts` `decidedDualCall`) */
 export type DualCall = {
+  asPlayers?: PlanArgs['asPlayers'];
   request: OutcomeRequest;
   direction?: DirectionPlan;
   rebuild?: RebuildView;
@@ -786,6 +786,8 @@ export type SeatObligation = { kind: 'double-exit-seats'; targetMatchUpId?: stri
  * for it, and the composition points a plan folds one step on another with.
  */
 export type PlanArgs = {
+  /** Plan a complete call after these ops. An outer dual leaves its lines to the caller. */
+  step?: (prefix: OutcomeOp[], request: OutcomeRequest, options?: { outerDual?: true }) => OutcomePlan | undefined;
   force?: boolean;
   recordDraws?: RecordDraws;
   clockFree?: boolean;
@@ -803,6 +805,8 @@ export type PlanArgs = {
   landing?: LandingView;
   /** RECORDED: v1's whole write for the call, read on a copy of the record (`plan/recordedCall.ts`). */
   recordWhole?: () => { ops: OutcomeOp[]; written: ResultType } | undefined;
+  /** This team match's own call, planned as if its teams were players: complete but for its lines and line-ups. */
+  asPlayers?: () => OutcomePlan | undefined;
   /** the dual's call a deciding line makes */
   dual?: DualCall;
   /** this call is a deciding line's dual, planned as part of the line's plan: its TEAM shape is the line's to vet */

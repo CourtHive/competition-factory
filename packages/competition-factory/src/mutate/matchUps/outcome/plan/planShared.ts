@@ -53,40 +53,6 @@ export const bareResultRequest = (request: OutcomeRequest): boolean =>
 export const feedsOnStandings = (view: OutcomeView): boolean =>
   !!view.draw.winRatio && !(view.draw.standsAlone || view.group);
 
-/** An exit reason belongs to its side. Only an actual loser carrying
- * that exit can take the reason to another match. */
-export function plansSubmittedReasons(request: OutcomeRequest, view: OutcomeView, direction?: DirectionPlan): boolean {
-  const submitted = request.statusReasons?.input.submitted;
-  if (!submitted) return false;
-  if (!submitted.sideStatusCodes || !isAnyExit(request.matchUpStatus)) return true;
-  if (!view.targets.loserMatchUpId && !view.targets.loserLink) return true;
-  const { existing } = view;
-  if (
-    view.isTeam ||
-    view.line ||
-    view.group ||
-    existing.matchUpStatus !== TO_BE_PLAYED ||
-    existing.winningSide ||
-    existing.hasSideExitProvenance ||
-    existing.carriedExit ||
-    existing.scoreHasValue
-  )
-    return false;
-  // A BYE relaying another side's exit can bring two earlier reasons together.
-  // That requires both input receipts, not the source's submitted codes.
-  if (isDoubleExit(request.matchUpStatus)) {
-    const target = indexed(view, view.targets.loserMatchUpId);
-    if (target?.matchUpStatus === BYE) {
-      const next = indexed(view, target.winnerMatchUpId);
-      if (target.sideExitProvenance || next?.sideStatusCodes) return false;
-    }
-  }
-  // Both finalists go to one receiver. Its need for a rematch is decided by their loss counts.
-  if (direction?.decider || isDoubleExit(request.matchUpStatus) || !propagatesSingleExit(request)) return true;
-  const loser = direction?.loser;
-  return !!loser && (!loser.arrives || !!loser.exit || !!loser.converged);
-}
-
 export function submittedExitReason(request: OutcomeRequest, { winningSide }: MatchUpWrite): string | undefined {
   return winningSide ? request.statusReasons?.input.submitted?.sideStatusCodes?.[3 - winningSide] : undefined;
 }
@@ -108,7 +74,7 @@ export const LOCAL_STATUSES = new Set<string | undefined>([
  * `apply-values`, it is written where the matchUp stands and sends nobody on
  */
 export const entersDrawnResult = (view: OutcomeView, route?: Route, write?: MatchUpWrite): boolean =>
-  route === APPLY_VALUES &&
+  (route === APPLY_VALUES || route === 'team-round-robin') &&
   write?.matchUpStatus === COMPLETED &&
   !write.winningSide &&
   !view.existing.winningSide &&
@@ -160,14 +126,9 @@ export const directedBothSides = (
   DIRECTED_STATUSES.has(write.matchUpStatus) &&
   DIRECTED_STATUSES.has(view.existing.matchUpStatus);
 
-// With two participants the incomplete-assignment policy has no work
-// to do. A TEAM result may also change who occupies its lines.
-export function exitWriteIsV1s(request: OutcomeRequest, view: OutcomeView, write: MatchUpWrite): boolean {
-  if (request.matchUpStatus && request.matchUpStatus !== write.matchUpStatus) return true;
-  if (write.matchUpStatus !== DEFAULTED || !view.draw.defaultProcessCodes) return false;
-  if (view.isTeam || view.line || view.matchUpTieId) return true;
-  const sides = indexed(view, request.matchUpId)?.sides;
-  return sides?.length !== 2 || !sides.every((side) => side.participantId);
+/** the match takes another status than the call names */
+export function exitWriteIsV1s(request: OutcomeRequest, write: MatchUpWrite): boolean {
+  return !!request.matchUpStatus && request.matchUpStatus !== write.matchUpStatus;
 }
 
 /** the direction names a decider, a produced exit or a convergence: more than a winner and a loser to place. */

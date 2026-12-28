@@ -12,7 +12,10 @@ import { unearnedLinkedSeats } from '@Query/matchUps/exitReceiptSides';
 import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { validateScore } from '@Scoring/analysis/validateScore';
+import { heldBeyondDoubleExit } from './plan/heldByEnteredResult';
+import { entersCarriedLoss } from './plan/pendingExit';
 import { linkedAwardBlocker } from './plan/linkedRoundResults';
+import { awaitedSides } from './plan/awaitedOpponent';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { chooseRoute, dualWinningSideChange } from './route';
@@ -81,7 +84,11 @@ const EXITS = new Set<string>([WALKOVER, DEFAULTED, DOUBLE_WALKOVER, DOUBLE_DEFA
  * A refusal's context holds the attributes that are defined, as v1's `decorateResult` leaves it (shallow: a context
  * carries references): a call naming no status is refused with no `matchUpStatus` key, not an undefined one
  */
-const refuse = (row: number, error: ErrorType, extra: Omit<Refusal, 'code' | 'error' | 'row'> = {}): Refusal => ({
+export const refuse = (
+  row: number,
+  error: ErrorType,
+  extra: Omit<Refusal, 'code' | 'error' | 'row'> = {},
+): Refusal => ({
   code: error.code,
   error,
   row,
@@ -174,7 +181,7 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
     winningSide,
     score,
   });
-  if (rewrite && !request.flags.propagatingExit)
+  if (rewrite && !request.flags.propagatingExit && !entersCarriedLoss(request, view))
     return refuse(20, CANNOT_CHANGE_OUTCOME, {
       info: 'a carried exit is changed at its origin',
       context: { matchUpStatus: existing.matchUpStatus },
@@ -280,8 +287,10 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
       });
     return blockedCorrection(request, { ...view, correctionKindBlockedBy: linked.blockingMatchUpId });
   }
-  if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId))
-    return blockedCorrection(request, view);
+  if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId)) {
+    const held = view.correctionKindBlockedBy === view.targets.loserMatchUpId && heldBeyondDoubleExit(request, view);
+    return blockedCorrection(request, held ? { ...view, correctionKindBlockedBy: held } : view);
+  }
 
   if (view.feedEligibilityBlockedBy)
     return refuse(12, CANNOT_CHANGE_FEED_ELIGIBILITY, {
@@ -561,6 +570,21 @@ function refuseLineWithoutTeams(request: OutcomeRequest, view: OutcomeView): Ref
   return refuse(33, MISSING_ASSIGNMENTS, { info: 'a TEAM line is played between two teams: its dual is short of one' });
 }
 
+// A result needs an opponent who is known. A walkover or default can still be awarded to the empty side, for whoever
+// arrives there, since the participant who is out is known.
+function refuseAwaitedOpponent(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  const { matchUpStatus, winningSide, score, flags } = request;
+  if (view.line || flags.propagatingExit) return undefined;
+  const exit = !!matchUpStatus && EXITS.has(matchUpStatus);
+  if (!winningSide && !exit && !checkScoreHasValue({ score })) return undefined;
+  // named without a winner, it waits for the arrival as well
+  const single = exit && !isDoubleExit(matchUpStatus);
+  const allowed = (sides: number[]) => single && sides.length === 1 && (!winningSide || sides.includes(winningSide));
+  const awaited = awaitedSides(view, request.matchUpId, allowed);
+  if (!awaited.length || allowed(awaited)) return undefined;
+  return refuse(33, MISSING_ASSIGNMENTS, { info: 'an opponent still has to come from another matchUp' });
+}
+
 export function refuseOutcome(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   return (
     refuseCall(request, view) ??
@@ -575,6 +599,7 @@ export function refuseOutcome(request: OutcomeRequest, view: OutcomeView): Refus
     refuseRoute(request, view) ??
     refuseUnearnedPlace(request, view) ??
     refuseLineWithoutTeams(request, view) ??
+    refuseAwaitedOpponent(request, view) ??
     (view.dualProjection?.missingTeams ? refuse(32, MISSING_ASSIGNMENTS) : undefined)
   );
 }

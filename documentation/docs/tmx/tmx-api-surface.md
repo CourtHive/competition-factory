@@ -77,11 +77,12 @@ TMX generates a draw locally (`generateDrawDefinition` is a query that returns t
 
 ### Scoring
 
-| Method                                                                | Governor | Context                          |
-| --------------------------------------------------------------------- | -------- | -------------------------------- |
-| [setMatchUpStatus](/docs/governors/matchup-governor#setmatchupstatus) | MatchUp  | Set matchUp score and outcome    |
-| [resetScorecard](/docs/governors/matchup-governor#resetscorecard)     | MatchUp  | Clear a matchUp's score          |
-| [setMatchUpFormat](/docs/governors/matchup-governor#setmatchupformat) | MatchUp  | Set scoring format for a matchUp |
+| Method                                                                | Governor | Context                           |
+| --------------------------------------------------------------------- | -------- | --------------------------------- |
+| [setMatchUpStatus](/docs/governors/matchup-governor#setmatchupstatus) | MatchUp  | Set matchUp score and outcome     |
+| [setMatchUpNotes](/docs/governors/matchup-governor#setmatchupnotes)   | MatchUp  | Write or remove a matchUp's notes |
+| [resetScorecard](/docs/governors/matchup-governor#resetscorecard)     | MatchUp  | Clear a matchUp's score           |
+| [setMatchUpFormat](/docs/governors/matchup-governor#setmatchupformat) | MatchUp  | Set scoring format for a matchUp  |
 
 ### Positioning
 

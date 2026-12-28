@@ -1,3 +1,4 @@
+import { usePreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import { draw, drawId, expectBlockedClear, expectRestored, frozenInstant, snapshot, stored } from './clearRecord';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -666,7 +667,10 @@ describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s
 describe.each(['planner', 'previous'])('withdraw a single exit award with the %s writer', (writer) => {
   beforeEach(() => {
     setClock(frozenInstant);
-    if (writer === 'previous') vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    if (writer === 'previous') {
+      usePreviousExitWriter();
+      vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    }
   });
 
   describe.each(draws)('an independent loser link in %s', (drawType) => {

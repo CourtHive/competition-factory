@@ -5,7 +5,8 @@ import { getTournamentRecords } from '@Global/state/globalState';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import type { Tournament, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { expect, it } from 'vitest';
+import * as decision from '@Mutate/matchUps/outcome/decide';
+import { expect, it, vi } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
@@ -59,7 +60,8 @@ for (const prior of [
     if (prior === 'occupied destination' || keepsDeclaredWinner) matches()[2].drawPositions = [3, 4];
     if (prior === 'missing source positions') delete semi.drawPositions;
     const initial = structuredClone(Object.values(getTournamentRecords())[0] as Tournament);
-    for (const route of ['direct', 'queueOff', 'queueOn']) {
+    // the older writer still takes a call the planner leaves, so it is asked for the same answers
+    for (const route of ['direct', 'queueOff', 'queueOn', 'older writer']) {
       engine.setState(structuredClone(initial));
 
       const params = {
@@ -74,10 +76,12 @@ for (const prior of [
       };
       if (keepsDeclaredWinner) expect(matches()[2].drawPositions).toEqual([3, 4]);
       const before = JSON.stringify(getTournamentRecords());
+      const planner = route === 'older writer' ? vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({}) : undefined;
       const result =
-        route === 'direct'
+        route === 'direct' || planner
           ? engine.setMatchUpStatus(params)
           : engine.executionQueue([{ method: 'setMatchUpStatus', params }], route === 'queueOn');
+      planner?.mockRestore();
       if (prior === 'occupied destination' || prior === 'missing source positions') {
         expect(result.error?.code).toBe(
           // a dual stored without drawPositions holds no team: its sides show no lineUp, so the line names nobody and

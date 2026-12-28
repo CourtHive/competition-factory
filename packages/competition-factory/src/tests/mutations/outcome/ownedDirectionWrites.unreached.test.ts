@@ -24,7 +24,7 @@ import {
 
 // constants and types
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
-import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { INVALID_MATCHUP_STATUS, MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 
 import {
@@ -115,7 +115,10 @@ describe('C22 the TEAM refusal prefix remains owed, while the scoring-policy ove
       steps: [{ target: { structureName, roundNumber, roundPosition }, outcome: { winningSide: side } }],
     };
     if (!requireParticipants) {
-      expect(compareUndirectedWinner(scenario, true, prepared).v1.results[0].success).toEqual(true);
+      // the opponent still has to come from another matchUp: no policy lets the team present win against nobody
+      const refused = play(scenario, { prepared });
+      expect(refused.results[0].error?.code).toEqual(MISSING_ASSIGNMENTS.code);
+      expect(refused.record).toEqual(refused.recordBefore);
       return;
     }
     // option D: a winner named for the present team against a claimed empty seat is refused row 6 before any

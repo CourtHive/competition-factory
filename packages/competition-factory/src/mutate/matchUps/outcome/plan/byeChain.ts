@@ -1,7 +1,7 @@
 import { buildCarriedExitProvenance, buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { carriedExitStatus, arrivedByResult, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
-import { getDrawPositionSideNumber, getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
-import { currentReceiptKey, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
+import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
+import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { indexed, lowerFirst, onwardFrom, sideOf } from './planShared';
@@ -19,7 +19,6 @@ import { CONTAINER, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { MatchUp, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { SeatFrame } from './carriedContinuation';
-import { TEAM } from '@Constants/matchUpTypes';
 import type { WorkingView } from '../overlay';
 import type { OutcomeOp } from '../ops';
 import type {
@@ -69,7 +68,8 @@ function byeService(
   seen.add(key);
   const { structure } = findStructure({ drawDefinition: working.drawDefinition, structureId: seat.structureId });
   const assignment = positionAssignmentsOf(structure)?.find((entry) => entry.drawPosition === seat.drawPosition);
-  if (!structure || !assignment) return undefined;
+  // a seat somebody holds is not closed by a BYE that travels on
+  if (!structure || !assignment || assignment.participantId) return undefined;
   if (assignment.bye) return { assigns: [], writes: [], matchUpIds: [] };
   // Container services and lucky BYE limits/pre-feed rounds require their distinct v1 dispatch.
   if (structure.structureType === CONTAINER || isLuckyBasedDraw(working.drawDefinition.drawType)) return undefined;
@@ -87,9 +87,7 @@ function byeService(
     writes.push(...ops);
     return true;
   };
-  // Entry facts precede assignBye, which clears the participant and changes every hydrated side.
-  const withdrawals = assignment.participantId ? displacedByeOps(working, holders, seat, named) : [];
-  const lineUps = assignment.participantId ? displacedByeLineUps(working, seat, named) : [];
+  // Entry facts precede assignBye, which changes every hydrated side.
   const corrected = holders.filter(
     (held) =>
       held.matchUpId !== furthest.matchUpId &&
@@ -98,8 +96,6 @@ function byeService(
   );
   const initial: OutcomeOp[] = [
     { op: 'assignBye', ...seat, byeFromPropagation: true, announcesAssignments: false, ...quiet },
-    ...lineUps,
-    ...withdrawals,
   ];
   if (!emit(initial)) return undefined;
   for (const held of [furthest, ...corrected]) {
@@ -183,60 +179,6 @@ function byeServiceChild(
     named && !opposed,
     seen,
   );
-}
-
-function displacedByeOps(working: WorkingView, holders: MatchUp[], seat: Seat, named: boolean): OutcomeOp[] {
-  return holders.flatMap((held): OutcomeOp[] => {
-    const side = getDrawPositionSideNumber({
-      matchUp: { ...held, sides: undefined },
-      drawDefinition: working.drawDefinition,
-      structureId: seat.structureId,
-      drawPosition: seat.drawPosition,
-    });
-    if (side !== 1 && side !== 2) return [];
-    const provenance = getSideExitProvenance({ matchUp: held });
-    const receiver = working.inContextDrawMatchUps.find((entry) => entry.matchUpId === held.matchUpId);
-    if (!provenance || !receiver) return [];
-    const own = currentReceiptKey(held, receiver, working.drawDefinition, side);
-    if (!own || !carriedExitStatus(provenance[own])) return [];
-    const kept = { ...provenance };
-    delete kept[own];
-    const opposite = currentReceiptKey(held, receiver, working.drawDefinition, 3 - side);
-    const other = opposite && kept[opposite];
-    if (opposite && other && other.matchUpStatus === BYE && other.previousMatchUpStatus === BYE) delete kept[opposite];
-    return [
-      {
-        op: 'setSideExitProvenance',
-        matchUpId: held.matchUpId,
-        provenance: kept,
-        blankExitSide: side,
-        announcedAs: 'withdrawDisplacedCarry',
-        ...(named ? {} : { announcesEvent: false }),
-      },
-      { op: 'stampUpdatedAt', entity: 'matchUp', id: held.matchUpId },
-    ];
-  });
-}
-
-function displacedByeLineUps(working: WorkingView, seat: Seat, named: boolean): OutcomeOp[] {
-  return working.inContextDrawMatchUps.flatMap((entry): OutcomeOp[] => {
-    if (entry.structureId !== seat.structureId || entry.matchUpType !== TEAM) return [];
-    const side = sideOf(entry, seat.drawPosition);
-    const stored = working.matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === entry.matchUpId);
-    if (!side || !stored?.sides?.find((candidate) => candidate.sideNumber === side)?.lineUp) return [];
-    return [
-      {
-        op: 'setSideLineUp',
-        matchUpId: entry.matchUpId,
-        sideNumber: side,
-        lineUp: undefined,
-        clearsLineUp: true,
-        announcedAs: 'assignDrawPositionBye-TEAM',
-        ...(named ? {} : { announcesEvent: false }),
-      },
-      { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
-    ];
-  });
 }
 
 function byeResultOps(entry: MatchUp, quiet: { announcesEvent?: false }): OutcomeOp[] {

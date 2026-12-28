@@ -64,7 +64,7 @@ import type {
 export function givenWinnerReason(args: ExitReasonArgs): AbstainReason | undefined {
   const { request, view, write, direction } = args;
   if (!write?.winningSide || !DIRECTED_STATUSES.has(write.matchUpStatus)) return 'exit';
-  if (exitWriteIsV1s(request, view, write)) return 'exit';
+  if (exitWriteIsV1s(request, write)) return 'exit';
   if (directsElsewhere(direction)) return 'exit';
   if (standaloneBareWinnerOps(args) || standaloneCarriedWinnerOps(args)) return undefined;
   const standing = standingReservationPrograms(args);

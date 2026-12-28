@@ -1,3 +1,5 @@
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -74,7 +76,7 @@ it.each([WALKOVER, DEFAULTED] as const)(
   },
 );
 
-it('keeps the recorder when the stored carry has a different label from the source', () => {
+it('a repeated winner restores the label of its own carried exit', () => {
   const call = converged(WALKOVER);
   const matches = call.prepared.events![0].drawDefinitions![0].structures!.flatMap(
     (structure) => matchUpsOf(structure) ?? [],
@@ -84,13 +86,35 @@ it('keeps the recorder when the stored carry has a different label from the sour
     (entry) => entry.sourceMatchUpId === call.params.matchUpId && entry.matchUpStatus === WALKOVER,
   );
   expect(origin).toBeDefined();
+  const reference = playCall(call);
+  expect(reference.result.success).toBe(true);
+  const standing = structuredClone(storedRecord());
+  const landing = matches.find((match) => Object.values(match.sideExitProvenance ?? {}).includes(origin!))!;
   origin!.matchUpStatus = DEFAULTED;
   const recorder = vi.spyOn(recording, 'recordWholeCall');
-  const reference = playCall(call);
+  const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const actual = playCall(call);
-  expect(recorder).toHaveBeenCalled();
+  expect(actual.result.success).toBe(true);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(writer).not.toHaveBeenCalled();
   expectReturnParity(actual, reference);
-  expect(actual.record).toBe(reference.record);
-  expect(actual.graph).toEqual(reference.graph);
-  expect(actual.notices).toEqual(reference.notices);
+  // Only the corrected receipt and its containing structure need a new stamp.
+  const actualRecord = structuredClone(storedRecord());
+  const structure = actualRecord.events![0].drawDefinitions![0].structures!.find((s) =>
+    matchUpsOf(s)?.some((m) => m.matchUpId === landing.matchUpId),
+  )!;
+  const target = matchUpsOf(structure)!.find((m) => m.matchUpId === landing.matchUpId)!;
+  const expected = standing.events![0].drawDefinitions![0].structures!.find(
+    (s) => s.structureId === structure.structureId,
+  )!;
+  const previous = matchUpsOf(expected)!.find((m) => m.matchUpId === landing.matchUpId)!;
+  expect(target.updatedAt).toBe('2026-10-25T00:01:00.000Z');
+  expect(structure.updatedAt).toBe(target.updatedAt);
+  delete previous.updatedAt;
+  delete target.updatedAt;
+  delete expected.updatedAt;
+  delete structure.updatedAt;
+  expect(actualRecord).toStrictEqual(standing);
+  assertResultNotices({ ...actual, recordBefore: JSON.stringify(call.prepared) });
+  expect(actual.notices.length).toBeGreaterThan(0);
 });

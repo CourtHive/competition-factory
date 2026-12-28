@@ -4,12 +4,18 @@ import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
-import { linesHoldingResults } from '@Mutate/matchUps/score/clearDualLineResults';
+import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
+import {
+  byeDualsHoldingLineResults,
+  departedTeamDuals,
+  dualTeams,
+  linesHoldingResults,
+} from '@Mutate/matchUps/score/clearDualLineResults';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
-import { isDoubleExit, isExit } from '@Validators/isExit';
+import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { linkedArrivalSeat } from './linkedWinner';
 
@@ -34,6 +40,7 @@ import { holdsPosition } from './placementClaims';
 import type { DrawDefinition, MatchUp, Score, Side } from '@Types/tournamentTypes';
 import { LINEUPS } from '@Constants/extensionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type { WorkingView } from '../overlay';
 import type { LineUp } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/matchUpTypes';
 import type { OutcomeOp } from '../ops';
@@ -61,18 +68,6 @@ import type {
  * The TEAM shapes: what keeps a dual or line v1's, a dual's own call, its tally after a line's result, and the
  * line-ups a decided dual carries or a loser's assignment writes.
  */
-
-/**
- * a TEAM line's own single exit (WALKOVER, DEFAULTED, RETIRED), deciding its dual (`winner`) or un-deciding a dual
- * decided before (`line-score`: its lines, with this one, project no winner). The line is written as v1 writes a line
- * result, with the exit's status and its winner; nothing of the draw is directed by a line, and the dual's part is the
- * dual's own call. Only a fresh line's single exit reaches here: a line's exit cleared or corrected is read before
- * (`clearedSingleExit`, `correctedSingleExit`), and `teamReason` keeps v1's every line not to be played. Stays v1's: a
- * DEFAULTED under a scoring policy's process codes (v1 writes the codes on the line).
- */
-export function lineExitReason(view: OutcomeView, write?: MatchUpWrite): AbstainReason | undefined {
-  return write?.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes ? 'exit' : undefined;
-}
 
 /**
  * a TEAM call is v1's but for its owned shape: a line's first result (scored, a winner alone, a single exit:
@@ -112,11 +107,9 @@ export function teamReason({
   }
   if (!view.isTeam && !view.line && !view.matchUpTieId && !view.existing.collectionId) return undefined;
   if (view.isTeam && !view.line) return dualCallReason(view, route, request, drawDefinition);
-  const { line, existing } = view;
+  const { line } = view;
   // a line's result with a winner, or its double exit (written as it stands, `only-score`, its dual tallied without it)
   if (!line || view.isTeam) return 'team';
-  // A default can have put the scoring policy's process codes on the line. They leave with it.
-  if (existing.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes) return 'team';
   if (line.autoCalcDisabled) return manualLineReason(view, request, route, dual);
   // a line's result removed, or a line cleared: v1 clears it and re-reads its dual's tally (`removeDirectedParticipants`)
   const removing = route === REMOVE_DIRECTED || route === CLEAR_SCORE;
@@ -127,13 +120,15 @@ export function teamReason({
   // an unfinished score, a double exit, or a result that leaves its dual's winner to stand
   const rewriting = route === APPLY_VALUES || route === 'only-score' || isDoubleExit(request.matchUpStatus);
   if (!removing && !undeciding && !drawn && route !== 'winner' && !rewriting) return 'team';
-  if (copiesDoubleExit(view, request)) return 'team';
   if (line.dualRewrite.scoreReported || !line.projectedScore) return 'team';
+  // the double exit it already holds, entered again
+  if (route === 'noop' && isDoubleExit(view.existing.matchUpStatus)) return undefined;
   // a line given a winner whose own sides do not both hold a participant (no line-up assigned): v1 refuses it before
   // its first write (`directParticipants` → `attemptToModifyScore`'s `validToScore`, MISSING_ASSIGNMENTS)
   if (route === 'winner' && !lineValidToScore(view, request)) return 'team';
   // a round robin's group tally is re-read from the dual the line writes (`groupTally`, the group read off the dual)
   if (view.draw.tallied && !view.group) return 'team';
+  if (recordsLineAlone(view)) return undefined;
   // A winner entered directly on the dual stands until the lines decide.
   // A changed decision needs the dual's own direction plan, beyond a tally alone.
   if (line.dualWinningSide && line.projectedWinningSide !== line.dualWinningSide && !dual) return 'team';
@@ -150,7 +145,10 @@ export function teamReason({
 
 /** The line is written and its dual stays as it is. */
 export const leavesDualAlone = (view: OutcomeView, route?: Route, dual?: DualCall, status?: string) =>
-  standsBeneathDoubleExit(view, route, dual, status) || waitsBeneathExit(view, dual);
+  recordsLineAlone(view) || standsBeneathDoubleExit(view, route, dual, status) || waitsBeneathExit(view, dual);
+
+/** A dual an exit reached before both its teams did: a line entered there is recorded, and the exit stands. */
+export const recordsLineAlone = ({ line }: OutcomeView) => !!line?.missesTeam && isAnyExit(line.dualMatchUpStatus);
 
 /** A dual called off during play keeps the points its lines had earned. A line cleared afterwards takes its points
  * with it, and with none left the dual stores no score. */
@@ -189,16 +187,14 @@ function standsBeneathDoubleExit({ existing, line }: OutcomeView, route?: Route,
   return unchanged || route === REMOVE_DIRECTED || route === CLEAR_SCORE;
 }
 
-// A double exit entered again gets a scored time where an older record holds none. That is still written on a copy.
-const copiesDoubleExit = ({ existing }: OutcomeView, { matchUpStatus }: OutcomeRequest) =>
-  isDoubleExit(matchUpStatus) && matchUpStatus === existing.matchUpStatus && !existing.scoredTime;
-
 function projectedDualReason(
   line: NonNullable<OutcomeView['line']>,
   inGroup: boolean,
   dual?: DualCall,
 ): AbstainReason | undefined {
   const dualStatuses = new Set<string | undefined>([TO_BE_PLAYED, IN_PROGRESS, DEAD_RUBBER]);
+  // a team match drawn in a round robin has no winner to take back
+  if (inGroup) dualStatuses.add(COMPLETED);
   if (!dualStatuses.has(line.dualMatchUpStatus) && !(isDoubleExit(line.dualMatchUpStatus) && dual)) return 'team';
   // a line that decides its dual: the dual's own call is planned with it (`decidingLineOps`)
   if (line.projectedWinningSide) return dual && line.projectedStatus === COMPLETED ? undefined : 'team';
@@ -259,6 +255,8 @@ function dualCallReason(
   if (route === 'noop' && isDoubleExit(existing.matchUpStatus)) return undefined;
   // a status named for the dual, with no result: nothing is directed and its lines are left alone
   if (route === 'clear') return undefined;
+  // drawn by its own call: the result and its group's tally
+  if (route === 'team-round-robin' && view.group) return undefined;
   if (route !== 'winner' && route !== DOUBLE_EXIT) return 'team';
   // C22 control: v1's late assignment check refuses this bare half-arrived dual after ensuring its sides.
   // Keep its side/stamp prefix and error in v1; the scoring-policy override still permits the call.
@@ -340,13 +338,30 @@ export function clearedLineOps({ request, view, outerDual }: PlanArgs, drawDefin
     isClearOutcome(request, view.matchUpTieId) &&
     view.existing.matchUpStatus !== BYE;
   if (!clears) return [];
-  return linesHoldingResults(storedDual(drawDefinition, request.matchUpId as string)).flatMap(
-    ({ matchUpId }): OutcomeOp[] => [
-      { op: 'setMatchUpResult', matchUpId, matchUpStatus: TO_BE_PLAYED, resetsScore: true, removesWinningSide: true },
-      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
-    ],
-  );
+  return lineClears(storedDual(drawDefinition, request.matchUpId as string));
 }
+
+/** The lines of a dual that a team has left, or that is a BYE now, lose what they held: it was between two teams. */
+export function emptiedLineOps(before: DrawDefinition, working: WorkingView): OutcomeOp[] {
+  const { drawDefinition, inContextDrawMatchUps, matchUpsMap } = working;
+  const departed = departedTeamDuals({ teamsBefore: dualTeams(before), drawDefinition });
+  // an older record can hold a result beside a BYE, a team's or a player's: the match is the BYE
+  const beside = byeMatchUpsHoldingResults({ inContextDrawMatchUps, matchUpsMap });
+  const duals = new Set([...departed, ...beside, ...byeDualsHoldingLineResults(matchUpsMap.drawMatchUps)]);
+  return [
+    ...beside.flatMap(({ matchUpId }): OutcomeOp[] => [
+      { op: 'setMatchUpBye', matchUpId },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    ]),
+    ...[...duals].flatMap(lineClears),
+  ];
+}
+
+const lineClears = (dual?: MatchUp): OutcomeOp[] =>
+  linesHoldingResults(dual).flatMap(({ matchUpId }): OutcomeOp[] => [
+    { op: 'setMatchUpResult', matchUpId, matchUpStatus: TO_BE_PLAYED, resetsScore: true, removesWinningSide: true },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+  ]);
 
 // A decision entered on the dual stands until its lines decide a winner.
 // Only a tally earned on those lines replaces the result and format.

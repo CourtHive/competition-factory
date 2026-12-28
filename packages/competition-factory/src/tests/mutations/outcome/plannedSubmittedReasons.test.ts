@@ -1,3 +1,4 @@
+import { withPreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import { sortedJson, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
@@ -9,7 +10,14 @@ import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { DOUBLE_WALKOVER, TO_BE_PLAYED, DEFAULTED, WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
+import {
+  DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
+  DEAD_RUBBER,
+  DEFAULTED,
+  WALKOVER,
+  RETIRED,
+} from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import {
   FIRST_MATCH_LOSER_CONSOLATION,
@@ -22,23 +30,15 @@ import {
 
 /**
  * A call that submits status reasons (`outcome.sideStatusCodes`, `outcome.matchUpStatusCode`) is planned wherever the
- * rest of the call is: the reasons are written with the call's own result (`plansSubmittedReasons`).
+ * rest of the call is: the reasons are written with the call's own result (`withReasons`).
  *
  * Each call is played planned from a prepared record and compared with a saved expectation
  * (`saved/plannedSubmittedReasons.json`): the same stored record, the same return and the same ordered notices. The
- * expectation was taken from the same call with the planner withheld, so read off the old writer's run on a copy of
+ * one-player rematch is checked against a fresh draw without reasons. The other expectations use the old writer on a copy of
  * the record; that reference run is played only when the expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`). The
  * planned call makes no recording.
  */
-const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
-
-vi.mock('@Mutate/matchUps/outcome/plan/planShared', async (importOriginal) => {
-  const actual: any = await importOriginal();
-  return {
-    ...actual,
-    plansSubmittedReasons: (...args: any[]) => !planner.withheld && actual.plansSubmittedReasons(...args),
-  };
-});
+const planner = vi.hoisted(() => ({ recordings: 0 }));
 
 // counts the calls read off the old writer's run on a copy
 vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
@@ -52,7 +52,6 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 });
 
 afterEach(() => {
-  planner.withheld = false;
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -61,7 +60,7 @@ const drawId = 'submitted-reasons';
 const counts = { planned: 0, linked: 0 };
 const saved = savedExpectations<{ recordings?: number }>('plannedSubmittedReasons');
 
-function play(prepared: any, params: any, withheld: boolean) {
+function play(prepared: any, params: any) {
   setSubscriptions({ subscriptions: {} });
   expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
   deleteNotices();
@@ -75,10 +74,8 @@ function play(prepared: any, params: any, withheld: boolean) {
     ),
   });
   setClock('2026-10-25T00:01:00.000Z');
-  planner.withheld = withheld;
   planner.recordings = 0;
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
-  planner.withheld = false;
   return {
     // stored key order is not compared
     record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
@@ -140,6 +137,47 @@ const ready = () =>
       matchUp.sides?.filter((side: any) => side.participantId).length === 2,
   );
 
+function rematch() {
+  const structures = storedRecord().events![0].drawDefinitions![0].structures!;
+  const decider = structures.find((structure) => structure.structureName === 'Decider')!;
+  const match = matchUpsOf(decider)![0];
+  expect(match.matchUpStatus).toBe(DEAD_RUBBER);
+  expect(match.drawPositions).toStrictEqual([1, 2]);
+  if (!('positionAssignments' in decider)) throw Error('expected rematch positions');
+  const seats = decider.positionAssignments!;
+  expect(seats.filter((s) => s.participantId)).toHaveLength(1);
+  for (const seat of seats) expect(seat).not.toHaveProperty('bye');
+  return { match, seats };
+}
+
+// Replay only standing scores. Side reasons on a double exit cannot
+// supply a second finalist or turn the empty place into a BYE.
+function freshRematch(prior: number, propagateExitStatus?: boolean, matchUpFormat?: string) {
+  setClock('2026-10-25T00:00:00.000Z');
+  mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, drawId }],
+    nonRandom: 400101,
+    setState: true,
+  });
+  for (let i = 0; i < prior; i++) {
+    expect(
+      tournamentEngine.setMatchUpStatus({ drawId, matchUpId: ready().matchUpId, outcome: scored(1) }).success,
+    ).toBe(true);
+  }
+  const source = ready();
+  expect(source.structureName).toBe('Backdraw');
+  expect(source.roundNumber).toBe(4);
+  const played = play(tournamentEngine.getTournament().tournamentRecord, {
+    drawId,
+    matchUpId: source.matchUpId,
+    propagateExitStatus,
+    matchUpFormat,
+    outcome: { matchUpStatus: DOUBLE_WALKOVER },
+  });
+  expect(played.result.success).toBe(true);
+  return rematch();
+}
+
 // with and without exit propagation, and with a format submitted beside the reasons
 const VARIANTS: [true | undefined, string | undefined][] = [
   [undefined, undefined],
@@ -155,7 +193,7 @@ describe.each([
   [COMPASS, 16],
   [DOUBLE_ELIMINATION, 8],
 ])('%s of %s', (drawType, drawSize) => {
-  it('a call that submits reasons is planned as the recorded call writes it', () => {
+  it('a call that submits reasons agrees with its saved draw, return and notices', () => {
     setClock('2026-10-25T00:00:00.000Z');
     mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawType, drawSize, drawId }],
@@ -178,17 +216,25 @@ describe.each([
             drawId,
           };
           const context = `${label} round ${source.roundNumber} propagateExitStatus ${propagateExitStatus} format ${matchUpFormat}`;
-          // the reference run, played only when the expectations are saved: the planner withheld, so the call is
-          // read off the old writer's run on a copy of the record
+          const lone =
+            source.structureName === 'Backdraw' &&
+            source.roundNumber === 4 &&
+            params.outcome.matchUpStatus === DOUBLE_WALKOVER;
+          const standing = lone && freshRematch(guard - 1, propagateExitStatus, matchUpFormat);
           const expected = saved.expectation(
             `${drawType} ${drawSize} ready ${guard} outcome ${at} variant ${variant}`,
             () => {
-              const read = play(prepared, params, true);
+              const read = lone ? play(prepared, params) : withPreviousExitWriter(() => play(prepared, params));
+              if (lone) expect(rematch()).toStrictEqual(standing);
               return { observed: observed(read), facts: { recordings: read.recordings } };
             },
           );
           expect(expected, context).toBeDefined();
-          const own = play(prepared, params, false);
+          const own = play(prepared, params);
+          if (lone) {
+            expect(own.recordings).toBe(0);
+            expect(rematch()).toStrictEqual(standing);
+          }
           expect(saved.differing(expected!, observed(own)), context).toEqual([]);
           if (own.result.error || !expected!.facts.recordings) continue;
           // Check the saved return, record and notices above even when a side's reason travels across a link.
@@ -222,7 +268,7 @@ it.each([1, 2])('keys a carried reason to the landing side when side %i wins', (
     propagateExitStatus: true,
     outcome: { matchUpStatus: DEFAULTED, winningSide, sideStatusCodes: { [exitingSide]: 'D1' } },
   };
-  const played = play(tournamentEngine.getTournament().tournamentRecord, params, false);
+  const played = play(tournamentEngine.getTournament().tournamentRecord, params);
   expect(played.result.success).toBe(true);
   expect(played.recordings).toBe(0);
   const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
@@ -253,15 +299,11 @@ it('leaves the Decider empty when a double exit with reasons still has an open B
   const source = ready();
   expect(source.roundNumber).toBe(3);
   const sideStatusCodes = { 1: 'W1', 2: 'W2' };
-  const played = play(
-    tournamentEngine.getTournament().tournamentRecord,
-    {
-      drawId,
-      matchUpId: source.matchUpId,
-      outcome: { matchUpStatus: DOUBLE_WALKOVER, sideStatusCodes },
-    },
-    false,
-  );
+  const played = play(tournamentEngine.getTournament().tournamentRecord, {
+    drawId,
+    matchUpId: source.matchUpId,
+    outcome: { matchUpStatus: DOUBLE_WALKOVER, sideStatusCodes },
+  });
   expect(played.result.success).toBe(true);
   expect(played.recordings).toBe(0);
   const structures = storedRecord().events![0].drawDefinitions![0].structures!;

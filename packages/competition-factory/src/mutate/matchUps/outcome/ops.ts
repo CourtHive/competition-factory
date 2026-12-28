@@ -33,9 +33,11 @@ import {
   clearSideExitProvenance,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import {
+  applyScoredTime,
   dualFirstScoredTime,
   dualHeldOwnResult,
   entersOwnDualResult,
+  hasStaleDualScoredTime,
   lastLineScoredTime,
   scoredTimeAction,
   storedResult,
@@ -102,6 +104,8 @@ export type OutcomeOp =
       statusReasons?: CallStatusReasons;
       /** A carried exit brings the source's reason to the participant's side at this landing. */
       carriedReason?: { sideNumber: 1 | 2; code: string };
+      /** The reasons of the exits standing here, in place of what the matchUp holds. */
+      sideReasons?: Record<number, string>;
       /** The pending produced exit lost its winner key in the settle pass after a retained BYE relay. */
       deletesWinningSide?: true;
       /** Settle restores the retained carrier origin and removes its old winner before replaying the result. */
@@ -112,6 +116,8 @@ export type OutcomeOp =
       connectedStructures?: true;
       /** The line returns the existing manual score on routes that report the dual. */
       manualDualId?: string;
+      /** The dual's score is reported rather than switched off: every line's call returns it. */
+      reportsDualScore?: true;
       /** A relabel first withdraws the existing carry, clearing provenance, codes and winner before re-entry. */
       withdrawsCarry?: true;
       /** A withdrawn award reopens this dual after the departing teams have left their seats. */
@@ -365,7 +371,7 @@ export type OutcomeOp =
       structureId: string;
       drawPosition: number;
       /** the marker `assignDrawPositionBye` writes for a propagation placement, so a withdrawal can recognise it */
-      byeFromPropagation: true;
+      byeFromPropagation: boolean;
       /**
        * false where v1 announces the structure's assignments with no event: a seat a produced exit leaves unfillable
        *. The notice keeps an event an earlier placement in the same structure announced (`preserveNoticeIdentity`)
@@ -374,6 +380,10 @@ export type OutcomeOp =
     }
   | {
       op: 'setMatchUpBye';
+      /** The reasons of the exits standing here, in place of what the matchUp holds. */
+      sideReasons?: Record<number, string>;
+      /** Drop reasons that belong only to a result entered opposite a BYE. */
+      restoresBye?: true;
       /** The direct BYE service preserves this field; result-writer paths clear it. */
       preservesOrderOfFinish?: true;
       /** the matchUp the reserved seat is in: BYE, its score and winner removed (v1's `setMatchUpStatusBYE`) */
@@ -404,6 +414,8 @@ export type OutcomeOp =
     }
   | {
       op: 'clearMatchUpBye';
+      /** The reasons of the exits standing here, in place of what the matchUp holds. */
+      sideReasons?: Record<number, string>;
       /**
        * the matchUp a withdrawn BYE stood in, to be played again, announced as `removeDrawPosition-<drawPosition>`
        * with neither event nor tournament
@@ -490,6 +502,8 @@ export type OutcomeOp =
       matchUpId: string;
       orderOfFinish?: number;
     }
+  | { op: 'setFinishingRound'; matchUpId: string; finishingRound: number; range?: MatchUp['finishingPositionRange'] }
+  | { op: 'initializeMatchUpScoredTime'; matchUpId: string }
   | { op: 'clearMatchUpScoredTime'; matchUpId: string }
   | {
       op: 'replaceMatchUp';
@@ -585,7 +599,9 @@ export type OutcomeOpName =
   | 'setParticipantResults'
   | 'setSideLineUp'
   | 'setMatchUpSchedule'
+  | 'initializeMatchUpScoredTime'
   | 'clearMatchUpScoredTime'
+  | 'setFinishingRound'
   | 'setOrderOfFinish'
   | 'replaceMatchUp'
   | 'replaceStructureState'
@@ -733,7 +749,8 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   const dualBefore = dualResultBefore(matchUp, op, context);
   const ordinary = phase === 'ordinary-result';
   applyExitReceipt(matchUp, op);
-  if (op.processCodes) matchUp.processCodes = [...op.processCodes];
+  if (op.processCodes?.length) matchUp.processCodes = [...op.processCodes];
+  else if (op.processCodes) delete matchUp.processCodes;
   if (op.disableAutoCalc !== undefined)
     setFirstClassOrExtension({
       element: matchUp,
@@ -990,9 +1007,21 @@ function foldAssignPosition(
   op: OpOf<'assignPosition'> | OpOf<'relabelPosition'>,
   { structures, matchUps }: DrawIndex,
 ): Folded {
-  const assignment = positionAssignmentsOf(structures.get(op.structureId))?.find(
-    (candidate) => candidate.drawPosition === op.drawPosition,
-  );
+  const holder = structures.get(op.structureId);
+  const assignments = positionAssignmentsOf(holder);
+  let assignment = assignments?.find((candidate) => candidate.drawPosition === op.drawPosition);
+  // A stored match can name a vacant position without an assignment.
+  // Only a new arrival can occupy it. A relabel needs an existing seat.
+  if (
+    !assignment &&
+    op.op === 'assignPosition' &&
+    assignments &&
+    isDrawPosition(op.drawPosition) &&
+    matchUpsOf(holder)?.some((m) => m.drawPositions?.includes(op.drawPosition))
+  ) {
+    assignment = { drawPosition: op.drawPosition };
+    assignments.push(assignment);
+  }
   if (!assignment) return { error: `assignPosition: no drawPosition ${op.drawPosition} in ${op.structureId}` };
   if (op.op === 'assignPosition' && op.matchUpId) {
     const receiver = matchUps.get(op.matchUpId);
@@ -1092,12 +1121,17 @@ function foldOrderOfFinish(op: OpOf<'setOrderOfFinish'>, { matchUps }: DrawIndex
 }
 
 function foldSchedule(
-  op: OpOf<'setMatchUpSchedule'> | OpOf<'clearMatchUpScoredTime'>,
+  op: OpOf<'setMatchUpSchedule'> | OpOf<'initializeMatchUpScoredTime'> | OpOf<'clearMatchUpScoredTime'>,
   { matchUps }: DrawIndex,
-  { temporal, pendingSchedules }: FoldContext,
+  context: FoldContext,
 ): Folded {
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `${op.op}: no matchUp ${op.matchUpId}` };
+  if (op.op === 'initializeMatchUpScoredTime') {
+    applyResultScoredTime(matchUp, context);
+    return {};
+  }
+  const { temporal, pendingSchedules } = context;
   temporal?.scoredTimes.delete(op.matchUpId);
   if (op.op === 'setMatchUpSchedule') {
     const schedule = structuredClone(op.schedule);
@@ -1105,7 +1139,8 @@ function foldSchedule(
     // The public writer adds a new schedule after its outcome, before the scored-time write.
     if (pendingSchedules && !Object.hasOwn(matchUp, 'schedule')) pendingSchedules.set(matchUp, schedule);
     else matchUp.schedule = schedule;
-  } else deleteScheduleAttributes(matchUp, 'scoredTime');
+  } else if (hasStaleDualScoredTime(matchUp)) applyScoredTime(matchUp, 'retain');
+  else deleteScheduleAttributes(matchUp, 'scoredTime');
   return {};
 }
 
@@ -1151,7 +1186,8 @@ function foldAssignBye(
   assignment.bye = true;
   if (op.omitsParticipant) delete assignment.participantId;
   else assignment.participantId = undefined;
-  assignment.byeFromPropagation = true;
+  if (op.byeFromPropagation) assignment.byeFromPropagation = true;
+  else delete assignment.byeFromPropagation;
   return {};
 }
 
@@ -1162,6 +1198,10 @@ function foldSetMatchUpBye(op: OpOf<'setMatchUpBye'>, { matchUps }: DrawIndex, c
   if (matchUp.matchUpFormat === undefined) delete matchUp.matchUpFormat;
   delete matchUp.score;
   delete matchUp.winningSide;
+  if (op.restoresBye) {
+    delete matchUp.matchUpStatusCode;
+    delete matchUp.sideStatusCodes;
+  }
   if (!op.preservesOrderOfFinish) clearOrderOfFinishUnlessCompleted(matchUp);
   if (!op.leavesScoredTime) applyResultScoredTime(matchUp, context);
   return {};
@@ -1280,6 +1320,16 @@ export function applyOutcomeOps(
 }
 
 function foldOne(op: OutcomeOp, index: DrawIndex, drawDefinition: DrawDefinition, context: FoldContext): Folded {
+  const folded = foldWrite(op, index, drawDefinition, context);
+  const matchUp = 'sideReasons' in op && op.sideReasons && index.matchUps.get(op.matchUpId);
+  if (!folded.error && matchUp) {
+    if (Object.keys(op.sideReasons ?? {}).length) matchUp.sideStatusCodes = { ...op.sideReasons };
+    else delete matchUp.sideStatusCodes;
+  }
+  return folded;
+}
+
+function foldWrite(op: OutcomeOp, index: DrawIndex, drawDefinition: DrawDefinition, context: FoldContext): Folded {
   switch (op.op) {
     case 'setMatchUpResult':
     case 'setMatchUpDrawPositions':
@@ -1310,8 +1360,17 @@ function foldOne(op: OutcomeOp, index: DrawIndex, drawDefinition: DrawDefinition
     case 'setSideLineUp':
       return foldSideLineUp(op, index, drawDefinition);
     case 'setMatchUpSchedule':
+    case 'initializeMatchUpScoredTime':
     case 'clearMatchUpScoredTime':
       return foldSchedule(op, index, context);
+    case 'setFinishingRound': {
+      const match = index.matchUps.get(op.matchUpId);
+      if (!match) return { error: `setFinishingRound: no matchUp ${op.matchUpId}` };
+      match.finishingRound = op.finishingRound;
+      if (op.range) match.finishingPositionRange = op.range;
+      else delete match.finishingPositionRange;
+      return {};
+    }
     case 'setOrderOfFinish':
       return foldOrderOfFinish(op, index);
     case 'replaceMatchUp':

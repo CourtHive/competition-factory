@@ -25,6 +25,22 @@ export function firstMatchBye(view: OutcomeView) {
   );
 }
 
+export function reservedFirstMatchBye(view: OutcomeView) {
+  const { targets } = view;
+  // Neither player can lose a first match here. The reserved place
+  // was a BYE before this result and still has no eligible loser.
+  return (
+    !view.isTeam &&
+    !view.line &&
+    targets.loserLink?.linkCondition === FIRST_MATCHUP &&
+    targets.priorWinsBefore[1] > 0 &&
+    targets.priorWinsBefore[2] > 0 &&
+    targets.loserMatchUpStatus === BYE &&
+    targets.loserTargetSeat?.bye &&
+    targets.loserTargetSeat.byeFromPropagation
+  );
+}
+
 // A double exit sends nobody to a feed arm. The existing first-loss
 // reservation stays there even when other double exits travel as exits.
 export function doubleExitKeepsFirstMatchBye(view: OutcomeView) {

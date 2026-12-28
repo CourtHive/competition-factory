@@ -879,7 +879,7 @@ for (const first of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
           outcome: { matchUpStatus: other, ...(extra === 'reasons' && { sideStatusCodes }) },
         });
         expect(result.success, JSON.stringify(result.error)).toBe(true);
-        expect(recorder).toHaveBeenCalledTimes(extra === 'notes' ? 0 : 1);
+        expect(recorder).toHaveBeenCalledTimes(extra === 'schedule' ? 1 : 0);
         closedPaths(seed === 1, other);
         const source = at('Main', 3);
         const rematch = at('Decider', 1);

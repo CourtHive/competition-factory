@@ -711,6 +711,7 @@
   "setMatchUpDailyLimits": "mutation",
   "setMatchUpFormat": "mutation",
   "setMatchUpHomeParticipantId": "mutation",
+  "setMatchUpNotes": "mutation",
   "setMatchUpScheduleLock": "mutation",
   "setMatchUpState": "engine",
   "setMatchUpStatus": "mutation",
