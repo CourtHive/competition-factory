@@ -3,7 +3,7 @@ import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
-import { frozenInstant, snapshot } from './clearRecord';
+import { expectConsolationBye, frozenInstant, snapshot } from './clearRecord';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
@@ -51,21 +51,12 @@ it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
 
     enter({ matchUpStatus });
     const fresh = snapshot().record;
-    // A first placement can store an explicit undefined. A replacement must
-    // remove the old participant key altogether, including on the replacement BYE.
-    const consolation = fresh.events?.[0].drawDefinitions?.[0].structures?.find(
-      (s) => s.structureName === 'Consolation',
-    );
-    const bye = defined(positionAssignmentsOf(consolation)?.find((a) => a.drawPosition === 3));
-    expect(bye.byeFromPropagation).toBe(true);
-    expect(bye.participantId).toBeUndefined();
-    delete bye.participantId;
     expect(engine.setState(initial, false).success).toBe(true);
     enter({ winningSide: 1 });
     const recorder = vi.spyOn(recording, 'recordWholeCall');
     enter({ matchUpStatus });
     expect(recorder).not.toHaveBeenCalled();
-    expect(snapshot().record).toStrictEqual(fresh);
+    expectConsolationBye(fresh, 3);
   },
 );
 
