@@ -5,7 +5,14 @@ import engine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants and types
-import { ABANDONED, COMPLETED, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  ABANDONED,
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -40,7 +47,12 @@ const dual = (structureName: string, roundNumber: number, roundPosition: number)
 const enter = (matchUpId: string, outcome: MatchUpOutcome) =>
   expect(engine.setMatchUpStatus({ matchUpId, outcome, drawId }).success).toBe(true);
 
-it('a double walkover takes the score of a team match away, also where its loser stands in a called-off match', () => {
+it.each([
+  { status: DOUBLE_WALKOVER, score: undefined },
+  { status: DOUBLE_DEFAULT, score: '2-0' },
+  { status: WALKOVER, winningSide: 1, score: undefined },
+  { status: DEFAULTED, winningSide: 1, score: '2-0' },
+] as const)('a walkover takes the score of a team match away and a default keeps it: $status', (entered) => {
   mocks.generateTournamentRecord({
     drawProfiles: [{ drawSize: 8, drawType: DOUBLE_ELIMINATION, drawId, eventType: TEAM, tieFormat } as any],
     nonRandom: 1,
@@ -59,10 +71,18 @@ it('a double walkover takes the score of a team match away, also where its loser
   enter(defined(calledOff).matchUpId, { matchUpStatus: ABANDONED });
   expect(dual('Main', 1, 3).score?.scoreStringSide1).toBe('2-0');
 
-  enter(played.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
-  const doubled = dual('Main', 1, 3);
-  expect(doubled.matchUpStatus).toBe(DOUBLE_WALKOVER);
-  expect(doubled.score?.scoreStringSide1).toBeUndefined();
+  const { status: matchUpStatus, score } = entered;
+  const winningSide = 'winningSide' in entered ? entered.winningSide : undefined;
+  const { error } = engine.setMatchUpStatus({
+    outcome: { matchUpStatus, winningSide },
+    matchUpId: played.matchUpId,
+    propagateExitStatus: true,
+    drawId,
+  });
+  expect(error).toBeUndefined();
+  const left = dual('Main', 1, 3);
+  expect(left.matchUpStatus).toBe(matchUpStatus);
+  expect(left.score?.scoreStringSide1).toBe(score);
   // the lines were played, and stay
-  expect(doubled.tieMatchUps?.filter((line) => line.matchUpStatus === COMPLETED).length).toBe(2);
+  expect(left.tieMatchUps?.filter((line) => line.matchUpStatus === COMPLETED).length).toBe(2);
 });

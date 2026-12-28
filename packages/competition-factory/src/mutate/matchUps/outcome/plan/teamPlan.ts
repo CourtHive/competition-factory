@@ -127,7 +127,6 @@ export function teamReason({
   // an unfinished score, a double exit, or a result that leaves its dual's winner to stand
   const rewriting = route === APPLY_VALUES || route === 'only-score' || isDoubleExit(request.matchUpStatus);
   if (!removing && !undeciding && !drawn && route !== 'winner' && !rewriting) return 'team';
-  if (copiesDoubleExit(view, request)) return 'team';
   if (line.dualRewrite.scoreReported || !line.projectedScore) return 'team';
   // a line given a winner whose own sides do not both hold a participant (no line-up assigned): v1 refuses it before
   // its first write (`directParticipants` → `attemptToModifyScore`'s `validToScore`, MISSING_ASSIGNMENTS)
@@ -188,10 +187,6 @@ function standsBeneathDoubleExit({ existing, line }: OutcomeView, route?: Route,
   const unchanged = isDoubleExit(status) && status === existing.matchUpStatus;
   return unchanged || route === REMOVE_DIRECTED || route === CLEAR_SCORE;
 }
-
-// A double exit entered again gets a scored time where an older record holds none. That is still written on a copy.
-const copiesDoubleExit = ({ existing }: OutcomeView, { matchUpStatus }: OutcomeRequest) =>
-  isDoubleExit(matchUpStatus) && matchUpStatus === existing.matchUpStatus && !existing.scoredTime;
 
 function projectedDualReason(
   line: NonNullable<OutcomeView['line']>,

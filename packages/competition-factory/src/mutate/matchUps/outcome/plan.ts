@@ -186,6 +186,7 @@ import {
   RETIRED,
   SUSPENDED,
   TO_BE_PLAYED,
+  DOUBLE_WALKOVER,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
 import type {
@@ -2277,19 +2278,19 @@ function enteredAfterClear(args: PlanArgs, open: OutcomeOp[] = []): OutcomePlan 
   return args.settles?.(open.length ? [...open, ...ops] : ops) ? undefined : { ops, shape: entered.shape };
 }
 
-function withoutPoints({ request }: PlanArgs, ops: OutcomeOp[]): OutcomeOp[] {
-  return ops.map((op) =>
-    op.op === 'setMatchUpResult' && op.matchUpId === request.matchUpId ? { ...op, resetsScore: true } : op,
-  );
-}
-
-/** The points already played stay with a status that keeps them, though the result they gave was taken back. */
+/**
+ * The points already played stay with a status that keeps them, though the result they gave was taken back. A walkover,
+ * also one of both sides, was not played and has none.
+ */
 function withPointsPlayed({ request, view, write }: PlanArgs, ops: OutcomeOp[]): OutcomeOp[] {
   const { score, scoreHasValue } = view.existing;
-  if (request.score || !score || !scoreHasValue || !write || isDoubleExit(write.matchUpStatus)) return ops;
-  if (write.resetsScore || write.omitsScore) return ops;
+  if (request.score || !score || !write) return ops;
+  const walkover = write.matchUpStatus === WALKOVER || write.matchUpStatus === DOUBLE_WALKOVER;
+  if (!walkover && (!scoreHasValue || isDoubleExit(write.matchUpStatus) || write.resetsScore || write.omitsScore))
+    return ops;
+  const points = walkover ? { resetsScore: true as const } : { resetsScore: undefined, score };
   return ops.map((op) =>
-    op.op === 'setMatchUpResult' && op.matchUpId === request.matchUpId ? { ...op, resetsScore: undefined, score } : op,
+    op.op === 'setMatchUpResult' && op.matchUpId === request.matchUpId ? { ...op, ...points } : op,
   );
 }
 
@@ -2511,11 +2512,8 @@ function withLinesAndLineUps(args: PlanArgs, moved?: OutcomePlan): OutcomePlan |
   if (!moved?.ops || !write || !drawDefinition) return;
   const clears = clearsToPlay({ ...args.request, statusReasons: undefined }, write);
   const lines = clears ? withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition) : [];
-  // the players' draw shows no score: a double exit takes the team's away
-  const doubled = !args.request.score && !!view.existing.score && isDoubleExit(write.matchUpStatus);
-  const points = doubled ? withoutPoints(args, moved.ops) : withPointsPlayed(args, moved.ops);
   const departing = departedLineUpOps({ ...args, route: REMOVE_DIRECTED }, drawDefinition, moved.ops);
-  const kept = withKeptLineUps(args, drawDefinition, [...lines, ...departing, ...points]);
+  const kept = withKeptLineUps(args, drawDefinition, [...lines, ...departing, ...withPointsPlayed(args, moved.ops)]);
   if (!kept) return;
   const { winningSide } = write;
   const winner = winningSide && view.targets.sideParticipantIds[winningSide as 1 | 2];
