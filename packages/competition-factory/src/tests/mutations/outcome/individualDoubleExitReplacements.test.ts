@@ -265,4 +265,28 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
       checkCorrection(standing, expected, walkover);
     },
   );
+
+  it(`${eventType} removes both propagated BYEs when cancelling an exit with a second award`, () => {
+    setClock(frozenInstant);
+    const drawProfiles = [
+      { eventType, drawType: FIRST_MATCH_LOSER_CONSOLATION, drawId, drawSize: 16, participantsCount: 10 },
+    ];
+    expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 79000126, setState: true }).success).toBe(true);
+    const main = matchUpsOf(draw().structures![0])!;
+    const at = (round: number, pos: number) =>
+      main.find((m) => m.roundNumber === round && m.roundPosition === pos)!.matchUpId;
+    const start = structuredClone(storedRecord());
+    const enter = submit(true, true);
+    const source = at(1, 2),
+      peer = at(2, 2);
+    const cancel = () => enter(source, { matchUpStatus: CANCELLED });
+    const expected = cancel();
+    enter(peer, { matchUpStatus: DOUBLE_DEFAULT });
+    const standing = snapshot();
+    expect(engine.setState(start).success).toBe(true);
+    enter(source, { matchUpStatus: DOUBLE_WALKOVER, sideStatusCodes: { 1: 'WOWO', 2: 'WOWO' } });
+    enter(peer, { matchUpStatus: DOUBLE_DEFAULT });
+    expect(stored(at(3, 1))).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 1 });
+    checkCorrection(standing, expected, cancel);
+  });
 }
