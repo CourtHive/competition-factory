@@ -270,7 +270,6 @@ function enteredBeyondHandBye(request: OutcomeRequest, view: OutcomeView) {
   const { targets } = view;
   const seat = targets.loserTargetSeat;
   if (
-    view.isTeam ||
     view.line ||
     view.group ||
     view.existing.winningSide ||
@@ -305,7 +304,9 @@ function refuseClosedFeed(request: OutcomeRequest, view: OutcomeView): Refusal |
 
 /** The same for a team match, asked where its result has no plan: one that is planned is written as planned. */
 export function refuseClosedTeamFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
-  return view.isTeam ? closedFeed(request, view) : undefined;
+  const blockingMatchUpId = enteredBeyondHandBye(request, view);
+  if (blockingMatchUpId) return refuse(10, RESULTS_DOWNSTREAM, { context: { blockingMatchUpId } });
+  return closedFeed(request, view);
 }
 
 function closedFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
@@ -332,7 +333,7 @@ function closedFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undef
 
 function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { winningSide } = request;
-  const blockingMatchUpId = enteredBeyondHandBye(request, view);
+  const blockingMatchUpId = !view.isTeam && enteredBeyondHandBye(request, view);
   if (blockingMatchUpId) return refuse(10, RESULTS_DOWNSTREAM, { context: { blockingMatchUpId } });
   // row 22, asked just before row 12
   const linked = linkedAwardBlocker(request, view);

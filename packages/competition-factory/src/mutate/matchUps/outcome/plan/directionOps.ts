@@ -1751,7 +1751,7 @@ function fixedDoubleFeeds({ isTeam, draw, targets }: OutcomeView) {
   return !targets.winnerLink && !!(targets.loserLink ?? targets.winnerMatchUpId);
 }
 
-export function priorExitArrivals(args: PlanArgs, ops: OutcomeOp[]) {
+export function priorExitArrivals(args: Pick<PlanArgs, 'view' | 'project'>, ops: OutcomeOp[]) {
   // A BYE placed between the two results can leave an earlier exit
   // waiting. Read its winner link after both new claims have arrived.
   const { view } = args;
@@ -1808,7 +1808,7 @@ export function priorExitArrivals(args: PlanArgs, ops: OutcomeOp[]) {
   return remainingExitArrival(args, ops, working);
 }
 
-function remainingExitArrival(args: PlanArgs, ops: OutcomeOp[], working: ClaimDraw) {
+function remainingExitArrival(args: Pick<PlanArgs, 'view' | 'project'>, ops: OutcomeOp[], working: ClaimDraw) {
   const { view } = args;
   // Removing one exit from a BYE leaves the other player's exit
   // standing one round on, even where only its receipt was retained.
