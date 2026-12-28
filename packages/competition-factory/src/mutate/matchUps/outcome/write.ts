@@ -248,17 +248,4 @@ export function planWrite(request: OutcomeRequest, view: OutcomeView, route: Rou
   }
 }
 
-/** the fields of the matchUp v1 wrote, in the plan's shape, for the comparison */
-export function observeWrite(matchUp: MatchUp): MatchUpWrite {
-  return {
-    matchUpStatus: matchUp.matchUpStatus,
-    winningSide: matchUp.winningSide,
-    scoreStringSide1: matchUp.score?.scoreStringSide1,
-    scoreStringSide2: matchUp.score?.scoreStringSide2,
-    sets: matchUp.score?.sets,
-    matchUpFormat: matchUp.matchUpFormat,
-    scoredTime: !!matchUp.schedule?.scoredTime,
-  };
-}
-
 export { dualWinningSideChange };
