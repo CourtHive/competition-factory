@@ -29,6 +29,7 @@ import {
   DOUBLE_ELIMINATION,
   FEED_IN_CHAMPIONSHIP,
   FIRST_MATCH_LOSER_CONSOLATION,
+  FEED_IN_CHAMPIONSHIP_TO_SF,
   OLYMPIC,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
@@ -649,4 +650,64 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
     submit(true)(last, { matchUpStatus: CANCELLED, score: { sets: [] } });
     checkCorrection(standing, expected, () => enter(source, retire));
   });
+}
+
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  const feedSeed = eventType === DOUBLES ? 79000683 : 85000954;
+  for (const [drawType, byes, nonRandom] of [
+    [FEED_IN_CHAMPIONSHIP_TO_SF, true, feedSeed],
+    [COMPASS, false, 85000385],
+  ] as const) {
+    it(`${eventType} carries a change of reason when the award winner has played on in ${drawType}`, () => {
+      const participantsCount = byes ? 5 : 7;
+      setClock(frozenInstant);
+      const drawProfiles = [{ eventType, drawType, drawId, drawSize: 8, participantsCount }];
+      expect(
+        mocks.generateTournamentRecord({
+          drawProfiles,
+          nonRandom,
+          setState: true,
+        }).success,
+      ).toBe(true);
+      const [main, back] = draw().structures!;
+      const at = (structure: typeof main, round: number, position = 1) =>
+        matchUpsOf(structure)!.find((m) => m.roundNumber === round && m.roundPosition === position)!.matchUpId;
+      const source = at(main, 1, 3);
+      const award = at(back, byes ? 2 : 1, 2);
+      const final = at(back, byes ? 3 : 2);
+      const played = (winningSide: number) =>
+        mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome!;
+      const finish = () => {
+        if (byes) {
+          submit(true)(at(main, 2), played(2));
+          submit(true)(at(main, 2, 2), played(1));
+          submit(true)(final, { matchUpStatus: DEFAULTED, winningSide: 2, sideStatusCodes: { 1: 'DM' } });
+        } else {
+          submit(true)(at(main, 1, 2), played(1));
+          submit(true, false)(at(main, 1, 4), { matchUpStatus: RETIRED, winningSide: 2, sideStatusCodes: { 1: 'RJ' } });
+          submit(true, false)(at(main, 2, 2), {
+            matchUpStatus: DEFAULTED,
+            winningSide: 1,
+            sideStatusCodes: { 2: 'DM' },
+          });
+          submit(true)(final, { matchUpStatus: WALKOVER, winningSide: 1, sideStatusCodes: { 2: 'W1' } });
+        }
+      };
+      const def: MatchUpOutcome = { matchUpStatus: DEFAULTED, winningSide: 1, sideStatusCodes: { 2: 'DM' } };
+      const wo: MatchUpOutcome = { matchUpStatus: WALKOVER, winningSide: 1, sideStatusCodes: { 2: 'W1' } };
+      // Build each standing record independently, then change the first result in both directions.
+      const start = structuredClone(storedRecord());
+      submit(true, true)(source, def);
+      finish();
+      expect(stored(award).matchUpStatus).toBe(DEFAULTED);
+      const standing = snapshot();
+      expect(engine.setState(start).success).toBe(true);
+      submit(true, true)(source, wo);
+      finish();
+      expect(stored(award).matchUpStatus).toBe(WALKOVER);
+      const opposite = snapshot();
+      checkCorrection(standing, { success: true }, () => submit(true)(source, def));
+      checkCorrection(opposite, { success: true }, () => submit(true)(source, wo));
+    });
+  }
 }
