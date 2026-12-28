@@ -38,7 +38,7 @@ export function scheduleReason(args: PlanArgs): boolean {
 type ScheduleWrite = { schedule: MatchUpSchedule; timeItems?: MatchUp['timeItems'] };
 const scheduled = new WeakMap<OutcomeRequest, ScheduleWrite | undefined>();
 
-/** Validate against the linked draw, then use the scheduling module on
+/** The view validated the linked draw. Use the scheduling module on
  * the one match to collect its schedule and ordered time items. */
 function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanArgs): ScheduleWrite | undefined {
   if (scheduled.has(request)) return scheduled.get(request);
@@ -47,11 +47,10 @@ function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanA
   let written: ScheduleWrite | undefined;
   if (schedule && drawDefinition && tournamentRecord && matchUpId) {
     const args = { tournamentRecord, matchUpId, schedule, disableNotice: true };
-    const check = addMatchUpScheduleItems({ ...args, drawDefinition, validateOnly: true });
     // A line's schedule belongs to the line. Keep the dual as its
     // container while resolving the nested schedule.
     const dual = view.line?.dualMatchUpId;
-    const structure = check.error ? undefined : holdingStructure(drawDefinition.structures, dual ?? matchUpId);
+    const structure = view.scheduleRefusal ? undefined : holdingStructure(drawDefinition.structures, dual ?? matchUpId);
     const stored = matchUpsOf(structure)?.find((matchUp) => matchUp.matchUpId === (dual ?? matchUpId));
     if (structure && stored) {
       const copy = cloneData(stored);

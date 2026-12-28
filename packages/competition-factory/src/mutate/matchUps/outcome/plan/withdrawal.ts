@@ -8,6 +8,7 @@ import { doubleExitKeepsFirstMatchBye, firstMatchBye, reservedFirstMatchBye } fr
 import { holdsReasons } from '../reasons';
 import {
   claimAssignment,
+  otherLossStands,
   pairedExit,
   closedLoss,
   exitOriginRelays,
@@ -592,7 +593,8 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
   if (!linkedRepeat || receiver.structureId === match.structureId) return false;
   if (seat.participantId) {
     const loser = match.winningSide && 3 - match.winningSide;
-    if (!loser || match.sides?.find((s) => s.sideNumber === loser)?.participantId !== seat.participantId) return false;
+    if (!loser || match.sides?.find((s) => s.sideNumber === loser)?.participantId !== seat.participantId)
+      return !match.tieMatchUps && !match.collectionId && !carries && otherLossStands(draw, match, receiver, position);
     state.ops.push({
       op: 'clearPosition',
       structureId: receiver.structureId,
@@ -1368,6 +1370,11 @@ function independentBye(
   });
 }
 
+function openBesideBye(view: OutcomeView, loser: HydratedMatchUp, fed: boolean) {
+  const seat = view.targets.loserTargetSeat;
+  return !fed && !view.isTeam && loser.matchUpStatus === BYE && !!seat?.free && seat.opponentBye;
+}
+
 // Give back only advances that depend on the old result.
 function withdrawDoubleFeeds(
   state: Withdrawal,
@@ -1467,7 +1474,7 @@ function withdrawDoubleFeeds(
   const firstMatchReservation = view.targets.loserLink?.linkCondition === FIRST_MATCHUP && reopening && !carries;
   if (bye || (seat.bye && (returnsToFinal || firstMatchReservation || (fed && !carries))))
     return !!seat.bye && !!seat.byeFromPropagation && releaseLinkedBye(state, loser, position, state.linkedRepeat);
-  if (seat.bye || !carries) return false;
+  if (seat.bye || !carries) return openBesideBye(view, loser, fed);
   state.queue.push({ from: source, match: loser, position, linked: true });
   return true;
 }

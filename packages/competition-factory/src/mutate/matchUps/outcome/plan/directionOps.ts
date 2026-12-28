@@ -32,6 +32,7 @@ import {
   claimEdges,
   crossStructurePosition,
   claimAssignment,
+  otherLossStands,
   closedLoss,
   holdsPosition,
   receive,
@@ -132,7 +133,7 @@ export function winnerPlacementOps(
   view: OutcomeView,
   route: Route | undefined,
   write: MatchUpWrite,
-  winner?: DirectionPlan['winner'],
+  winner: { matchUpId: string } | undefined,
   admitsWaiting = false,
 ): OutcomeOp[] {
   const target = view.targets.winner;
@@ -167,7 +168,7 @@ function linkedWinnerOps(
   view: OutcomeView,
   route: Route | undefined,
   write: MatchUpWrite,
-  winner: NonNullable<DirectionPlan['winner']>,
+  winner: { matchUpId: string },
 ): OutcomeOp[] {
   if (route !== 'winner') return [];
   const seat = linkedArrivalSeat(view, write);
@@ -1465,13 +1466,29 @@ function outgoing(projection: Projection, receiver: Receiver, double: boolean): 
   return feeds;
 }
 
+// An open position can already have passed a BYE into the linked
+// match. Filling that position does not change the earlier BYE.
+function passedOpenPosition(draw: ClaimDraw, match: HydratedMatchUp, position: number, visited: Set<string>) {
+  if (match.matchUpStatus !== BYE || match.winningSide || match.sideExitProvenance || match.tieMatchUps) return false;
+  const next = winnerClaimEdge(draw, match)?.targetMatchUps.winnerMatchUp;
+  return (
+    !!next &&
+    next.structureId === match.structureId &&
+    visited.has(next.matchUpId) &&
+    next.drawPositions?.includes(position) &&
+    match.sides?.some((s) => s.bye && s.drawPosition !== position)
+  );
+}
+
 function certifiedAssignments({ assignments, draw, visited }: Projection) {
   return draw.inContextDrawMatchUps.every(
     (m) =>
       // the lines of a dual repeat its positions
       !!m.matchUpTieId ||
       visited.has(m.matchUpId) ||
-      !m.drawPositions?.some((p) => p && assignments.get(m.structureId)?.has(p)),
+      !m.drawPositions?.some(
+        (p) => p && assignments.get(m.structureId)?.has(p) && !passedOpenPosition(draw, m, p, visited),
+      ),
   );
 }
 
@@ -1749,7 +1766,11 @@ export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined 
       return undefined;
     pending.push({ feeder, match: edges.winnerMatchUp, claim, previous: status });
   }
-  if (edges.loserMatchUp && !retainsFirstMatchBye(args)) {
+  if (
+    edges.loserMatchUp &&
+    !retainsFirstMatchBye(args) &&
+    (view.isTeam || !otherLossStands(draw, feeder, edges.loserMatchUp, edges.loserTargetDrawPosition))
+  ) {
     if (!edges.loserTargetDrawPosition) return undefined;
     pending.push({
       feeder,
@@ -1818,8 +1839,8 @@ function releaseLinkedBye(
   return clearReservation(draw, match, drawPosition, ops, view) ? ops : undefined;
 }
 
-// A withdrawn bye relayed one of two exits. The other exit remains
-// in this terminal match when the departing player no longer advances.
+// Withdraw only the relayed exit from this terminal match. The
+// opponent keeps their place and any independent exit.
 function splitReservation(
   view: OutcomeView | undefined,
   next: HydratedMatchUp,
@@ -1827,17 +1848,29 @@ function splitReservation(
   other: number,
   ops: OutcomeOp[],
 ) {
-  const source = mark.sourceMatchUpId;
+  const source = mark?.sourceMatchUpId;
   if (
     !view ||
     view.isTeam ||
     view.line ||
     !source ||
+    checkScoreHasValue({ score: next.score }) ||
     next.winnerMatchUpId ||
     next.loserMatchUpId ||
-    !isDoubleExit(next.matchUpStatus)
+    (!isDoubleExit(next.matchUpStatus) && next.matchUpStatus !== mark.matchUpStatus)
   )
     return false;
+  // An award decided solely by the relayed exit is withdrawn with
+  // that receipt. An entered result never has that losing origin.
+  if (next.winningSide) {
+    if (Object.keys(next.sideExitProvenance ?? {}).length !== 1) return false;
+    const side = next.winningSide === 1 ? 2 : 1;
+    if (
+      next.sides?.find((s) => s.sideNumber === side)?.drawPosition !== other ||
+      next.sideExitProvenance?.[side]?.sourceMatchUpId !== source
+    )
+      return false;
+  }
   const copies = Object.values(next.sideExitProvenance ?? {});
   if (
     !copies.every((c) => !!carriedExitStatus(c)) ||
@@ -1864,7 +1897,7 @@ function clearReservation(
   const peer = other ? claimAssignment(draw, match, other) : undefined;
   // If the opposite BYE stands, this match is still a BYE. Only
   // its assignment and the exit it relays change.
-  if (peer && peer.bye && mark) return false;
+  if (peer?.bye && mark) return false;
   if (!peer?.bye)
     ops.push({
       op: 'clearMatchUpBye',
@@ -1883,7 +1916,8 @@ function clearReservation(
   if (peer.participantId && !mark && claimAssignment(draw, match, drawPosition)?.byeFromPropagation)
     return holdsPosition(next, peer.participantId, other);
   const copies = Object.values(next.sideExitProvenance ?? {});
-  if (next.winningSide || checkScoreHasValue({ score: next.score })) return false;
+  if (next.winningSide || checkScoreHasValue({ score: next.score }))
+    return splitReservation(view, next, mark, other, ops);
   if (mark) {
     if (
       copies.length !== 1 ||

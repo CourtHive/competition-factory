@@ -4,6 +4,7 @@ import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { indexed, positionsOf, seatBye, unwoundClean } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
+import { winnerClaimEdge } from './placementClaims';
 import { projectArrivals } from './directionOps';
 
 // constants and types
@@ -134,7 +135,47 @@ const writesSeatBye = (op: OutcomeOp): op is Extract<OutcomeOp, { op: 'setMatchU
   op.op === 'setMatchUpBye' || op.op === 'clearMatchUpBye';
 
 type Move = Extract<OutcomeOp, { op: 'setMatchUpDrawPositions' }>;
-function seatOps(working: WorkingView, seat: ReservationSeat, original: OutcomeView) {
+type Seat = Pick<ReservationSeat, 'targetStructureId' | 'targetDrawPosition' | 'targetMatchUpId' | 'expected'>;
+
+// When the loser goes to a playoff, a separate link fills the vacated
+// feed with a BYE. The opposite position follows the same path as it
+// would beside a first-match reservation.
+export function linkedByeOps(working: WorkingView, original: OutcomeView, sourceId: string, placing: boolean) {
+  const source = indexed(original, sourceId);
+  const edges = source && winnerClaimEdge(working, source);
+  const target = edges?.targetMatchUps.byeMatchUp;
+  const structureId = edges?.targetLinks.byeTargetLink?.target.structureId;
+  if (!target || !structureId || target.structureId !== structureId || !target.drawPositions?.length) return;
+  const position = Math.min(...target.drawPositions.filter(Boolean));
+  const seat = getPositionAssignments({
+    drawDefinition: working.drawDefinition,
+    structureId,
+  }).positionAssignments?.find((a) => a.drawPosition === position);
+  if (!position || !seat || (placing ? seat.bye : !seat.bye || seat.byeFromPropagation)) return;
+  const settled = seatOps(
+    working,
+    {
+      targetStructureId: structureId,
+      targetDrawPosition: position,
+      targetMatchUpId: target.matchUpId,
+      expected: placing ? 'BYE' : 'OPEN',
+    },
+    original,
+  );
+  if (!settled) return;
+  const { reservation, onward } = settled;
+  // This is the link's own BYE. Reconciliation must not withdraw it
+  // as a propagated reservation.
+  for (const op of reservation)
+    if (op.op === 'assignBye') {
+      op.byeFromPropagation = false;
+      op.omitsParticipant = true;
+    }
+  if (onward) reservation.push(onward, { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId });
+  return reservation;
+}
+
+function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
   const { targetStructureId: structureId, targetDrawPosition: drawPosition, targetMatchUpId: matchUpId } = seat;
   if (!matchUpId) return undefined;
   const target = working.matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
