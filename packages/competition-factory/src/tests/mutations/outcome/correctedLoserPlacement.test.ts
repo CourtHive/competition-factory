@@ -175,7 +175,8 @@ describe.each([
     { label: 'the line that reversed the dual', id: () => source().tieMatchUps![0].matchUpId, sibling: false },
   ])('repairs the saved draw by clearing $label', ({ id, sibling }) => {
     const prepared = damaged();
-    const positions = sibling ? [...carried().drawPositions!] : [other, award];
+    // with both feeders decided or open, only the winner of a decided one belongs in the next round
+    const positions = sibling ? [...carried().drawPositions!] : [other];
     const { result, notices } = playCall({ prepared, params: { drawId, matchUpId: id(), outcome: clear } });
     expect(result).toEqual({ success: true });
     expect(onward().drawPositions).toEqual(positions.sort((a, b) => a - b));

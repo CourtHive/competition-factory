@@ -33,9 +33,11 @@ import {
   clearSideExitProvenance,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import {
+  applyScoredTime,
   dualFirstScoredTime,
   dualHeldOwnResult,
   entersOwnDualResult,
+  hasStaleDualScoredTime,
   lastLineScoredTime,
   scoredTimeAction,
   storedResult,
@@ -1137,7 +1139,8 @@ function foldSchedule(
     // The public writer adds a new schedule after its outcome, before the scored-time write.
     if (pendingSchedules && !Object.hasOwn(matchUp, 'schedule')) pendingSchedules.set(matchUp, schedule);
     else matchUp.schedule = schedule;
-  } else deleteScheduleAttributes(matchUp, 'scoredTime');
+  } else if (hasStaleDualScoredTime(matchUp)) applyScoredTime(matchUp, 'retain');
+  else deleteScheduleAttributes(matchUp, 'scoredTime');
   return {};
 }
 

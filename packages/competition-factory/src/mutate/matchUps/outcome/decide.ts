@@ -11,7 +11,7 @@ import {
   storedSide,
   strandedPlayedLine,
 } from './plan/teamPlan';
-import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
+import { hasStaleDualScoredTime, hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { changedReceiptRefusal, unmigratedProvenanceRefusal } from './provenanceWrite';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
@@ -630,9 +630,6 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
 function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   const line = view.line;
   if (!line || line.autoCalcDisabled || !line.dualWinningSide || line.projectedWinningSide) return undefined;
-  // A saved match with positions from both sides of the same feeder
-  // needs the existing placement repair before a line can withdraw it.
-  if (args.matchUpsMap?.drawMatchUps.some((m) => (m.drawPositions?.length ?? 0) > 2)) return undefined;
   const request: OutcomeRequest = {
     flags: lineFlags(args.request),
     matchUpId: line.dualMatchUpId,
@@ -859,7 +856,7 @@ function settleFold(args: BuildViewArgs, view: OutcomeView, ops: OutcomeOp[]): S
     });
   const working = fresh();
   const { error } = working.apply(ops);
-  const lines = error ? [] : emptiedLineOps(drawDefinition, working);
+  const lines = error ? [] : [...provenPlaceOps(ops, working), ...emptiedLineOps(drawDefinition, working)];
   if (lines.length) working.apply(lines);
   const settled: SettleFold = error
     ? { error }
@@ -934,6 +931,33 @@ function settledLineUps(
   return [...missing, ...keptLineUpOps(view, drawDefinition, working)];
 }
 
+/**
+ * An older correction can have left a match three places. When a feeder of it is written, or loses a player, only the
+ * places the bracket proves stay: those of its feeders' winners, and of a BYE's opponent.
+ */
+function provenPlaceOps(ops: OutcomeOp[], { inContextDrawMatchUps: matchUps }: WorkingView): OutcomeOp[] {
+  const written = new Set(ops.flatMap((op) => ('matchUpId' in op && op.matchUpId ? [op.matchUpId] : [])));
+  const cleared = new Set(ops.flatMap((op) => (op.op === 'clearPosition' ? [op.structureId] : [])));
+  return matchUps.flatMap(({ matchUpId, structureId, drawPositions }): OutcomeOp[] => {
+    const places = drawPositions?.filter(Boolean) ?? [];
+    if (places.length < 3 || !structureId) return [];
+    const feeders = matchUps.filter((m) => m.winnerMatchUpId === matchUpId && m.structureId === structureId);
+    if (!cleared.has(structureId) && !feeders.some((feeder) => written.has(feeder.matchUpId))) return [];
+    const unproven = feeders.flatMap(({ sides, winningSide, matchUpStatus }) =>
+      (sides ?? []).flatMap(({ drawPosition, sideNumber, bye }) =>
+        sideNumber === winningSide || (matchUpStatus === BYE && !bye) ? [] : (drawPosition ?? []),
+      ),
+    );
+    const proven = places.filter((position) => !unproven.includes(position));
+    if (proven.length === places.length) return [];
+    return [
+      { op: 'setMatchUpDrawPositions', matchUpId, drawPositions: proven },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+      { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
+    ];
+  });
+}
+
 function finalizePlan({
   args,
   view,
@@ -974,7 +998,10 @@ function finalizePlan({
     after,
     own,
   );
-  const staleTimes = working.matchUpsMap.drawMatchUps.filter(hasStaleScoredTime);
+  // a team match its lines decided follows its last line's time
+  const staleTimes = working.matchUpsMap.drawMatchUps.filter(
+    (matchUp) => hasStaleScoredTime(matchUp) || hasStaleDualScoredTime(matchUp),
+  );
   for (const matchUp of staleTimes) {
     const structureId = topLevelStructureId(working.drawDefinition, matchUp.matchUpId);
     if (!structureId) return { error: `scored-time cleanup cannot locate ${matchUp.matchUpId}` };
