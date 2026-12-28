@@ -969,15 +969,42 @@ function releasedSeat(
 export function vacantAward(view: OutcomeView) {
   const { loserMatchUpId, loserTargetDrawPosition: position } = view.targets;
   const match = indexed(view, loserMatchUpId);
-  if (!match || !position || view.isTeam || view.line) return false;
+  if (
+    match &&
+    position &&
+    !view.isTeam &&
+    !view.line &&
+    !match.winningSide &&
+    !match.loserMatchUpId &&
+    isRecordedHere(match) &&
+    match.sides?.filter((s) => s.participantId).length === 1
+  ) {
+    const side = sideOf(match, position);
+    return (
+      !!side &&
+      match.sideExitProvenance?.[side]?.sourceMatchUpId === match.matchUpId &&
+      !!view.retainedReceiptKey?.(match, side)
+    );
+  }
+  return (
+    !!match?.winningSide &&
+    !!position &&
+    !match.loserMatchUpId &&
+    unopposedAward(view, match) &&
+    sideOf(match, position) === 3 - match.winningSide
+  );
+}
+
+export function unopposedAward(view: OutcomeView, match: HydratedMatchUp) {
   const side = match.winningSide;
   if (
     !side ||
+    view.isTeam ||
+    view.line ||
     !unplayed(match) ||
-    match.loserMatchUpId ||
+    !match.sides?.some((s) => s.sideNumber !== side && s.participantId) ||
     match.sideExitProvenance ||
-    (match.matchUpStatus !== WALKOVER && match.matchUpStatus !== DEFAULTED) ||
-    sideOf(match, position) !== 3 - side
+    (match.matchUpStatus !== WALKOVER && match.matchUpStatus !== DEFAULTED)
   )
     return false;
   const empty = match.sides?.find((s) => s.sideNumber === side);
@@ -1000,7 +1027,10 @@ function priorWinner(
   const { targets, existing } = view;
   const side = existing.winningSide as 1 | 2;
   const edges = winnerClaimEdge(state.draw, from)?.targetMatchUps;
-  const win = !loserOnly && edges?.winnerMatchUp;
+  // An award for the empty side directs no winner. The single player
+  // who lost here may still need withdrawing down the other link.
+  const vacant = state.clearing && !!state.deferredByes && unopposedAward(view, from);
+  const win = !loserOnly && !vacant && edges?.winnerMatchUp;
   let pos = sideDrawPosition(view, side);
   if (!edges) return false;
   // A played final sent both entrants to the same rematch. Take
@@ -1047,7 +1077,7 @@ function priorWinner(
     if (!holdsPosition(win, player, pos)) return false;
     state.queue.push({ from, match: win, position: pos });
     deferFirstMatchBye(state, view, request, from, win);
-  } else if (!loserOnly && (from.winnerMatchUpId || targets.winnerLink)) return false;
+  } else if (!vacant && !loserOnly && (from.winnerMatchUpId || targets.winnerLink)) return false;
   const match = edges.loserMatchUp;
   if (!match) return !from.loserMatchUpId;
   const position = edges.loserTargetDrawPosition;
@@ -1090,12 +1120,9 @@ function releaseLoser(state: Withdrawal, view: OutcomeView, request: PlanArgs['r
   )
     return true;
   // If the only player lost here to the vacant seat, the award ends
-  // with that player. Neither a clear nor a double exit sends a replacement.
-  if (
-    state.deferredByes &&
-    (request.matchUpStatus === TO_BE_PLAYED || isDoubleExit(request.matchUpStatus)) &&
-    vacantAward(view)
-  ) {
+  // with that player. A replacement arrives in an open match.
+  if (state.deferredByes && request.winningSide !== view.existing.winningSide && vacantAward(view)) {
+    if (isRecordedHere(match)) state.ops.push({ op: 'setSideExitProvenance', matchUpId: match.matchUpId });
     state.ops.push({
       op: 'setMatchUpResult',
       matchUpId: match.matchUpId,
