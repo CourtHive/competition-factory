@@ -1055,6 +1055,21 @@ export function unopposedAward(view: OutcomeView, match: HydratedMatchUp) {
   );
 }
 
+function handPlacedBye(match: HydratedMatchUp, seat: ReturnType<typeof claimAssignment>) {
+  return (
+    match.matchUpStatus === BYE &&
+    scoreless(match) &&
+    !match.winningSide &&
+    !!seat?.bye &&
+    !seat.byeFromPropagation &&
+    !seat.participantId &&
+    !seat.disableLinks &&
+    !seat.qualifier &&
+    !seat.declinedMatchUpId &&
+    !seat.declinedParticipantId
+  );
+}
+
 function priorWinner(
   state: Withdrawal,
   { view, request }: Pick<PlanArgs, 'view' | 'request'>,
@@ -1135,12 +1150,31 @@ function priorWinner(
     return true;
   if (!loserOnly && state.deferredByes && firstMatchBye(view))
     return releaseFirstMatchBye(state.deferredByes, view, request, match, position);
+  return withdrawSeatedLoser(state, { view, request }, { from, match, position }, participantId, loserOnly);
+}
+
+function withdrawSeatedLoser(
+  state: Withdrawal,
+  { view, request }: Pick<PlanArgs, 'view' | 'request'>,
+  { from, match, position }: Branch & { position: number },
+  participantId: string,
+  loserOnly: boolean,
+) {
   const assigned = claimAssignment(state.draw, match, position);
   if (releasedSeat(state, view, match, loserOnly, assigned, participantId, from.matchUpId)) return true;
-  if (assigned?.participantId !== participantId) return false;
+  // A hand-placed BYE can occupy the linked position. The losing player
+  // then arrived opposite it. Only that player's assignment can leave.
+  let held = position;
+  if (assigned?.participantId !== participantId) {
+    if (!state.deferredByes || view.isTeam || view.line || !handPlacedBye(match, assigned)) return false;
+    const other = match.sides?.find((s) => s.participantId === participantId)?.drawPosition;
+    if (!other) return match.sides?.filter((s) => s.bye).length === 2 && !match.sideExitProvenance;
+    if (claimAssignment(state.draw, match, other)?.participantId !== participantId) return false;
+    held = other;
+  }
   if (!matchesLoserReceipt(view, request, from, match, loserOnly)) return false;
-  state.ops.push({ op: 'clearPosition', structureId: match.structureId, drawPosition: position, participantId });
-  return releaseLoser(state, view, request, { from, match, position, linked: true });
+  state.ops.push({ op: 'clearPosition', structureId: match.structureId, drawPosition: held, participantId });
+  return releaseLoser(state, view, request, { from, match, position: held, linked: true });
 }
 
 function releaseLoser(state: Withdrawal, view: OutcomeView, request: PlanArgs['request'], feed: Branch) {
@@ -1325,7 +1359,8 @@ function independentBye(
   player?: string,
 ) {
   if (loser.matchUpStatus !== BYE) return false;
-  if (!carries && (!player || source.sides?.some((s) => s.participantId === player))) return false;
+  if (!carries && !player) return handPlacedBye(loser, claimAssignment(draw, loser, position));
+  if (!carries && source.sides?.some((s) => s.participantId === player)) return false;
   return positionsOf(loser).some((p) => {
     if ((p === position) !== carries) return false;
     const seat = claimAssignment(draw, loser, p);
