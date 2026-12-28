@@ -62,7 +62,14 @@ export function occupiedFeed(view: OutcomeView, request: BuildViewArgs['request'
     next?.winningSide &&
     next.sideExitProvenance &&
     next.drawPositions?.includes(position) &&
-    Object.values(match.sideExitProvenance ?? {}).some((r) => isDoubleExit(r.previousMatchUpStatus))
+    // Withdrawing our own exit releases the claim. Only a different
+    // feeder's double exit can keep the position in the next match.
+    Object.values(match.sideExitProvenance ?? {}).some(
+      (r) =>
+        r.sourceMatchUpId !== own.matchUpId &&
+        isDoubleExit(r.previousMatchUpStatus) &&
+        Object.values(next.sideExitProvenance ?? {}).some((entry) => entry.sourceMatchUpId === r.sourceMatchUpId),
+    )
   )
     return { error: DRAW_POSITION_ASSIGNED, context: { drawPosition: position } };
   return undefined;

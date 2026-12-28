@@ -461,3 +461,29 @@ it('the first match reservation follows the two standing walkovers after the exc
   enter(first, walk, true, exchange);
   expect(snapshot()).toStrictEqual(after);
 });
+
+it('the new default replaces the walkover on the far side of a manual bye', () => {
+  const start = open(FEED_IN_CHAMPIONSHIP, SINGLES);
+  const source = main(3),
+    other = main(4),
+    through = consolation(2),
+    held = consolation(2, 2);
+  enter(source, { matchUpStatus: WALKOVER, winningSide: 2 }, true, noBye);
+  enter(other, double, true, noBye);
+  handBye('Consolation', 7);
+  enter(source, firstDefault, undefined, { ...exchange, ...noBye });
+  expect(marks(through)).toContainEqual(expect.objectContaining({ sourceMatchUpId: source, matchUpStatus: DEFAULTED }));
+  expect(stored(held).matchUpStatus).toBe(DEFAULTED);
+  expect(marks(held)).toStrictEqual([
+    { sourceMatchUpId: source, matchUpStatus: DEFAULTED, previousMatchUpStatus: DEFAULTED },
+  ]);
+  expect(stored(held).sideStatusCodes).toStrictEqual({ 2: 'DM' });
+  expect(Object.hasOwn(stored(held), 'winningSide')).toBe(false);
+  const receiver = () => Object.fromEntries(Object.entries(stored(held)).filter(([key]) => key !== 'updatedAt'));
+  const corrected = structuredClone(receiver());
+  engine.setState(structuredClone(start), false);
+  enter(other, double, true, noBye);
+  handBye('Consolation', 7);
+  enter(source, firstDefault, true, noBye);
+  expect(receiver()).toStrictEqual(corrected);
+});
