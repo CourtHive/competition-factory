@@ -1327,6 +1327,25 @@ function priorByes(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp, 
   return final.matchUpId;
 }
 
+function canWithdrawWinner(
+  source: HydratedMatchUp,
+  winner: HydratedMatchUp,
+  view: OutcomeView,
+  reopening: boolean,
+  bye: boolean,
+) {
+  const side = winner.winningSide;
+  const award = side ? winner.sideExitProvenance?.[3 - side] : undefined;
+  const ownAward =
+    reopening &&
+    unplayed(source, !view.isTeam) &&
+    unplayed(winner, !view.isTeam) &&
+    award?.sourceMatchUpId === source.matchUpId &&
+    award.previousMatchUpStatus === source.matchUpStatus &&
+    carriedExitStatus(award) === winner.matchUpStatus;
+  return ownAward || (winner.structureId === source.structureId && !(bye && side));
+}
+
 // The two empty feeds of a double exit can meet again downstream.
 // Only the exit issued by this match and its dependent advances leave.
 function priorDouble(
@@ -1375,20 +1394,14 @@ function priorDouble(
   state.replacedDouble = source.matchUpId;
   // With no loser seat there is only one advance to take back.
   // Its origin must be on the side opposite the awarded player.
-  if (!loser && !source.loserMatchUpId && state.deferredByes) {
-    const side = winner.winningSide;
-    const award = side ? winner.sideExitProvenance?.[3 - side] : undefined;
-    const ownAward =
-      reopening &&
-      unplayed(source, !view.isTeam) &&
-      unplayed(winner, !view.isTeam) &&
-      award?.sourceMatchUpId === source.matchUpId &&
-      award.previousMatchUpStatus === source.matchUpStatus &&
-      carriedExitStatus(award) === winner.matchUpStatus;
-    if (ownAward || (winner.structureId === source.structureId && !(bye && side))) {
-      state.queue.push({ from: source, match: winner });
-      return true;
-    }
+  if (
+    !loser &&
+    !source.loserMatchUpId &&
+    state.deferredByes &&
+    canWithdrawWinner(source, winner, view, !!reopening, bye)
+  ) {
+    state.queue.push({ from: source, match: winner });
+    return true;
   }
   // An exit from the last Backdraw round can have passed a BYE
   // into the closed final without any loser link of its own.
