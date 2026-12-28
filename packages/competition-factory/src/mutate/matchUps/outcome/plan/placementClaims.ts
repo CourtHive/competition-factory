@@ -96,6 +96,27 @@ export function closedLoss(draw: ClaimDraw, feeder: HydratedMatchUp) {
   );
 }
 
+export function otherLossStands(draw: ClaimDraw, feeder: HydratedMatchUp, target: HydratedMatchUp, position?: number) {
+  if (!position || target.matchUpStatus !== BYE || target.tieMatchUps || target.sideExitProvenance) return false;
+  const player = claimAssignment(draw, target, position)?.participantId;
+  const opposite = target.sides?.find((s) => s.bye && s.drawPosition !== position)?.drawPosition;
+  if (!player || !opposite || claimAssignment(draw, target, opposite)?.byeFromPropagation) return false;
+  // A different feeder's loser used the only open place beside a hand
+  // BYE. The same position may already have passed an earlier BYE.
+  const next = winnerClaimEdge(draw, target)?.targetMatchUps.winnerMatchUp;
+  return draw.inContextDrawMatchUps.some(
+    (m) =>
+      m.matchUpId !== feeder.matchUpId &&
+      m.winningSide &&
+      m.sides?.some((s) => s.sideNumber !== m.winningSide && s.participantId === player) &&
+      (m.loserMatchUpId === target.matchUpId ||
+        (next?.matchUpStatus === BYE &&
+          next.drawPositions?.includes(position) &&
+          m.loserMatchUpId === next.matchUpId &&
+          next.sides?.some((s) => s.bye && s.drawPosition !== position))),
+  );
+}
+
 /** Resolve the assignment in the owning structure separately from the side exposed by a match. */
 export function claimAssignment(draw: ClaimDraw, match: HydratedMatchUp, position: number) {
   return getPositionAssignments({
@@ -426,7 +447,15 @@ function occupant(draw: ClaimDraw, match: HydratedMatchUp, position?: number): C
 // A hand BYE can cover an earlier double exit. At the end of the link,
 // filling the other seat changes neither that placement nor its receipt.
 function heldBehindBye(draw: ClaimDraw, { match, claim, linked, feeder }: Feed, side: Side, position: number) {
-  if (!linked || claim.kind !== 'entrant' || match.tieMatchUps || match.winnerMatchUpId || match.loserMatchUpId)
+  const carries = claim.kind === 'exit' && claim.participantId;
+  if (
+    !linked ||
+    (claim.kind !== 'entrant' && !carries) ||
+    match.tieMatchUps ||
+    match.collectionId ||
+    match.loserMatchUpId ||
+    (match.winnerMatchUpId && !carries)
+  )
     return false;
   const mark = match.sideExitProvenance?.[side];
   if (mark?.previousMatchUpStatus !== DOUBLE_DEFAULT && mark?.previousMatchUpStatus !== DOUBLE_WALKOVER) return false;
@@ -449,6 +478,20 @@ function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number): Clai
   const peer = occupant(draw, match, other);
   const status = match.matchUpStatus;
   if (status === BYE && other && peer.kind === 'bye' && heldBehindBye(draw, feed, side, other)) return peer;
+  // A losing player can be waiting on a carried exit while the match
+  // itself is still open. A BYE passes the claim on with that player.
+  const pending = match.sideExitProvenance?.[side]?.matchUpStatus;
+  if (
+    feed.claim.kind === 'bye' &&
+    status === TO_BE_PLAYED &&
+    !match.winningSide &&
+    !match.tieMatchUps &&
+    !match.collectionId &&
+    peer.kind === 'entrant' &&
+    (pending === WALKOVER || pending === DEFAULTED) &&
+    supportedExit(draw, { ...match, matchUpStatus: pending }, side, feed.feeder.matchUpId)
+  )
+    return { kind: 'exit', status: pending, participantId: peer.participantId };
   if (status !== DEFAULTED && status !== WALKOVER) return match.sideExitProvenance ? undefined : peer;
   // Receipts describe the seat before this placement. Sorting in a new
   // reservation can move an existing carrier to the opposite side.

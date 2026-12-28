@@ -36,6 +36,7 @@ import {
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import type { DrawTypeUnion, MatchUp } from '@Types/tournamentTypes';
@@ -760,6 +761,83 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
     expect(stored(back(2)).matchUpStatus).toBe(BYE);
     expect(stored(back(3)).matchUpStatus).toBe(TO_BE_PLAYED);
     checkCorrection(standing, expected, last);
+  });
+
+  it(`${eventType} drops the cancelled score when the loser fills the place beside a hand BYE`, () => {
+    const { main, restart } = heldDraw(DOUBLE_ELIMINATION, 5, 740132);
+    const source = main(2, 2);
+    const last = () => submit(true, false)(source, wo1);
+    placeBye(3);
+    const expected = last();
+    expect(stored(source)).not.toHaveProperty('score');
+    const standing = snapshot();
+    restart();
+    submit(true)(source, { matchUpStatus: CANCELLED, matchUpStatusCode: 'OA' });
+    placeBye(3);
+    checkCorrection(standing, expected, last);
+  });
+
+  it(`${eventType} passes the waiting loser and its walkover through the second BYE`, () => {
+    const { main, back, restart } = heldDraw(DOUBLE_ELIMINATION, 16, 79000295, 16);
+    const enter = submit(false, true);
+    const first = () => {
+      enter(main(1), walkovers);
+      enter(main(1, 2), wo1);
+    };
+    const last = () => enter(main(1, 7), defaults);
+    const expected = last();
+    first();
+    placeBye(14);
+    submit(false, false)(main(1), walkovers);
+    const storedFinal = structuredClone(stored(back(3, 2)));
+    expect(storedFinal.sideStatusCodes).toStrictEqual({ 2: 'W1' });
+    const standing = snapshot();
+    expect(stored(back(3, 2)).matchUpStatus).toBe(WALKOVER);
+    restart();
+    first();
+    placeBye(14);
+    expect(stored(back(2, 4)).matchUpStatus).toBe(TO_BE_PLAYED);
+    checkCorrection(standing, expected, last);
+
+    // The losing player can also be the last arrival, once both BYEs stand.
+    restart();
+    last();
+    enter(main(1), walkovers);
+    placeBye(14);
+    checkChange({ success: true, context: {} }, () => enter(main(1, 2), wo1));
+    expect(stored(back(3, 2))).toStrictEqual(storedFinal);
+  });
+
+  it(`${eventType} refuses to reattribute the other loser across a hand BYE before recording`, () => {
+    const { main, back } = heldDraw(CURTIS_CONSOLATION, 7, 85000175);
+    const enter = submit(false, true);
+    enter(main(1, 4), defaults);
+    enter(main(1, 3), wo1);
+    placeBye(1);
+    enter(main(1, 2), wo1);
+    submit(false)(main(2), wo1);
+    const standing = snapshot();
+    const notices = vi.fn();
+    deleteNotices();
+    setSubscriptions({ subscriptions: { [MODIFY_DRAW_DEFINITION]: notices, [MODIFY_MATCHUP]: notices } });
+    const copied = vi.spyOn(recording, 'recordWholeCall');
+    const old = vi.spyOn(writer, 'setMatchUpState');
+    const { stack, ...answer } = engine.setMatchUpStatus({
+      drawId,
+      matchUpId: main(1, 4),
+      outcome: structuredClone(walkovers),
+      propagateExitStatus: true,
+      policyDefinitions: { progression: { doubleExitPropagateBye: false } },
+    });
+    const feeders = [main(2), main(2, 2)].sort().join(', ');
+    expect(answer).toStrictEqual({
+      error: INVALID_VALUES,
+      info: `The receiving feeder for matchUp ${back(1)} cannot be verified. Incoming feeders: ${feeders}.`,
+    });
+    expectRestored(standing);
+    expect(notices).not.toHaveBeenCalled();
+    expect(copied).not.toHaveBeenCalled();
+    expect(old).not.toHaveBeenCalled();
   });
 
   it(`${eventType} sends the earlier walkover through both BYEs when the second arrives`, () => {

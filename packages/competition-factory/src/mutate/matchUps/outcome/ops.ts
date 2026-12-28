@@ -367,7 +367,7 @@ export type OutcomeOp =
       structureId: string;
       drawPosition: number;
       /** the marker `assignDrawPositionBye` writes for a propagation placement, so a withdrawal can recognise it */
-      byeFromPropagation: true;
+      byeFromPropagation: boolean;
       /**
        * false where v1 announces the structure's assignments with no event: a seat a produced exit leaves unfillable
        *. The notice keeps an event an earlier placement in the same structure announced (`preserveNoticeIdentity`)
@@ -1180,7 +1180,8 @@ function foldAssignBye(
   assignment.bye = true;
   if (op.omitsParticipant) delete assignment.participantId;
   else assignment.participantId = undefined;
-  assignment.byeFromPropagation = true;
+  if (op.byeFromPropagation) assignment.byeFromPropagation = true;
+  else delete assignment.byeFromPropagation;
   return {};
 }
 

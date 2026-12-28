@@ -55,6 +55,8 @@ export function withCarriedReasons(
   after?: OutcomeView,
 ): OutcomeOp[] {
   if (!after) return ops;
+  const relayed = repeatedRelay(request, before, after);
+  if (relayed) ops = [asItStands(relayed, {}), stamp(relayed), ...ops];
   const touched = new Set(ops.flatMap((op) => (writesMatchUp(op) ? [op.matchUpId] : [])));
   touched.delete(request.matchUpId ?? '');
   const reasons = new Map<string, SideReasons>();
@@ -76,6 +78,38 @@ export function withCarriedReasons(
       return { ...op, sideReasons };
     })
     .toReversed();
+}
+
+// A hand BYE between two submissions can advance the other player's
+// exit without its reason. Follow just that receipt to the waiting match.
+function repeatedRelay(request: OutcomeRequest, before: OutcomeView, after: OutcomeView) {
+  if (
+    before.isTeam ||
+    before.line ||
+    !isDoubleExit(request.matchUpStatus) ||
+    request.matchUpStatus !== before.existing.matchUpStatus
+  )
+    return;
+  const first = indexed(after, before.targets.loserMatchUpId);
+  if (first?.matchUpStatus !== BYE) return;
+  const origin = SIDES.find((side) => first.sideExitProvenance?.[side]?.sourceMatchUpId === request.matchUpId);
+  if (!origin || !first.sides?.find((s) => s.sideNumber === origin)?.bye) return;
+  const donor = first.sideExitProvenance?.[3 - origin];
+  const reason = reasonAtSource(after, donor);
+  if (!reason || !donor?.sourceMatchUpId || !carriedExitStatus(donor)) return;
+  const seen = new Set<string>();
+  let match = first;
+  while (match.matchUpStatus === BYE) {
+    if (seen.has(match.matchUpId)) return;
+    seen.add(match.matchUpId);
+    const next = indexed(after, match.winnerMatchUpId);
+    if (!next || next.structureId !== first.structureId) return;
+    const side = SIDES.find((s) => next.sideExitProvenance?.[s]?.sourceMatchUpId === donor.sourceMatchUpId);
+    if (!side || next.sideExitProvenance?.[side]?.matchUpStatus !== donor.matchUpStatus) return;
+    if (next.matchUpStatus === donor.matchUpStatus && !next.winningSide && !next.sideStatusCodes?.[side]) return next;
+    match = next;
+  }
+  return undefined;
 }
 
 function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | undefined, view: OutcomeView) {
