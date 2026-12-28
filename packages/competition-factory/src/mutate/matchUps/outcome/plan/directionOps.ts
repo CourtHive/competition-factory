@@ -1780,21 +1780,28 @@ export function priorExitArrivals(args: PlanArgs, ops: OutcomeOp[]) {
     const released = bye && match.drawPositions?.includes(bye) ? bye : undefined;
     const reopening =
       released && match.matchUpStatus === BYE && !match.sides?.some((s) => s.bye && s.drawPosition !== released);
-    const tail = projectArrivals({ view, project: (more) => args.project?.([...ops, ...prefix, ...more]) }, working, [
-      {
-        feeder: holder,
-        match: reopening ? { ...match, matchUpStatus: TO_BE_PLAYED } : match,
-        position,
-        released,
-        previous,
-        originId: origin.sourceMatchUpId,
-        claim: {
-          kind: 'exit',
-          status: previous === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER,
-          participantId: openSide?.participantId,
+    // The other feeder may have seated the opponent in this very call.
+    // Resolve the edge key on the same draw that supplied the two sides.
+    const arrived = { ...view, ...working };
+    const tail = projectArrivals(
+      { view: arrived, project: (more) => args.project?.([...ops, ...prefix, ...more]) },
+      working,
+      [
+        {
+          feeder: holder,
+          match: reopening ? { ...match, matchUpStatus: TO_BE_PLAYED } : match,
+          position,
+          released,
+          previous,
+          originId: origin.sourceMatchUpId,
+          claim: {
+            kind: 'exit',
+            status: previous === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER,
+            participantId: openSide?.participantId,
+          },
         },
-      },
-    ]);
+      ],
+    );
     return tail && [...prefix, ...tail];
   }
   if (view.isTeam || view.line) return;
@@ -2061,7 +2068,8 @@ function clearReservation(
   match: HydratedMatchUp,
   drawPosition: number,
   ops: OutcomeOp[],
-  view?: OutcomeView,
+  view: OutcomeView,
+  replaced = drawPosition,
 ): boolean {
   const other = match.drawPositions?.find((p) => p && p !== drawPosition);
   const marks = Object.values(match.sideExitProvenance ?? {});
@@ -2082,7 +2090,7 @@ function clearReservation(
   const next = winnerClaimEdge(draw, match)?.targetMatchUps.winnerMatchUp;
   if (!next) return !match.winnerMatchUpId;
   if (next.structureId !== match.structureId) return false;
-  if (other && peer?.bye) return releasePairedReservation(draw, next, drawPosition, other, ops);
+  if (other && peer?.bye) return releasePairedReservation(draw, next, [drawPosition, other], ops, view, replaced);
   if (next.drawPositions?.includes(drawPosition)) return false;
   // An exit can cross an empty seat without advancing a position.
   if (!other || !next.drawPositions?.includes(other)) return splitReservation(view, next, mark, other, ops);
@@ -2153,15 +2161,18 @@ function clearReservation(
 function releasePairedReservation(
   draw: ClaimDraw,
   next: HydratedMatchUp,
-  drawPosition: number,
-  other: number,
+  pair: number[],
   ops: OutcomeOp[],
+  view: OutcomeView,
+  replaced: number,
 ) {
-  const held = next.drawPositions?.find((p) => p === drawPosition || p === other);
+  const held = next.drawPositions?.find((p) => p && pair.includes(p));
   if (!held) return true;
   if (next.matchUpStatus !== BYE || next.winningSide || checkScoreHasValue({ score: next.score })) return false;
-  if (!clearReservation(draw, next, held, ops)) return false;
-  if (held !== drawPosition)
+  if (!clearReservation(draw, next, held, ops, view, replaced)) return false;
+  // A BYE can pass the other position through more than one round.
+  // Keep only the original position where the player is arriving.
+  if (held !== replaced)
     ops.push({
       op: 'setMatchUpDrawPositions',
       matchUpId: next.matchUpId,
@@ -2486,6 +2497,18 @@ function prepareArrival(projection: Projection, feed: Feed) {
   if (prematureDeciderBye(projection, feed)) return unusedDecider(feed.feeder, feed.match) ? 'skip' : undefined;
   if (!prepareReceiver(projection, feed)) return undefined;
   const { claim, position, match } = feed;
+  // The other loser already holds the only place beside a hand BYE.
+  // An automatic BYE cannot displace that player at the end of a link.
+  if (
+    claim.kind === 'bye' &&
+    feed.linked &&
+    !projection.view.isTeam &&
+    projection.view.draw.propagatesByeOnDoubleExit &&
+    !match.winnerMatchUpId &&
+    !match.loserMatchUpId &&
+    otherLossStands(projection.draw, feed.feeder, match, position)
+  )
+    return 'skip';
   if (
     claim.kind === 'bye' &&
     position &&

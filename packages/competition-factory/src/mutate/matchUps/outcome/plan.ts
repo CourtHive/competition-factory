@@ -1413,23 +1413,46 @@ function repeatedTeamResult(args: PlanArgs): OutcomePlan | undefined {
   return { ...repeated, ops: [...repeated.ops, ...onwardLineUps(args, next, winner, sideDrawPosition(view, side))] };
 }
 
+function sameFinalists({ targets }: OutcomeView, next: HydratedMatchUp) {
+  return ([1, 2] as const).every(
+    (side) =>
+      !!targets.sideParticipantIds[side] &&
+      next.sides?.some((s) => s.participantId === targets.sideParticipantIds[side]),
+  );
+}
+
+// The losing player still plays on. Their entered match may also be
+// the rematch of these same two players, with the seats reversed.
+function retirementStands(args: PlanArgs) {
+  const { view, request, write } = args;
+  const { targets, existing } = view;
+  if (
+    view.isTeam ||
+    view.line ||
+    write?.matchUpStatus !== RETIRED ||
+    existing.matchUpStatus !== RETIRED ||
+    propagatesSingleExit(request) ||
+    targets.loserMatchUpCarriesSourceExit ||
+    existing.hasSideExitProvenance
+  )
+    return false;
+  const next = indexed(view, targets.loserMatchUpId);
+  if (!next || !hasEarnedResult(next)) return false;
+  if (targets.winnerMatchUpId !== next.matchUpId) return !!individualReentry(args);
+  return (
+    args.route === APPLY_VALUES &&
+    !!write.winningSide &&
+    write.winningSide === existing.winningSide &&
+    request.winningSide === existing.winningSide &&
+    sameFinalists(view, next)
+  );
+}
+
 // A result entered on the winner's path keeps that path in place.
 // The losing player can still return to play when the exit is withdrawn.
 function withdrawRepeatedExit(args: PlanArgs) {
   const { view, request, route, write } = args;
-  // A repeated retirement that sent no exit leaves the loser's
-  // entered match in place, even when the caller asks to propagate.
-  if (
-    !view.isTeam &&
-    write?.matchUpStatus === RETIRED &&
-    view.existing.matchUpStatus === RETIRED &&
-    !propagatesSingleExit(request) &&
-    !view.targets.loserMatchUpCarriesSourceExit &&
-    !view.existing.hasSideExitProvenance &&
-    view.targets.loserMatchUpStatus === COMPLETED &&
-    individualReentry(args)
-  )
-    return firstResultProgram(args, [], 'local');
+  if (retirementStands(args)) return firstResultProgram(args, [], 'local');
   // An uncarried retirement still directs the same players. Withdraw the
   // old exit before the loser can be awarded a later match by mistake.
   if (
@@ -1851,11 +1874,7 @@ function unchangedRematch({ view, request, write, route }: PlanArgs) {
     !!write.winningSide &&
     write.winningSide === existing.winningSide &&
     next.matchUpStatus === TO_BE_PLAYED &&
-    ([1, 2] as const).every(
-      (side) =>
-        !!targets.sideParticipantIds[side] &&
-        next.sides?.some((s) => s.participantId === targets.sideParticipantIds[side]),
-    )
+    sameFinalists(view, next)
   );
 }
 

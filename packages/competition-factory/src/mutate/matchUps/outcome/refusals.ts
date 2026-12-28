@@ -265,7 +265,7 @@ function keepsEnteredResult(request: OutcomeRequest, view: OutcomeView) {
 }
 
 // A first loss can fill a position the director closed by hand. The
-// player who went through that BYE may already have played the final.
+// player who went through that BYE may already have played the next match.
 function enteredBeyondHandBye(request: OutcomeRequest, view: OutcomeView) {
   const { targets } = view;
   const seat = targets.loserTargetSeat;
@@ -289,13 +289,42 @@ function enteredBeyondHandBye(request: OutcomeRequest, view: OutcomeView) {
   if (
     player &&
     next &&
-    !next.winnerMatchUpId &&
     next.structureId === receiver.structureId &&
     next.sides?.some((side) => side.participantId === player) &&
     (hasEarnedResult(next) || isRecordedHere(next))
   )
     return next.matchUpId;
   return undefined;
+}
+
+// A carried exit needs the loser's own feed. The other position
+// belongs to the winner of the preceding round, even when still open.
+function refuseClosedFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  const { loserTargetSeat: seat, loserTargetDrawPosition: position, loserMatchUpId } = view.targets;
+  if (
+    view.isTeam ||
+    view.line ||
+    view.targets.loserLink?.linkCondition ||
+    !seat?.bye ||
+    seat.byeFromPropagation ||
+    !position ||
+    !request.winningSide ||
+    !propagatesSingleExit(request)
+  )
+    return;
+  const target = indexed(view, loserMatchUpId);
+  if (!target?.hasFedDrawPosition || target.matchUpStatus !== BYE || !target.winnerMatchUpId) return;
+  const loss = planDirection(request, view, 'winner')?.loser;
+  if (!loss?.arrives || loss.matchUpId !== target.matchUpId) return;
+  if (
+    !view.inContextDrawMatchUps?.some(
+      (m) => m.structureId === target.structureId && m.winnerMatchUpId === target.matchUpId,
+    )
+  )
+    return;
+  return refuse(5, INVALID_VALUES, {
+    info: `A hand-placed BYE at draw position ${position} blocks the losing player's exit into matchUp ${target.matchUpId}.`,
+  });
 }
 
 function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
@@ -664,6 +693,7 @@ export function refuseOutcome(request: OutcomeRequest, view: OutcomeView): Refus
     refuseUnearnedPlace(request, view) ??
     refuseLineWithoutTeams(request, view) ??
     refuseAwaitedOpponent(request, view) ??
+    refuseClosedFeed(request, view) ??
     (view.dualProjection?.missingTeams ? refuse(32, MISSING_ASSIGNMENTS) : undefined)
   );
 }

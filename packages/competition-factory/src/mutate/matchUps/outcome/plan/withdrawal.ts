@@ -355,7 +355,7 @@ function followClaim(state: Withdrawal, feed: Branch) {
   // match one round on. A scoreless label belongs to the old pairing.
   const carried = state.replacedCarry && from.winningSide && from.sideExitProvenance;
   const repeated = state.repeatingLoss && feed.reserved && from.matchUpStatus === BYE && from.winnerMatchUpId === id;
-  const cancelled =
+  const stopped =
     state.replacedDouble &&
     state.crossed &&
     from.sideExitProvenance &&
@@ -363,7 +363,7 @@ function followClaim(state: Withdrawal, feed: Branch) {
   if (
     open &&
     (((carried || repeated) && match.matchUpStatus === INCOMPLETE) ||
-      (cancelled && match.matchUpStatus === CANCELLED)) &&
+      (stopped && (match.matchUpStatus === CANCELLED || match.matchUpStatus === ABANDONED))) &&
     !match.winningSide &&
     !match.sideExitProvenance &&
     !holdsReasons(match) &&
@@ -393,6 +393,9 @@ export function removeClaims(
   clearing: boolean,
 ) {
   const { matchUpId, matchUpStatus, sideExitProvenance: receipts } = match;
+  // Both paths have now been followed. A scoreless abandonment
+  // belongs to the pairing until both its players leave.
+  if (matchUpStatus === ABANDONED && positions.size !== 2) return false;
   if (positions.size) {
     // When the two arms meet, keep the reservation already restored on the other arm.
     const restored =
