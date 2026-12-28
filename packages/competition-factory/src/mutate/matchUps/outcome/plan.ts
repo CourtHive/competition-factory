@@ -2604,21 +2604,6 @@ function playedExitOps({ view, write, request }: DualCall): OutcomeOp[] {
   });
 }
 
-/**
- * The lines of a match entered as a walkover or default are played after all, and the same team wins. It stays where it
- * is, whatever it has met since. The other team is not out: the exit it had carried on is taken back.
- */
-function playedOutWalkover(args: PlanArgs): OutcomePlan | undefined {
-  const { view, request, write } = args;
-  const { winningSide, matchUpStatus } = view.existing;
-  if (!write?.winningSide || write.winningSide !== winningSide) return;
-  if (!SINGLE_EXITS.has(matchUpStatus) || SINGLE_EXITS.has(write.matchUpStatus)) return;
-  const { matchUpId } = request;
-  if (!view.inContextDrawMatchUps?.some((m) => exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: m }))) return;
-  const refresh = refreshWinnerReceipts(args);
-  return refresh && replaceHeldCarry(args, refresh, 'local');
-}
-
 /** What a match had sent on when its lines leave it undecided: taken back as on a clear, its lines kept as they are. */
 function reopenedByLine(args: PlanArgs): OutcomePlan | undefined {
   const { request, route, write } = args;
@@ -2646,7 +2631,7 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
   const plan =
     correctedResult(nested, planOps(nested)) ??
     movedAsPlayers(nested) ??
-    (undecided ? reopenedByLine(nested) : playedOutWalkover(nested));
+    (undecided ? reopenedByLine(nested) : undefined);
   if (!plan?.ops) return;
   const ops = [
     ...scheduleOps(args, request.matchUpId),

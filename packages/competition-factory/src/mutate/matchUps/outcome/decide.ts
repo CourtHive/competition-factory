@@ -870,16 +870,31 @@ function settleFold(args: BuildViewArgs, view: OutcomeView, ops: OutcomeOp[]): S
     });
   const working = fresh();
   const { error } = working.apply(ops);
-  const lines = error ? [] : [...provenPlaceOps(ops, working), ...emptiedLineOps(drawDefinition, working)];
-  if (lines.length) working.apply(lines);
-  const settled: SettleFold = error
-    ? { error }
-    : settledFold(args, view, working, lines.length ? [...ops, ...lines] : ops, fresh);
-  // a rewritten program has the lines in it
-  const added = settled.error === undefined && !settled.plan && lines.length;
-  const fold: SettleFold = added ? { ...settled, settled: [...lines, ...settled.settled] } : settled;
+  const first: SettleFold = error ? { error } : settledFold(args, view, working, ops, fresh);
+  const fold = first.error === undefined ? (withLeftovers(args, view, ops, first, fresh) ?? first) : first;
   settleFolds.set(ops, fold);
   return fold;
+}
+
+const LEFTOVERS = new Set<SettleSite>(['reconcileDepartedTeamLines', 'reconcileByeResults', 'reconcileByeDualLines']);
+
+/** What the call leaves behind in a match it empties, or an older record holds there, goes in the same plan. */
+function withLeftovers(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  ops: OutcomeOp[],
+  { sites }: { sites: SettleSite[] },
+  fresh: () => WorkingView,
+): SettleFold | undefined {
+  const crowded = view.inContextDrawMatchUps?.some((matchUp) => (matchUp.drawPositions?.length ?? 0) > 2);
+  if (!args.drawDefinition || (!crowded && !sites.some((site) => LEFTOVERS.has(site)))) return;
+  const working = fresh();
+  if (working.apply(ops).error) return;
+  const left = [...(crowded ? provenPlaceOps(ops, working) : []), ...emptiedLineOps(args.drawDefinition, working)];
+  if (!left.length || working.apply(left).error) return;
+  const fold = settledFold(args, view, working, [...ops, ...left], fresh);
+  // a rewritten program holds them already
+  return fold.error === undefined && !fold.plan ? { ...fold, settled: [...left, ...fold.settled] } : fold;
 }
 
 /**
