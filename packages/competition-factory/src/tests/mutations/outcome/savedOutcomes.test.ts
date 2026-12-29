@@ -529,7 +529,7 @@ it('clearResultFields clears the final without losing the games of the entrants'
   }
 });
 
-it('dualKeepsOwnDecision withdraws a carried default only when a line decides the dual', () => {
+it('dualKeepsOwnDecision keeps a carried default through both line results', () => {
   const options = team(8, FEED_IN_CHAMPIONSHIP);
   const singles = () => defined(left().tieMatchUps?.find((m) => m.matchUpType === SINGLES));
   const doubles = () => defined(left().tieMatchUps?.find((m) => m.matchUpType === DOUBLES));
@@ -538,9 +538,10 @@ it('dualKeepsOwnDecision withdraws a carried default only when a line decides th
   const decider = entry(doubles, win, carry);
   check('dualKeepsOwnDecision pending', options, [manual], first, [manual, first]);
   expect(left().matchUpStatus).toBe(DEFAULTED);
-  check('dualKeepsOwnDecision decided', options, [manual, first], decider, [first, decider]);
-  expect(left()).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1 });
-  expect(stored(defined(left().loserMatchUpId))).not.toHaveProperty('sideExitProvenance');
+  check('dualKeepsOwnDecision decided', options, [manual, first], decider, [manual, first, decider]);
+  expect(left()).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 1 });
+  expect([singles().winningSide, doubles().winningSide]).toEqual([1, 1]);
+  expect(stored(defined(left().loserMatchUpId)).sideExitProvenance).toBeDefined();
 });
 
 it.each([COMPASS, OLYMPIC])('clearSingleAward releases a TEAM line in %s', (drawType) => {

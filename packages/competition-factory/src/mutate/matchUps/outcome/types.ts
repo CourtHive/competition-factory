@@ -27,6 +27,7 @@ import type {
 
 /** § 1: the flags, after precedence against the scoring policy has been resolved */
 export type OutcomeFlags = {
+  resetScorecard?: true;
   allowChangePropagation?: boolean;
   propagateExitStatus?: boolean;
   /** Only an explicit choice allowed by policy can change a stored receipt. */
@@ -55,10 +56,9 @@ export type OutcomeRequest = {
   matchUpFormat?: string;
   flags: OutcomeFlags;
   /**
-   * what else the call carries: a schedule, which v2 plans where v1's own writer can write it on the matchUp alone
-   * (`scheduleReason`), and notes, which v2 writes onto the call's own matchUp with its result on the clean routes
-   * (`notesReason`), as v1's `addNotes` writes them inside `modifyMatchUpScore`. Notes are a string, or the test
-   * fixture `{ testing: true }` that `addNotes` stores by reference
+   * The scheduling module validates the schedule. Notes belong to the addressed result.
+   * A double exit can forward its note to the awards it creates. A test fixture may
+   * carry an object that the writer stores by reference.
    */
   carries?: { schedule?: MatchUpScheduleRequest; notes?: string | { testing?: boolean } };
 };
@@ -190,14 +190,14 @@ export type OutcomeView = {
     dualMatchUpId: string;
     dualMatchUpStatus?: MatchUpStatusUnion;
     dualWinningSide?: number;
+    /** The line is recorded under a team decision, without directing either team. */
+    teamDecisionStands?: boolean;
     /** v1's projected winner: the dual's own where `keepsDualDecision` */
     projectedWinningSide?: number;
-    /** the dual, decided by its own exit or call, keeps its winner while its lines project none (`dualKeepsOwnDecision`) */
+    /** an exit or called-off match stands, as does a declared winner until the lines decide */
     keepsDualDecision?: boolean;
     /** the dual's winner is the one its lines projected before this write (`dualKeepsOwnDecision`): row 14 asks of it */
     dualLineDecided?: boolean;
-    /** the tally relabels the dual's own single exit a played result by the same winner (`relabelDualExitByTally`) */
-    relabelsDualExit?: boolean;
     autoCalcDisabled: boolean;
     /** the dual is tallied by its lines' games or sets (`aggregateValue`, a `scoreValue` or a `setValue`), not by lines won */
     talliedByScore?: boolean;
@@ -205,6 +205,8 @@ export type OutcomeView = {
     projectedScore?: OutcomeScore;
     /** the dual's lines with this line's result in place, as its round robin group's tally reads them */
     projectedTieMatchUps?: HydratedMatchUp['tieMatchUps'];
+    /** Recount the surviving contributions in the same context as the original tally. */
+    scoreAtExit?: (lines: NonNullable<HydratedMatchUp['tieMatchUps']>) => Score | undefined;
     /** the dual's status as `updateTieMatchUpScore` derives it with this line's result in place */
     projectedStatus?: MatchUpStatusUnion;
     /**
@@ -229,9 +231,17 @@ export type OutcomeView = {
   /** a TEAM dual's own call: the sides `ensureSideLineUps` writes before its result, present where they change */
   dualSides?: unknown[];
   /** Surviving lines of a dual whose automatic award is being withdrawn. */
-  reopenedTally?: (target: HydratedMatchUp) => { score: Score; sides?: unknown[]; tieFormat?: unknown } | undefined;
+  reopenedTally?: (
+    target: HydratedMatchUp,
+  ) => { winningSide?: number; score: Score; sides?: unknown[]; tieFormat?: unknown } | undefined;
   /** On a direct clear the dual drops a copy of its parent's format. */
   clearsInheritedTieFormat?: true;
+  /** A cleared exit counts standing lines in the same call. */
+  newExitScore?: Score;
+  releasedExit?: {
+    result: Pick<OutcomeRequest, 'matchUpStatus' | 'winningSide' | 'score'>;
+    line: Pick<NonNullable<OutcomeView['line']>, 'dualMatchUpId' | 'dualRewrite'>;
+  };
   /** a TEAM dual under `enableAutoCalc`: the winner its lines project */
   dualProjection?: {
     projectedWinningSide?: number;

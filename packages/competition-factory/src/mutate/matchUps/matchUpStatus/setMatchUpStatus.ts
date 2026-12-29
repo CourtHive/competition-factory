@@ -41,6 +41,7 @@ import { dualTeams } from '@Mutate/matchUps/score/clearDualLineResults';
 import { outcomeSnapshot } from '@Query/outcomeAccount/outcomeSnapshot';
 import { annotateScoreSets } from '@Query/matchUps/addMatchUpContext';
 import { outcomeAccount } from '@Query/outcomeAccount/outcomeAccount';
+import { scorecardReset } from '@Mutate/matchUps/outcome/scorecardReset';
 import { decideOutcomeV2 } from '@Mutate/matchUps/outcome/decide';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -427,6 +428,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
       matchUpId,
       carries: { schedule, notes },
       flags: {
+        ...(scorecardReset in params && { resetScorecard: true as const }),
         allowChangePropagation,
         propagateExitStatus,
         ...(propagateExitStatus !== undefined &&

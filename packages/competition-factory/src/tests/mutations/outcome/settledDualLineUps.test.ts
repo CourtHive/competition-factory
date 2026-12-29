@@ -37,7 +37,7 @@ const opening = (position: number) =>
 
 // The first position has a BYE, so the winner meets a team already waiting in the next dual.
 it.each([WALKOVER, DEFAULTED] as const)(
-  'both teams of a %s take their line-ups on once the lines decide it',
+  'both teams of a %s take their line-ups on once clearing the exit lets the lines decide it',
   (exit) => {
     mocks.generateTournamentRecord({
       drawProfiles: [
@@ -78,6 +78,8 @@ it.each([WALKOVER, DEFAULTED] as const)(
 
     const recorder = vi.spyOn(recording, 'recordWholeCall');
     enter(first.matchUpId, { winningSide: 1 });
+    expect(dualById(matchUpId).matchUpStatus).toBe(exit);
+    enter(matchUpId, { matchUpStatus: TO_BE_PLAYED });
     expect(recorder).not.toHaveBeenCalled();
     expect(dualById(matchUpId)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1 });
     expect(playersOf(winnerMatchUpId, winner)).toEqual(chosen);

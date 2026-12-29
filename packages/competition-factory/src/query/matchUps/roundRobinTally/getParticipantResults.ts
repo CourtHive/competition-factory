@@ -1,3 +1,6 @@
+import { exitScoreLines, teamDecisionStands } from '@Query/matchUps/exitScoreLines';
+import { DUAL_TALLY_FORMAT } from './dualTallyFormat';
+import { TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { applyResultPoints, type ResultPoints } from '@Query/standings/resultPoints';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
@@ -11,7 +14,7 @@ import { ensureInt } from '@Tools/ensureInt';
 import { isExit } from '@Validators/isExit';
 
 // constants and types
-import { completedMatchUpStatuses, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { completedMatchUpStatuses, COMPLETED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUp, MatchUpStatusUnion, Score, Set as SetType, Side, TallyResult } from '@Types/tournamentTypes';
 import { INVALID_MATCHUP, INVALID_VALUES, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 import type { RoundRobinTallyPolicy } from '@Types/roundRobinTallyPolicy';
@@ -222,6 +225,25 @@ function filterMatchUps({
   });
 }
 
+function manualScoring(match: MatchUp) {
+  return match.disableAutoCalc ?? (match as { _disableAutoCalc?: boolean })._disableAutoCalc;
+}
+
+// Count the same lines in totals and in each participant's record, including a fresh tally after reload.
+function standingLines(match: MatchUp) {
+  const lines = match.tieMatchUps;
+  if (
+    !lines ||
+    !teamDecisionStands(match.matchUpStatus) ||
+    manualScoring(match) ||
+    match.tieFormat?.scoreSource === TieScoreSourceEnum.REPORTED
+  )
+    return lines;
+  if (!match.score?.sets?.length) return [];
+  const ids = exitScoreLines(match);
+  return ids ? lines.filter((line) => ids.includes(line.matchUpId)) : lines;
+}
+
 function computeTotals({
   filteredMatchUps,
   excludeMatchUpStatuses,
@@ -232,7 +254,8 @@ function computeTotals({
   matchUpFormat?: string;
 }) {
   const allSetsCount = filteredMatchUps?.flatMap((matchUp) => {
-    const { score, tieMatchUps } = matchUp;
+    const { score } = matchUp;
+    const tieMatchUps = standingLines(matchUp);
     return tieMatchUps && countsLines(matchUp)
       ? tieMatchUps
           .filter(({ matchUpStatus }) => !excludeMatchUpStatuses.includes(matchUpStatus))
@@ -246,7 +269,8 @@ function computeTotals({
       ? 0
       : (score?.sets?.reduce((total, set) => total + (set?.side1Score ?? 0) + (set?.side2Score ?? 0), 0) ?? 0);
   const allGamesCount = filteredMatchUps?.flatMap((matchUp) => {
-    const { score, tieMatchUps, matchUpFormat: format } = matchUp;
+    const { score, matchUpFormat: format } = matchUp;
+    const tieMatchUps = standingLines(matchUp);
     return tieMatchUps && countsLines(matchUp)
       ? tieMatchUps
           .filter(({ matchUpStatus }) => !excludeMatchUpStatuses.includes(matchUpStatus))
@@ -293,10 +317,14 @@ export function getMatchUpContribution({
   perPlayer,
 }: GetMatchUpContributionArgs): { contribution: TallyLedger; perPlayer?: number } {
   const contribution: TallyLedger = ledger ?? Object.create(null); // as participantResults (#242, #244)
-  const { matchUpStatus, tieMatchUps, tieFormat, score, winningSide, sides } = matchUp;
+  const { matchUpStatus, tieFormat, score, winningSide, sides } = matchUp;
+  const tieMatchUps = standingLines(matchUp);
+  // A group refresh has no format for the team aggregate. A level result
+  // uses the same scoring contract here as when the group was first tallied.
+  if (tieMatchUps?.length && matchUpStatus === COMPLETED && !winningSide) matchUpFormat ??= DUAL_TALLY_FORMAT;
 
   // first-class (NATIVE) with fallback to the legacy `_disableAutoCalc` hydrated alias (LEGACY)
-  const disableAutoCalc = matchUp.disableAutoCalc ?? (matchUp as { _disableAutoCalc?: boolean })._disableAutoCalc;
+  const disableAutoCalc = manualScoring(matchUp);
   const manualGamesOverride =
     tieFormat && disableAutoCalc && tieFormat.collectionDefinitions.every(({ scoreValue }) => scoreValue);
 
@@ -476,7 +504,7 @@ function processDecidedMatchUp({
   score,
   sides,
 }: DecidedMatchArgs & { matchUp: MatchUp; tieMatchUps?: MatchUp[]; perPlayer?: number }) {
-  if (tieMatchUps?.length && dualWalkover(matchUpStatus)) {
+  if (matchUp.tieMatchUps?.length && (dualWalkover(matchUpStatus) || !tieMatchUps?.length)) {
     perPlayer = 0;
     processOutcome({
       winningParticipantId,

@@ -77,6 +77,9 @@ it.each(cases)(
 
     const recorded = vi.spyOn(recording, 'recordWholeCall');
     enter(line(1), change);
+    expect(home(1, 2).matchUpStatus).toBe(status);
+    expect(consolation()).toMatchObject({ matchUpStatus: status, winningSide: 1 });
+    enter(home(1, 2).matchUpId, { matchUpStatus: TO_BE_PLAYED });
     expect(recorded).not.toHaveBeenCalled();
     expect(home(1, 2)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
     expect(consolation().matchUpStatus).toBe(TO_BE_PLAYED);

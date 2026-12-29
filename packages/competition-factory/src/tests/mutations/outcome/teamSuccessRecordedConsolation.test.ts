@@ -103,23 +103,29 @@ describe('respects an independently recorded consolation result', () => {
   it.each([WALKOVER, DEFAULTED] as const)('keeps the teams of a %s entered before the opponent came', (status) => {
     const params = fixture(status, 1);
     const { consolation } = draw();
+    expect(engine.setMatchUpStatus(params).success).toBe(true);
+    expect(draw().source).toMatchObject({ matchUpStatus: RETIRED, winningSide: 2 });
+    const release = { drawId, matchUpId: draw().source.matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED } };
     const before = structuredClone(record());
-    const result = engine.setMatchUpStatus(params);
+    const result = engine.setMatchUpStatus(release);
     expect(result.error).toBeDefined();
     expect(record()).toEqual(before);
 
     // once it is cleared the other team takes its place there
     const cleared = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] } };
     expect(engine.setMatchUpStatus({ drawId, matchUpId: consolation.matchUpId, outcome: cleared }).success).toBe(true);
-    expect(engine.setMatchUpStatus(params).success).toBe(true);
+    expect(engine.setMatchUpStatus(release).success).toBe(true);
     expect(draw().source.winningSide).toBe(1);
     expect(draw().consolation.winningSide).toBeUndefined();
   });
   it.each([1, 2])('keeps the teams of a consolation match that was played (won by side %s)', (winningSide) => {
     const params = fixture(RETIRED, winningSide);
     const { consolation } = draw();
+    expect(engine.setMatchUpStatus(params).success).toBe(true);
+    expect(draw().source).toMatchObject({ matchUpStatus: RETIRED, winningSide: 2 });
+    const release = { drawId, matchUpId: draw().source.matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED } };
     const before = structuredClone(record());
-    const result = engine.setMatchUpStatus(params);
+    const result = engine.setMatchUpStatus(release);
     expect(result.error).toEqual(RESULTS_DOWNSTREAM);
     expect(result.context?.blockingMatchUpId).toBe(consolation.matchUpId);
     expect(record()).toEqual(before);
@@ -127,7 +133,7 @@ describe('respects an independently recorded consolation result', () => {
     // once that result is cleared the other team takes its place there
     const cleared = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] } };
     expect(engine.setMatchUpStatus({ drawId, matchUpId: consolation.matchUpId, outcome: cleared }).success).toBe(true);
-    expect(engine.setMatchUpStatus(params).success).toBe(true);
+    expect(engine.setMatchUpStatus(release).success).toBe(true);
     expect(draw().source.winningSide).toBe(1);
   });
 });

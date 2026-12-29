@@ -6,8 +6,8 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { COMPLETED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
+import { COMPLETED, RETIRED, WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
 
 afterEach(() => {
@@ -41,9 +41,12 @@ describe.each(drawTypes)('%s', (drawType) => {
 
     setClock('2026-11-01T12:01:00Z');
 
+    expect(set(lines[6], timedScore(lines[6])).success).toBe(true);
+    expect(lines[6].winningSide).toBe(2);
+    expect(semi).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
     const before = JSON.stringify(getTournamentRecords());
-    const result = set(lines[6], timedScore(lines[6]));
-    expect.soft(result.error?.code).toBe(CANNOT_CHANGE_WINNING_SIDE.code);
+    const result = set(semi, { matchUpStatus: TO_BE_PLAYED });
+    expect.soft(result.error?.code).toBe(RESULTS_DOWNSTREAM.code);
     expect(JSON.stringify(getTournamentRecords()) === before, 'exact tournament record after refusal').toBe(true);
   });
 });

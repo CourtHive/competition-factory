@@ -22,6 +22,7 @@ import {
   INCOMPLETE,
   RETIRED,
   WALKOVER,
+  TO_BE_PLAYED,
 } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -113,6 +114,10 @@ describe.each(cases)('$drawType: a match called $status', ({ drawType, status })
       const lines = first(1).tieMatchUps ?? [];
       enter(lines[0].matchUpId, won(2));
       enter(lines[1].matchUpId, won(2));
+      if (called && status !== INCOMPLETE) {
+        expect(first(1)).toMatchObject({ matchUpStatus: status, matchUpStatusCode: 'OA' });
+        enter(first(1).matchUpId, { matchUpStatus: TO_BE_PLAYED });
+      }
       expect(first(1).winningSide).toBe(2);
       return picture();
     };

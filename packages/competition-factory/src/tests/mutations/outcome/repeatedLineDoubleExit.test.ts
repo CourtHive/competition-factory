@@ -6,7 +6,7 @@ import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import {
   FIRST_MATCH_LOSER_CONSOLATION,
   SINGLE_ELIMINATION,
@@ -63,9 +63,12 @@ describe.each([ROUND_ROBIN, SINGLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION, D
         enter(line.matchUpId, { matchUpStatus: lineExit });
         expect(results()).toEqual(before);
 
-        // the other double exit is a change to the line, so its dual is counted again
+        // Changing the line changes only that line.
         enter(line.matchUpId, { matchUpStatus: lineExit === DOUBLE_WALKOVER ? DOUBLE_DEFAULT : DOUBLE_WALKOVER });
-        expect(results().find(({ matchUpId }) => matchUpId === dual.matchUpId)?.matchUpStatus).toBe(IN_PROGRESS);
+        expect(results().find(({ matchUpId }) => matchUpId === dual.matchUpId)?.matchUpStatus).toBe(dualExit);
+        expect(results().find(({ matchUpId }) => matchUpId === line.matchUpId)?.matchUpStatus).toBe(
+          lineExit === DOUBLE_WALKOVER ? DOUBLE_DEFAULT : DOUBLE_WALKOVER,
+        );
         expect(recorder).not.toHaveBeenCalled();
       },
     );

@@ -259,7 +259,6 @@ function expectedWalkoverLine(call: RecordedCall) {
     schedule: { scoredTime: updatedAt },
     updatedAt,
   });
-  dual.updatedAt = updatedAt;
   main.updatedAt = updatedAt;
   draw.updatedAt = updatedAt;
   draw.factory!.timeStamp = Date.parse(updatedAt);
@@ -377,13 +376,11 @@ describe('a recording a settle predicate finds work on is kept as v1 wrote it', 
     const key = (id: string) => `${expected.tournamentId}|${id}`;
     expect(played.keys).toStrictEqual([
       [UPDATE_INCONTEXT_MATCHUP, key(line.matchUpId)],
-      [MODIFY_MATCHUP, key(line.matchUpId)],
       [MODIFY_DRAW_DEFINITION, key(draw.drawId)],
-      [MODIFY_MATCHUP, key(dual.matchUpId)],
+      [MODIFY_MATCHUP, key(line.matchUpId)],
     ]);
     expect(played.notices.map((notice) => notice.split(' ')[0])).toEqual([
       MODIFY_DRAW_DEFINITION,
-      MODIFY_MATCHUP,
       MODIFY_MATCHUP,
       UPDATE_INCONTEXT_MATCHUP,
     ]);

@@ -82,10 +82,7 @@ it('a TEAM withheld from the consolation leaves no lineUp on the BYE that replac
   };
   expect(storedSides().some((side) => side.lineUp?.length)).toEqual(true);
 
-  // Class 4: the WALKOVER dual keeps its winner while its lines project none, so its first line leaves
-  // the round 2 dual and the fed loser as they stand. The line that would complete the tally relabels the dual to a scored
-  // win with its loser already fed, and is refused as the dual's own call is (row 12). Before this rule the first line
-  // un-decided the dual and reset round 2, which is how the correction used to reach the withheld loser.
+  // Both lines stand under the walkover. Only clearing the exit can change who feeds.
   const [firstLine, secondLine] = matchUps().filter((m) => m.matchUpTieId === walkoverDual.matchUpId);
   const lineOutcome = (rubber: any, winningSide: number) =>
     mocksEngine.generateOutcomeFromScoreString({
@@ -105,6 +102,9 @@ it('a TEAM withheld from the consolation leaves no lineUp on the BYE that replac
     outcome: lineOutcome(secondLine, 1),
     drawId,
   });
+  expect(result.success).toEqual(true);
+  expect(matchUps().find((m) => m.matchUpId === walkoverDual.matchUpId).matchUpStatus).toEqual(WALKOVER);
+  result = tournamentEngine.setMatchUpStatus({ matchUpId: walkoverDual.matchUpId, outcome: toBePlayed, drawId });
   expect(result.error).toEqual(CANNOT_CHANGE_FEED_ELIGIBILITY);
 
   // round 2 is cleared (its loser taken back out of the consolation), the WALKOVER corrected to a scored win, and
@@ -113,7 +113,9 @@ it('a TEAM withheld from the consolation leaves no lineUp on the BYE that replac
     result = tournamentEngine.setMatchUpStatus({ matchUpId: rubber.matchUpId, outcome: toBePlayed, drawId });
     expect(result.success).toEqual(true);
   }
-  playDual(walkoverDual.matchUpId, 1);
+  expect(
+    tournamentEngine.setMatchUpStatus({ matchUpId: walkoverDual.matchUpId, outcome: toBePlayed, drawId }).success,
+  ).toBe(true);
   expect(matchUps().find((m) => m.matchUpId === walkoverDual.matchUpId).matchUpStatus).toEqual(COMPLETED);
   playDual(roundTwoDual.matchUpId, 3 - walkoverSide.sideNumber);
 

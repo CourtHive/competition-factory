@@ -1,8 +1,10 @@
+import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
+import { isAnyExit } from '@Validators/isExit';
 import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import * as decision from '@Mutate/matchUps/outcome/decide';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -33,6 +35,7 @@ import {
 } from '@Constants/drawDefinitionConstants';
 import {
   BYE,
+  COMPLETED,
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
@@ -530,6 +533,144 @@ function playOlder(prepared: Tournament, call: Call) {
   }
 }
 
+it('refuses a clear with missing assignments under a manually scored default before writing', () => {
+  generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(DOMINANT_DUO) }, { bare: true });
+  const team = duals().find((m: any) => m.roundNumber === 1);
+  const entered = tournamentEngine.setMatchUpStatus({
+    drawId: 'd',
+    matchUpId: team.matchUpId,
+    disableAutoCalc: true,
+    outcome: { matchUpStatus: DEFAULTED, winningSide: 1 },
+  });
+  expect(entered.success).toBe(true);
+  const prepared = stored();
+  const call = { matchUpId: singles(team)[0].matchUpId, outcome: CLEARED };
+  const result = play(prepared, [call]);
+  expect(JSON.parse(result.results)[0].error?.code).toBe(MISSING_ASSIGNMENTS.code);
+  expect(result.record).toBe(canonicalJson(prepared));
+  expect(result.notices).toEqual([]);
+  expect(result.v1Writes).toBe(0);
+  expect(result.asked).toBe(0);
+});
+
+// A retained player may have been assigned to singles and doubles in either order.
+// Compare by collection while preserving every player, position and assignment.
+function byCollection(record: string) {
+  const ordered = JSON.parse(record, (key, value) =>
+    key === 'collectionAssignments' && Array.isArray(value)
+      ? value.sort((a, b) => a.collectionId.localeCompare(b.collectionId))
+      : value,
+  );
+  return standing(JSON.stringify(ordered));
+}
+
+// The older writer released the receipt on a deciding line with propagation on.
+// The team clear now owns that release. Replay just the wins in a fresh draw.
+it('withdraws the pending default only on the team clear', () => {
+  generate({ drawSize: 8, drawType: FEED_IN_CHAMPIONSHIP, tieFormat: resolveTieFormat(DOMINANT_DUO) });
+  const fresh = stored();
+  const opener = duals().find((m: any) => m.roundNumber === 1 && m.loserMatchUpId);
+  const { matchUpId, loserMatchUpId } = opener;
+  const source = () => duals().find((m: any) => m.matchUpId === matchUpId);
+  const receiver = () => duals().find((m: any) => m.matchUpId === loserMatchUpId);
+  const first = { matchUpId: singles(opener)[0].matchUpId, outcome: won(1) };
+  const second = {
+    matchUpId: opener.tieMatchUps.find((m: any) => m.matchUpType === 'DOUBLES').matchUpId,
+    outcome: { winningSide: 1 },
+    params: { propagateExitStatus: true },
+  };
+  const exit = {
+    matchUpId,
+    outcome: { matchUpStatus: DEFAULTED, winningSide: 1 },
+    params: { propagateExitStatus: true },
+  };
+  expect(play(fresh, [exit]).succeeded).toBe(true);
+  const defaulted = stored();
+  const receipt = structuredClone(receiver().sideExitProvenance);
+  expect(receipt).toBeDefined();
+  expect(playOlder(defaulted, first).succeeded).toBe(true);
+  expect(receiver().sideExitProvenance).toStrictEqual(receipt);
+  const partial = play(defaulted, [first]);
+  expect([partial.succeeded, partial.made, partial.v1Writes]).toEqual([true, 0, 0]);
+  expect(receiver().sideExitProvenance).toStrictEqual(receipt);
+  const beforeDecision = stored();
+  expect(playOlder(beforeDecision, second).succeeded).toBe(true);
+  expect(source().matchUpStatus).toBe(COMPLETED);
+  expect(receiver().sideExitProvenance).toBeUndefined();
+  const held = play(beforeDecision, [second]);
+  expect([held.succeeded, held.made, held.v1Writes]).toEqual([true, 0, 0]);
+  expect(source()).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 1 });
+  expect(receiver().sideExitProvenance).toStrictEqual(receipt);
+  const released = play(stored(), [{ matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED } }]);
+  expect([released.succeeded, released.made, released.v1Writes]).toEqual([true, 0, 0]);
+  expect(receiver().sideExitProvenance).toBeUndefined();
+  const replay = play(fresh, [first, second]);
+  expect([replay.succeeded, replay.made, replay.v1Writes]).toEqual([true, 0, 0]);
+  expect(source().matchUpStatus).toBe(COMPLETED);
+  expect(byCollection(released.record)).toStrictEqual(byCollection(replay.record));
+});
+
+// Read every group after each call, including the groups the call did not touch.
+// Check the tally again with uncounted lines replaced by unplayed places.
+function checkStandings(record: Tournament, step: number) {
+  const groups = record.events?.[0].drawDefinitions?.[0].structures?.flatMap(
+    (container) =>
+      structuresOf(container)?.map((group) => ({
+        group,
+        matchUpFormat: group.matchUpFormat ?? container.matchUpFormat,
+      })) ?? [],
+  );
+  if (!groups?.length) return;
+  const matches = duals();
+  const counts = (tally: any) =>
+    [
+      tally?.matchUpsWon,
+      tally?.matchUpsLost,
+      tally?.matchUpsDrawn,
+      tally?.tieSinglesWon,
+      tally?.tieSinglesLost,
+      tally?.tieDoublesWon,
+      tally?.tieDoublesLost,
+      tally?.tieMatchUpsWon,
+      tally?.tieMatchUpsLost,
+      tally?.setsWon,
+      tally?.setsLost,
+      tally?.gamesWon,
+      tally?.gamesLost,
+      tally?.walkovers,
+      tally?.defaults,
+    ].map((n) => n ?? 0);
+  for (const { group, matchUpFormat } of groups) {
+    const teams = matches.filter((team: any) => matchUpsOf(group)?.some((m) => m.matchUpId === team.matchUpId));
+    if (!teams.length) continue;
+    const seats = positionAssignmentsOf(group) ?? [];
+    expect(seats.length).toBeGreaterThan(0);
+    const tally = (matchUps: any[]) => {
+      const result = tournamentEngine.getParticipantResults({ matchUps, matchUpFormat });
+      expect(result.error).toBeUndefined();
+      return seats.map(({ participantId }) => counts(participantId && result.participantResults[participantId]));
+    };
+    const standing = teams.map((team: any) => {
+      if (!isAnyExit(team.matchUpStatus) || team.disableAutoCalc || team._disableAutoCalc) return team;
+      const ids = exitScoreLines(team);
+      const played = team.matchUpStatus !== WALKOVER && team.score?.sets?.length;
+      const tieMatchUps = team.tieMatchUps.map((line: MatchUp) =>
+        played && (!ids || ids.includes(line.matchUpId))
+          ? line
+          : { ...line, matchUpStatus: TO_BE_PLAYED, score: undefined, winningSide: undefined },
+      );
+      return { ...team, tieMatchUps, _exitScoreLines: undefined, extensions: undefined };
+    });
+    const context = `step ${step}, group ${group.structureId}`;
+    const fresh = tally(teams);
+    expect(
+      seats.map((seat) => counts(seat.tally)),
+      context,
+    ).toEqual(fresh);
+    expect(tally(standing), context).toEqual(fresh);
+  }
+}
+
 // Each walk is played three times per step: about 4s alone, and 16-31s under CI's coverage instrumentation, where
 // the default 30s limit timed one out with nothing wrong. The walk's length is what it tests; its limit is set to fit.
 const WALK_TIMEOUT = 120_000;
@@ -546,8 +687,10 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
     for (let step = 0; step < steps; step++) {
       tournamentEngine.setState(structuredClone(record));
       const call = nextCall(random);
+      const exit = duals().find((m: any) => m.matchUpId === call.matchUpId && isAnyExit(m.matchUpStatus));
       const once = play(record, [call]);
       const next = stored();
+      checkStandings(next, step);
       const v2 = play(record, [call]);
       const prior = record;
       record = next;
@@ -557,6 +700,15 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       expect(v2.record, context).toEqual(once.record);
       expect(v2.notices, context).toEqual(once.notices);
       expect(v2.graph, context).toEqual(once.graph);
+      // A team clear used to erase the lines under an exit. The standing results now survive it.
+      if (exit && call.exitLineClear && !exit.disableAutoCalc && !call.params?.disableAutoCalc && v2.succeeded) {
+        const after = standing(v2.record);
+        const before = standing(JSON.stringify(prior));
+        for (const line of exit.tieMatchUps) expect(after[line.matchUpId], context).toEqual(before[line.matchUpId]);
+        expect(v2.v1Writes, context).toBe(0);
+        total.native += 1;
+        continue;
+      }
       const older = playOlder(prior, call);
       if (older.succeeded && v2.succeeded) {
         expect(standing(v2.record), context).toEqual(standing(older.record));

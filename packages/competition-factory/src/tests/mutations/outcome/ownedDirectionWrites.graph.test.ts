@@ -1263,8 +1263,7 @@ it('leaves the onward BYE without a score key after the produced result', () => 
 it.each([false, true] as const)(
   'leaves a dual decided by its own RETIRED as it stands when its first line is won, custom=%s',
   (custom) => {
-    // Class 4: the line no longer un-decides the dual, so its score is not deleted and tallied afresh (before this rule
-    // it was rewritten 1-0 with its tieFormat keys before its score)
+    // A stored score has no contributing line. Keep it and the custom format intact.
     const { drawId, matchUps, record } = fresh({
       drawType: ROUND_ROBIN,
       eventType: TEAM,
@@ -1275,11 +1274,20 @@ it.each([false, true] as const)(
     write(drawId, dual.matchUpId, {
       matchUpStatus: RETIRED,
       winningSide: 1,
-      score: { sets: [{ side1Score: 6, side2Score: 3 }], scoreStringSide1: '6-3', scoreStringSide2: '3-6' },
     });
+    dual.score = { sets: [{ side1Score: 1, side2Score: 0 }], scoreStringSide1: '1-0', scoreStringSide2: '0-1' };
     if (custom) dual.tieFormat = { ...record.events![0].tieFormat!, tieFormatName: 'retained custom dual format' };
-    writeKeepingDual(drawId, dual, dual.tieMatchUps![0].matchUpId, { winningSide: 1 });
-    expect([dual.matchUpStatus, dual.winningSide, dual.score?.scoreStringSide1]).toEqual([RETIRED, 1, '6-3']);
+    const result = () => {
+      const { tieMatchUps: _lines, updatedAt: _stamp, ...own } = dual;
+      return structuredClone(own);
+    };
+    const before = result();
+    writeNative(drawId, dual.tieMatchUps![0].matchUpId, { winningSide: 1 });
+    expect(result()).toStrictEqual({
+      ...before,
+      extensions: [...(before.extensions ?? []), { name: 'exitScoreLines', value: { lineIds: [] } }],
+    });
+    expect([dual.matchUpStatus, dual.winningSide, dual.score?.scoreStringSide1]).toEqual([RETIRED, 1, '1-0']);
   },
 );
 

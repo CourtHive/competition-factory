@@ -7,7 +7,13 @@ import { expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { COMPLETED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import {
+  COMPLETED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  IN_PROGRESS,
+  TO_BE_PLAYED,
+} from '@Constants/matchUpStatusConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -20,7 +26,7 @@ import {
 } from '@Constants/drawDefinitionConstants';
 
 /**
- * A line entered in a team match that both teams had left opens the match again. What the double exit sent on is taken
+ * Clearing the double exit lets the lines count again. What the double exit sent on is taken
  * back, and the draw stands as one in which the double exit was never entered.
  */
 const drawId = 'reopened';
@@ -75,6 +81,14 @@ function draw(drawType: string, entries: Entry[], matches: number[]) {
     const matchUpId = line ? defined(target.tieMatchUps)[line - 1].matchUpId : target.matchUpId;
     expect(engine.setMatchUpStatus({ propagateExitStatus: true, matchUpId, outcome, drawId }).error).toBeUndefined();
   }
+  const exit = entries.find((entry) => !entry.line);
+  if (exit) {
+    expect(main(1).matchUpStatus).toBe(exit.outcome.matchUpStatus);
+    expect(
+      engine.setMatchUpStatus({ drawId, matchUpId: main(1).matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED } })
+        .success,
+    ).toBe(true);
+  }
   return standing();
 }
 
@@ -92,7 +106,7 @@ const cases = DRAW_TYPES.flatMap((drawType) =>
   ),
 );
 
-it.each(cases)('$drawType: a line played after a $left opens the match, others decided: $matches', (each) => {
+it.each(cases)('$drawType: a line counts after clearing $left, others decided: $matches', (each) => {
   const { drawType, left, matches } = each;
   const recorded = vi.spyOn(recording, 'recordWholeCall');
   const line = { line: 1, outcome: won };

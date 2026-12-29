@@ -47,19 +47,24 @@ function loadState(played: boolean, competingSeat: boolean) {
   });
 }
 
-function submit({ route }: Cell) {
-  const params = { drawId, matchUpId: dual(1, 3).tieMatchUps![1].matchUpId, outcome: side2() };
+function submit({ route }: Cell, clearExit = false) {
+  const team = dual(1, 3);
+  const params = clearExit
+    ? { drawId, matchUpId: team.matchUpId, outcome: { matchUpStatus: 'TO_BE_PLAYED' as const } }
+    : { drawId, matchUpId: team.tieMatchUps![1].matchUpId, outcome: side2() };
   return route === 'direct'
     ? engine.setMatchUpStatus(params)
     : engine.executionQueue([{ method: 'setMatchUpStatus', params }], route === 'queueOn');
 }
 
 function expectPreflightRefusal(cell: Cell, code: string) {
+  expect(submit(cell).success).toBe(true);
+  expect(summary()).toMatchObject({ line: ['COMPLETED', 2], parent: ['WALKOVER', 1] });
   const before = digest();
   observer.changedLiveScore = false;
   observer.active = true;
   try {
-    const result = submit(cell);
+    const result = submit(cell, true);
     expect.soft(result.error?.code).toBe(code);
   } finally {
     observer.active = false;
@@ -72,7 +77,7 @@ describe('played-on winner reversal', () => {
   for (const competingSeat of [false, true]) {
     it.each(cells)(`preserves the played retirement in $route (competing assignment ${competingSeat})`, (cell) => {
       loadState(true, competingSeat);
-      expectPreflightRefusal(cell, 'ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE');
+      expectPreflightRefusal(cell, 'ERR_RESULTS_DOWNSTREAM');
     });
   }
 });
@@ -86,6 +91,7 @@ describe('independent duplicate-assignment preflight', () => {
   it.each(cells)('accepts a legal unplayed reversal with a free assignment in $route', (cell) => {
     loadState(false, false);
     expect(submit(cell).success).toBe(true);
+    expect(submit(cell, true).success).toBe(true);
     expect(summary()).toMatchObject({
       line: ['COMPLETED', 2],
       parent: ['COMPLETED', 2],

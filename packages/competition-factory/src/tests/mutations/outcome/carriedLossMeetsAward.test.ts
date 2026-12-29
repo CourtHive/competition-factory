@@ -1,3 +1,4 @@
+import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
@@ -643,4 +644,87 @@ it.each([SINGLES, DOUBLES] as const)('%s an unopposed loss through a BYE leaves 
   expect(replace()).toStrictEqual(answer);
   check(last.matchUpId, bye, receiver);
   expect(snapshot().record).toStrictEqual(fresh);
+
+  restart();
+  play([2, 2, undefined, false]);
+  enter(receiver, { winningSide: 1, matchUpStatus: WALKOVER }, false);
+  const changes = watch();
+  const notes = 'Replaced the award';
+  const { stack: _stack, ...noted } = engine.setMatchUpStatus({
+    drawId,
+    matchUpId: last.matchUpId,
+    outcome: { winningSide: 1, matchUpStatus: DEFAULTED },
+    propagateExitStatus: true,
+    notes,
+  });
+  expect(noted).toStrictEqual(answer);
+  changes(last.matchUpId, bye, receiver);
+  const after = snapshot();
+  const source = after.entities.get('match ' + last.matchUpId)!.content;
+  expect(source).toHaveProperty('notes', notes);
+  if ('notes' in source) delete source.notes;
+  expect(after.record).toStrictEqual(fresh);
 });
+
+it.each([
+  [SINGLES, WALKOVER],
+  [DOUBLES, WALKOVER],
+  [SINGLES, DEFAULTED],
+  [DOUBLES, DEFAULTED],
+] as const)(
+  'keeps a %s carried loss and its repeat independent of notes and times under %s',
+  (eventType, matchUpStatus) => {
+    const { restart, find, policyDefinitions } = start(histories[0], eventType);
+    const opening = find(3);
+    const receiver = opening.loserMatchUpId!;
+    const write = (matchUpId: string, winningSide: number, extra: object = {}) =>
+      engine.setMatchUpStatus({
+        drawId,
+        matchUpId,
+        policyDefinitions,
+        propagateExitStatus: true,
+        outcome: { winningSide, matchUpStatus },
+        ...extra,
+      });
+    const play = (repeat: boolean, extra: { notes?: string; schedule?: { startTime: string } }) => {
+      restart();
+      expect(write(opening.matchUpId, 2, { notes: 'Earlier' }).success).toBe(true);
+      expect(stored(receiver).matchUpStatus).toBe(matchUpStatus);
+      expect(stored(receiver).winningSide).toBeUndefined();
+      const id = repeat ? opening.matchUpId : receiver;
+      const writer = vi.spyOn(legacy, 'setMatchUpState');
+      const recorder = vi.spyOn(recording, 'recordWholeCall');
+      const result = write(id, 2, extra);
+      expect(result.success, JSON.stringify({ repeat, extra, result })).toBe(true);
+      expect(writer).not.toHaveBeenCalled();
+      expect(recorder).not.toHaveBeenCalled();
+      writer.mockRestore();
+      recorder.mockRestore();
+      const { record, entities } = snapshot();
+      const addressed = entities.get('match ' + id)!.content as MatchUp;
+      if (extra.notes) {
+        expect(addressed.notes).toBe(extra.notes);
+        if (repeat) addressed.notes = 'Earlier';
+        else delete addressed.notes;
+      }
+      if (extra.schedule) {
+        expect(addressed.timeItems).toContainEqual(
+          expect.objectContaining({ itemType: 'SCHEDULE.TIME.START', itemValue: extra.schedule.startTime }),
+        );
+        delete addressed.timeItems;
+      }
+      return { record, result };
+    };
+    for (const repeat of [true, false]) {
+      const expected = play(repeat, {});
+      for (const extra of [
+        { notes: 'Recorded loss' },
+        { notes: '' },
+        { schedule: { startTime: '09:00' } },
+        { notes: 'Rechecked', schedule: { startTime: '09:00' } },
+      ]) {
+        expect(play(repeat, extra)).toStrictEqual(expected);
+      }
+    }
+  },
+);

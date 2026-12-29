@@ -1,33 +1,55 @@
 import { addMatchUpScheduleItems } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
-import { CLEAR_SCORE, REMOVE_DIRECTED } from './planShared';
-import { isDoubleExit } from '@Validators/isExit';
 import { cloneData } from '@Tools/cloneState';
 
 // constants and types
 import type { MatchUp, MatchUpSchedule, Structure } from '@Types/tournamentTypes';
-import type { OutcomeRequest, OutcomeView, PlanArgs, Route } from '../types';
-import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import type { OutcomeRequest, PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
-// A double exit can forward notes. In that case notedDoubleExit
-// must prove which other matches should get the note.
-const NOTED_ROUTES = new Set<Route | undefined>(['winner', 'only-score', REMOVE_DIRECTED, CLEAR_SCORE]);
-export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: Route): boolean {
-  if (!request.carries?.notes) return false;
+// A valid note belongs to the addressed result. A separate proof in
+// notedDoubleExit also sends it to the exits that call produces.
+export function notesReason(request: OutcomeRequest): boolean {
+  return !!request.carries?.notes && !request.matchUpId;
+}
 
-  if (view.isTeam || view.line || view.matchUpTieId) return true;
-  // The note-only test input can hold functions. Keep the object itself.
-  if (typeof request.carries.notes !== 'string')
-    return !(
-      request.carries.notes.testing === true &&
-      route === CLEAR_SCORE &&
-      !request.matchUpStatus &&
-      !view.existing.winningSide
-    );
-  if (isDoubleExit(request.matchUpStatus) || isDoubleExit(view.existing.matchUpStatus)) return true;
-  if (route === 'clear' && request.matchUpStatus === IN_PROGRESS) return false;
-  return !NOTED_ROUTES.has(route);
+type ScheduleArgs = Pick<PlanArgs, 'request' | 'view' | 'tournamentRecord' | 'drawDefinition'>;
+
+// Separate the submitted fields before choosing a refusal, direction or plan.
+// A schedule on its own is the operation: it keeps an unplayed line's players.
+// An unresolved schedule still needs the scheduling module's validation.
+export function separateResultFields(args: ScheduleArgs) {
+  const { request } = args;
+  const { schedule, notes } = request.carries ?? {};
+  const id = request.matchUpId;
+  if (!id) return;
+  const attached = request.winningSide || request.matchUpStatus || request.score;
+  const scheduled = schedule && attached ? scheduleOps(args, id) : [];
+  const carries = schedule && !scheduled.length ? { schedule } : undefined;
+  return { request: { ...request, carries }, scheduled, notes, id };
+}
+
+export function withResultFields(
+  fields: NonNullable<ReturnType<typeof separateResultFields>>,
+  planned: OutcomeOp[],
+): OutcomeOp[] {
+  const { scheduled, notes, id } = fields;
+  // An empty note on a result has always left an existing note in place.
+  // Clearing the note is a separate setMatchUpNotes call.
+  if (!notes && !scheduled.length) return planned;
+  const ops = [...scheduled, ...planned];
+  if (notes) {
+    // A correction may clear and re-enter. The final write owns the note.
+    for (let i = ops.length - 1; i >= 0; i--) {
+      const op = ops[i];
+      if (op.op !== 'setMatchUpResult' || op.matchUpId !== id) continue;
+      ops[i] = { ...op, notes };
+      return ops;
+    }
+    // A repeated award may have no result write to announce or date.
+    ops.unshift({ op: 'setMatchUpNotes', matchUpId: id, notes }, { op: 'stampUpdatedAt', entity: 'matchUp', id });
+  }
+  return ops;
 }
 
 export function scheduleReason(args: PlanArgs): boolean {
@@ -40,7 +62,7 @@ const scheduled = new WeakMap<OutcomeRequest, ScheduleWrite | undefined>();
 
 /** The view validated the linked draw. Use the scheduling module on
  * the one match to collect its schedule and ordered time items. */
-function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanArgs): ScheduleWrite | undefined {
+function scheduledFor({ tournamentRecord, drawDefinition, request, view }: ScheduleArgs): ScheduleWrite | undefined {
   if (scheduled.has(request)) return scheduled.get(request);
   const schedule = request.carries?.schedule;
   const matchUpId = request.matchUpId;
@@ -83,7 +105,7 @@ function holdingStructure(structures: Structure[] | undefined, matchUpId: string
 export const schedulesUnplayed = ({ request, view }: PlanArgs): boolean =>
   !!request.carries?.schedule && !view.existing.winningSide;
 
-export function scheduleOps(args: PlanArgs, matchUpId: string): OutcomeOp[] {
+export function scheduleOps(args: ScheduleArgs, matchUpId: string): OutcomeOp[] {
   const schedule = args.request.carries?.schedule && scheduledFor(args);
   return schedule ? [{ op: 'setMatchUpSchedule', matchUpId, ...schedule }] : [];
 }

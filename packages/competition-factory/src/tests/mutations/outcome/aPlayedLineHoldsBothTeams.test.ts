@@ -150,7 +150,10 @@ it('a line played where two carried walkovers met past byes stands when either i
     expect(met().score?.sets?.[0]).toMatchObject({ side1Score: 1, side2Score: 0 });
     expect(met().sides?.map((side) => side.participantId)).toEqual(teams);
   };
-  inProgress();
+  expect(met().matchUpStatus).toBe(DOUBLE_WALKOVER);
   enter(lower, { winningSide: 1 });
+  expect(met().matchUpStatus).toBe(WALKOVER);
+  expect(met().tieMatchUps?.[2].winningSide).toBe(1);
+  enter(upper, { winningSide: 1 });
   inProgress();
 });

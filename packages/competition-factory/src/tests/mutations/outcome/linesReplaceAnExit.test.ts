@@ -6,7 +6,7 @@ import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { DrawTypeUnion } from '@Types/tournamentTypes';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -50,6 +50,11 @@ function play(drawType: DrawTypeUnion, exits: Entry[], lines: number[]) {
   for (const [roundPosition, outcome] of exits) enter(opening(roundPosition).matchUpId, outcome, true);
   for (const [index, winningSide] of lines.entries())
     enter(defined(opening(1).tieMatchUps?.[index]).matchUpId, { winningSide });
+  const exit = exits.find(([position]) => position === 1);
+  if (exit) {
+    expect(opening(1).matchUpStatus).toBe(exit[1].matchUpStatus);
+    enter(opening(1).matchUpId, { matchUpStatus: TO_BE_PLAYED });
+  }
   return duals().map((m) => [
     `${m.structureName} ${m.roundNumber}/${m.roundPosition}`,
     m.matchUpStatus,
@@ -71,7 +76,7 @@ describe.each([FEED_IN_CHAMPIONSHIP, MODIFIED_FEED_IN_CHAMPIONSHIP, FIRST_MATCH_
         ['a walkover', { matchUpStatus: WALKOVER, winningSide: 1 }],
         ['a default', { matchUpStatus: DEFAULTED, winningSide: 1 }],
         ['a double walkover', { matchUpStatus: DOUBLE_WALKOVER }],
-      ] as [string, MatchUpOutcome][])('%s is replaced by the lines, as in a new draw', (_name, exit) => {
+      ] as [string, MatchUpOutcome][])('clearing %s counts the lines, as in a new draw', (_name, exit) => {
         for (const lines of [
           [1, 1],
           [2, 2],

@@ -15,6 +15,7 @@ import { getCapturedStamps } from '@Global/state/globalState';
 import { plannedProvenanceRefusal } from './provenanceWrite';
 import { isDrawPosition } from '@Validators/isDrawPosition';
 import { omitDerivedScore } from './noScoreSubmitted';
+import { writeExitScoreLines } from './exitScoreLines';
 import { isAnyExit } from '@Validators/isExit';
 import { cloneData } from '@Tools/cloneState';
 import { nowIso } from '@Tools/clock';
@@ -116,6 +117,7 @@ export type OutcomeOp =
       connectedStructures?: true;
       /** The line returns the existing manual score on routes that report the dual. */
       manualDualId?: string;
+      exitScoreLines?: string[] | null;
       /** The dual's score is reported rather than switched off: every line's call returns it. */
       reportsDualScore?: true;
       /** A relabel first withdraws the existing carry, clearing provenance, codes and winner before re-entry. */
@@ -195,7 +197,7 @@ export type OutcomeOp =
       disableAutoCalc?: true | null;
       /**
        * the call's notes, written onto its own matchUp with the result as v1's `addNotes` writes them inside
-       * `modifyMatchUpScore` (`notesReason`: the clean routes only; a double exit's or a TEAM call's are deferred)
+       * `modifyMatchUpScore`. A double exit may also send the note to the matches it awards.
        */
       notes?: string | { testing?: boolean };
     }
@@ -503,6 +505,7 @@ export type OutcomeOp =
       orderOfFinish?: number;
     }
   | { op: 'setFinishingRound'; matchUpId: string; finishingRound: number; range?: MatchUp['finishingPositionRange'] }
+  | { op: 'setMatchUpNotes'; matchUpId: string; notes: string | { testing?: boolean } }
   | { op: 'initializeMatchUpScoredTime'; matchUpId: string }
   | { op: 'clearMatchUpScoredTime'; matchUpId: string }
   | {
@@ -598,6 +601,7 @@ export type OutcomeOpName =
   | 'clearMatchUpBye'
   | 'setParticipantResults'
   | 'setSideLineUp'
+  | 'setMatchUpNotes'
   | 'setMatchUpSchedule'
   | 'initializeMatchUpScoredTime'
   | 'clearMatchUpScoredTime'
@@ -743,12 +747,7 @@ function dropBlankExitScore(matchUp: MatchUp) {
   if (blank) delete matchUp.score;
 }
 
-function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
-  const { phase, bindResultInputs } = context;
-  if (op.dualTally?.keepsDecision) return keepDualDecision(matchUp, context);
-  const dualBefore = dualResultBefore(matchUp, op, context);
-  const ordinary = phase === 'ordinary-result';
-  applyExitReceipt(matchUp, op);
+function writeResultOptions(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>) {
   if (op.processCodes?.length) matchUp.processCodes = [...op.processCodes];
   else if (op.processCodes) delete matchUp.processCodes;
   if (op.disableAutoCalc !== undefined)
@@ -758,6 +757,16 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
       name: DISABLE_AUTO_CALC,
       value: op.disableAutoCalc,
     });
+}
+
+function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
+  const { phase, bindResultInputs } = context;
+  writeExitScoreLines(matchUp, op);
+  if (op.dualTally?.keepsDecision) return keepDualDecision(matchUp, context);
+  const dualBefore = dualResultBefore(matchUp, op, context);
+  const ordinary = phase === 'ordinary-result';
+  applyExitReceipt(matchUp, op);
+  writeResultOptions(matchUp, op);
   // a dual's sides and tieFormat as `updateTieMatchUpScore` rewrites them before its tally
   if (op.dualTally?.sides) matchUp.sides = structuredClone(op.dualTally.sides) as MatchUp['sides'];
   if (op.ensuredSides) matchUp.sides = structuredClone(op.ensuredSides) as MatchUp['sides'];
@@ -772,7 +781,8 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   dropBlankExitScore(matchUp);
   clearOrderOfFinishUnlessCompleted(matchUp);
   if (op.matchUpFormat) matchUp.matchUpFormat = op.matchUpFormat;
-  clearResolvedSideExitProvenance(matchUp, own);
+  // A deduction changes points only, including on a paused match with a pending receipt.
+  if (op.exitScoreLines === undefined) clearResolvedSideExitProvenance(matchUp, own);
   if (op.deletesWinningSide) delete matchUp.winningSide;
   else if (op.winningSide) matchUp.winningSide = op.winningSide;
   else if (op.removesWinningSide) delete matchUp.winningSide;
@@ -1359,6 +1369,12 @@ function foldWrite(op: OutcomeOp, index: DrawIndex, drawDefinition: DrawDefiniti
       return foldParticipantResults(op, index);
     case 'setSideLineUp':
       return foldSideLineUp(op, index, drawDefinition);
+    case 'setMatchUpNotes': {
+      const match = index.matchUps.get(op.matchUpId);
+      if (!match) return { error: `setMatchUpNotes: no matchUp ${op.matchUpId}` };
+      Object.assign(match, { notes: op.notes });
+      return {};
+    }
     case 'setMatchUpSchedule':
     case 'initializeMatchUpScoredTime':
     case 'clearMatchUpScoredTime':

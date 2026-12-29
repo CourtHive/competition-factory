@@ -2,6 +2,7 @@ import { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieForm
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { NOT_IMPLEMENTED } from '@Constants/errorConditionConstants';
+import { scorecardReset } from './outcome/scorecardReset';
 import { setMatchUpStatus } from './matchUpStatus/setMatchUpStatus';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { resetTieFormat } from '@Mutate/tieFormat/resetTieFormat';
@@ -94,6 +95,7 @@ export function resetScorecard(params: ResetScoreCardArgs): ResultType {
 
   // clearing the dual clears its lines with it, planned whole before anything is written
   const result: ResultType & { tieFormatRemoved?: boolean } = setMatchUpStatus({
+    ...{ [scorecardReset]: true },
     outcome: toBePlayed,
     tournamentRecord,
     drawDefinition,

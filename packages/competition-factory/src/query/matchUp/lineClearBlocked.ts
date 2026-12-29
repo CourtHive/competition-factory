@@ -1,3 +1,7 @@
+import { resolveTieScoreSource } from '@Query/hierarchical/tieFormats/resolveTieScoreSource';
+import { projectTeamOutcome } from './tieMatchUpScore/projectTeamOutcome';
+import { teamDecisionStands } from '@Query/matchUps/exitScoreLines';
+import { TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from './lineTakesPlayedOnDualWinner';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { getProjectedDualWinningSide } from './getProjectedDualWinningSide';
@@ -32,6 +36,7 @@ export function lineClearBlocked({
 }): boolean {
   const dualMatchUp = targetData?.matchUp;
   if (!dualMatchUp) return false;
+  if (holdsTeamResult({ matchUp: dualMatchUp, drawDefinition, structure, event })) return false;
   if (isDoubleExit(dualMatchUp.matchUpStatus)) return true;
   const autoCalcDisabled = !!(dualMatchUp.disableAutoCalc ?? dualMatchUp._disableAutoCalc);
   if (!dualMatchUp.winningSide || autoCalcDisabled) return false;
@@ -57,4 +62,28 @@ export function lineClearBlocked({
     lineDecided,
     isLine: true,
   });
+}
+
+type TeamContext = {
+  matchUp: HydratedMatchUp;
+  drawDefinition: DrawDefinition;
+  structure?: Structure;
+  event?: Event;
+  matchUpsMap?: MatchUpsMap;
+};
+
+function holdsTeamResult(context: TeamContext) {
+  const { matchUp } = context;
+  return (
+    teamDecisionStands(matchUp.matchUpStatus) &&
+    !(matchUp.disableAutoCalc ?? matchUp._disableAutoCalc) &&
+    resolveTieScoreSource(context) !== TieScoreSourceEnum.REPORTED
+  );
+}
+
+// Both a clear and its action use the tally that will stand after the team decision goes.
+export function tallyAfterTeamClear(context: TeamContext) {
+  if (!context.matchUp.tieMatchUps || !holdsTeamResult(context)) return;
+  const tally = projectTeamOutcome(context, {});
+  return tally.score && !tally.missingTeams ? tally : undefined;
 }

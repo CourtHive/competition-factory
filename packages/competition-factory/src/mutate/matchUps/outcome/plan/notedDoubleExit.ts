@@ -3,10 +3,10 @@ import { isDoubleExit } from '@Validators/isExit';
 import { indexed } from './planShared';
 
 import { DEAD_RUBBER, TO_BE_PLAYED, WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
-import type { OutcomePlan, PlanArgs } from '../types';
+import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
-function supportsNotes({ view, request }: PlanArgs): boolean {
+function supportsNotes({ view, request }: Pick<PlanArgs, 'view' | 'request'>): boolean {
   return (
     !view.isTeam &&
     !view.line &&
@@ -23,7 +23,10 @@ function supportsNotes({ view, request }: PlanArgs): boolean {
 // A first double exit can write one pending exit. A closed final has
 // two incoming paths but only one rematch. The BYE that carries an
 // exit between them gets a receipt, never the operator's note.
-export function notedDoubleExit(args: PlanArgs, plan: (args: PlanArgs) => OutcomePlan): OutcomePlan | undefined {
+export function notedDoubleExit(
+  args: Pick<PlanArgs, 'request' | 'view' | 'settles'>,
+  planned: OutcomeOp[],
+): OutcomeOp[] | undefined {
   const { view, request } = args;
   const notes = request.carries?.notes;
   if (!notes || typeof notes !== 'string' || !request.matchUpId || !supportsNotes(args)) return;
@@ -42,15 +45,9 @@ export function notedDoubleExit(args: PlanArgs, plan: (args: PlanArgs) => Outcom
       return;
   } else if (view.existing.matchUpStatus !== TO_BE_PLAYED || view.targets.loserMatchUpId || view.targets.loserLink)
     return;
-  const result = plan({
-    ...args,
-    request: { ...request, score: undefined, carries: undefined },
-    recordWhole: undefined,
-  });
-  if (!result.ops) return;
   const ops: OutcomeOp[] = [];
   const written = new Set<string>();
-  for (const op of result.ops) {
+  for (const op of planned) {
     if (op.op !== 'setMatchUpResult') {
       ops.push(op);
       continue;
@@ -76,5 +73,5 @@ export function notedDoubleExit(args: PlanArgs, plan: (args: PlanArgs) => Outcom
     ops.push({ ...op, notes });
   }
   if (!written.has(request.matchUpId) || (relabel && written.size !== 3) || args.settles?.(ops)) return;
-  return { ...result, ops };
+  return ops;
 }

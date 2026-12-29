@@ -106,7 +106,11 @@ describe('a dual-level clear', () => {
     ['with no override', false],
   ])('then resetting both source duals leaves no decided line without participants (%s)', (_label, override) => {
     const { finalId } = decidedFinal();
-    if (override) expect(set(finalId, { matchUpStatus: WALKOVER, winningSide: 2 }).success).toEqual(true);
+    if (override) {
+      expect(set(finalId, { matchUpStatus: WALKOVER, winningSide: 2 }).success).toEqual(true);
+      expect(set(finalId, CLEAR).success).toEqual(true);
+      expect(dual(2, 1).matchUpStatus).toBe(COMPLETED);
+    }
     expect(set(finalId, CLEAR).success).toEqual(true);
     expect(set(dual(1, 2).matchUpId, CLEAR).success).toEqual(true);
     expect(set(dual(1, 1).matchUpId, CLEAR).success).toEqual(true);

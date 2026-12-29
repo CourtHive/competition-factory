@@ -2,11 +2,12 @@ import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLi
 import { resolveTieScoreSource } from '@Query/hierarchical/tieFormats/resolveTieScoreSource';
 import { teamLineWins } from '@Tests/testHarness/teamByLines';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
+import { teamDecisionStands } from '@Query/matchUps/exitScoreLines';
 import engine from '@Engines/syncEngine';
 
 // constants
 import type { Side } from '@Types/tournamentTypes';
-import { COMPLETED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
 export function attachTeamLineUps(drawId: string) {
   const result = generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true });
@@ -43,7 +44,11 @@ export function fixtureCalls<T extends FixtureCall>(params: T) {
   // Requests against a missing opponent test the refusal on the team itself.
   const team = engine.findMatchUp({ drawId, matchUpId, inContext: true }).matchUp;
   if (team?.sides?.filter((side: Side) => side.participantId).length !== 2) return [params];
-  return teamLineWins({ drawId, matchUpId, winningSide, correct: true }).map((call) => ({ ...params, ...call }));
+  const wins = teamLineWins({ drawId, matchUpId, winningSide, correct: true }).map((call) => ({ ...params, ...call }));
+  // This step calls for a played team win. Until the exit is cleared the line wins stand only on their lines.
+  return teamDecisionStands(matchUp.matchUpStatus)
+    ? [...wins, { ...params, outcome: { matchUpStatus: TO_BE_PLAYED } }]
+    : wins;
 }
 
 // Each fixture step observes the actual result of the deciding call or the first refusal.
@@ -55,4 +60,20 @@ export function playFixtureResult<T extends FixtureCall>(params: T) {
     result = engine.setMatchUpStatus(call);
   }
   return result;
+}
+
+// The paired player fixture removes the whole score. Clear the lines while the team decision still holds,
+// then clear that decision with the same propagation policy and flags as the player's call.
+export function playWholeResult<T extends FixtureCall>(request: T, declared: boolean) {
+  if (request.outcome.matchUpStatus === TO_BE_PLAYED) {
+    const team = engine.findMatchUp({ drawId: request.drawId, matchUpId: request.matchUpId, inContext: true }).matchUp;
+    if (team?.tieMatchUps && teamDecisionStands(team.matchUpStatus)) {
+      for (const line of team.tieMatchUps) {
+        if (line.matchUpStatus === TO_BE_PLAYED && !line.winningSide) continue;
+        const cleared = engine.setMatchUpStatus({ ...request, matchUpId: line.matchUpId });
+        if (cleared.error) return cleared;
+      }
+    }
+  }
+  return declared ? engine.setMatchUpStatus(request) : playFixtureResult(request);
 }

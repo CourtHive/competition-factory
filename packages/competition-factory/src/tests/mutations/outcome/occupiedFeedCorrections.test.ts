@@ -249,7 +249,7 @@ it('a score replaces a double default in a backdraw with two earlier exits', () 
   expect(snapshot()).toStrictEqual(before);
 });
 
-it('a line can decide a team match after both positions in the final are closed', () => {
+it('a line stands under a double walkover when both positions in the final are closed', () => {
   open(PAGE_PLAYOFF, TEAM, 4, 4, threeLines);
   enter(qualifier(), { matchUpStatus: DOUBLE_WALKOVER }, undefined, giveBye);
   handBye('Final', 2);
@@ -257,7 +257,8 @@ it('a line can decide a team match after both positions in the final are closed'
   enter(eliminated(), double, undefined, { ...giveBye, ...exchange });
   handBye('Final', 1);
   enter(line(qualifier(), 3), won(1), true, { ...giveBye, ...exchange });
-  expect(stored(qualifier()).winningSide).toBe(1);
+  expect(stored(qualifier()).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(stored(line(qualifier(), 3)).winningSide).toBe(1);
   expect(places('Final').map((p) => p.bye)).toStrictEqual([true, true]);
 });
 
@@ -383,14 +384,18 @@ it('a line played in the consolation holds the team exit that sent its opponent'
   });
 });
 
-it('a played consolation line also holds a change on an earlier line', () => {
+it('a played consolation line holds the earlier exit while its lines can change', () => {
   open(FIRST_MATCH_LOSER_CONSOLATION, TEAM, 8, 6, threeLines);
   enter(main(3), { winningSide: 2 }, undefined, { ...giveBye, ...exchange });
   enter(main(2), { winningSide: 1 }, false, { ...giveBye, ...exchange });
   enter(main(2, 2), firstDefault, false, giveBye);
   enter(main(1, 2), double, false, giveBye);
   enter(line(consolation(1, 3), 1), won(2), false, { ...giveBye, ...exchange });
-  expect(refuses(RESULTS_DOWNSTREAM, line(main(1, 2), 3), double, true, giveBye)).toStrictEqual({
+  enter(line(main(1, 2), 3), double, true, giveBye);
+  expect(stored(main(1, 2)).matchUpStatus).toBe(double.matchUpStatus);
+  expect(
+    refuses(RESULTS_DOWNSTREAM, main(1, 2), { ...clear, matchUpStatus: TO_BE_PLAYED }, true, giveBye),
+  ).toStrictEqual({
     blockingMatchUpId: consolation(1, 3),
   });
 });

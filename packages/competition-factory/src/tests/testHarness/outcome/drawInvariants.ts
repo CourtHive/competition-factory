@@ -1,3 +1,7 @@
+import { exitScoreLines, teamDecisionStands } from '@Query/matchUps/exitScoreLines';
+import { linesHoldResult } from '@Query/matchUp/tieMatchUpScore/linesHoldResult';
+import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
 import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { getOrderedDrawPositions } from '@Query/matchUps/getOrderedDrawPositions';
@@ -8,7 +12,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 // constants and types
 import { AD_HOC, CONTAINER, FIRST_MATCHUP, LOSER, ROUND_OUTCOME, WINNER } from '@Constants/drawDefinitionConstants';
-import { BYE, DEAD_RUBBER, DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, DEAD_RUBBER, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { TEAM } from '@Constants/participantConstants';
 import type {
   DrawDefinition,
@@ -167,7 +171,28 @@ function lineScore(args: Parameters<typeof generateTieMatchUpScore>[0]): ReturnT
     set: { side1Score: points[0], side2Score: points[1] },
   };
 }
-function checkTie(item: Item, drawDefinition: DrawDefinition, event: Event, report: Report) {
+
+// An unscored decision can have later results. A counted line can be
+// identified by its receipt or by the score it contributed to before the call.
+function countedLines(match: MatchUp, previous?: MatchUp) {
+  const set = match.score?.sets?.[0];
+  let entries = exitScoreLines(match);
+  if (!set && !entries && previous?.matchUpStatus === match.matchUpStatus && previous?.score?.sets?.length) {
+    entries =
+      exitScoreLines(previous) ??
+      previous.tieMatchUps?.filter((line) => linesHoldResult([line])).map((line) => line.matchUpId);
+  }
+  if (!set && !entries?.length) return;
+  if (!entries) return match.tieMatchUps;
+  // Keep the full collection size when checking an aggregate.
+  return match.tieMatchUps?.map((line): MatchUp =>
+    entries.includes(line.matchUpId)
+      ? line
+      : { ...line, matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: undefined },
+  );
+}
+
+function checkTie(item: Item, drawDefinition: DrawDefinition, event: Event, report: Report, previous?: MatchUp) {
   const { match, occupants, structure } = item;
   if (!match.tieMatchUps?.length) return;
   for (const line of match.tieMatchUps) {
@@ -178,14 +203,25 @@ function checkTie(item: Item, drawDefinition: DrawDefinition, event: Event, repo
         report(item, 'line-side-number', String(side.sideNumber), side.sideNumber, line);
     }
   }
-  // A directly reported dual and a walkover can have no deciding lines.
-  if (!match.tieMatchUps.some((line) => line.winningSide)) return;
-  const expected = lineScore({ matchUp: match, drawDefinition, structure, event });
-  if (expected.error) report(item, 'tie-format', String(expected.error));
-  if (!expected.winningSide) return;
-  if (expected.winningSide !== match.winningSide)
-    report(item, 'tie-winner', `lines ${expected.winningSide} vs dual ${match.winningSide}`, expected.winningSide);
+  const held = teamDecisionStands(match.matchUpStatus);
   const set = match.score?.sets?.[0];
+  let matchUp = match;
+  if (held) {
+    if (firstClassOrExtension({ element: match, attribute: 'disableAutoCalc', name: DISABLE_AUTO_CALC })) return;
+    if (resolveTieFormat({ matchUp, drawDefinition, structure, event }).tieFormat?.scoreSource === 'REPORTED') return;
+    const lines = countedLines(match, previous);
+    if (!lines || !linesHoldResult(lines)) return;
+    if (!set) {
+      report(item, 'tie-score', 'A counted line still stands but the team score is missing');
+      return;
+    }
+    matchUp = { ...match, tieMatchUps: lines };
+  } else if (!match.tieMatchUps.some((line) => line.winningSide)) return;
+  const expected = lineScore({ matchUp, drawDefinition, structure, event });
+  if (expected.error) report(item, 'tie-format', String(expected.error));
+  if (!held && !expected.winningSide) return;
+  if (!held && expected.winningSide !== match.winningSide)
+    report(item, 'tie-winner', `lines ${expected.winningSide} vs dual ${match.winningSide}`, expected.winningSide);
   if (expected.set && (set?.side1Score !== expected.set.side1Score || set?.side2Score !== expected.set.side2Score))
     report(item, 'tie-score', `lines ${expected.scoreStringSide1} vs dual ${match.score?.scoreStringSide1}`);
 }
@@ -361,7 +397,7 @@ export function drawInvariants(record: Tournament, before?: Tournament): DrawVio
       for (const item of items) {
         const { match } = item;
         checkSides(item, teams, seen, report);
-        checkTie(item, draw, event, report);
+        checkTie(item, draw, event, report, prior.get(match.matchUpId));
         checkResult(item, byId, draw, report);
         if (!isDeepStrictEqual(prior.get(match.matchUpId), match)) {
           for (const hit of undefinedKeyPaths(match, 'matchUp', 'matchUp')) {

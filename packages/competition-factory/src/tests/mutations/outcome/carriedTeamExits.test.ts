@@ -57,7 +57,7 @@ function enter(matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?:
 }
 
 describe.each([COMPASS, OLYMPIC])('team exits carried to the West in %s', (drawType) => {
-  it('sets both aside when the match they made a double walkover is played', () => {
+  it('keeps both carried exits when a line is played', () => {
     prepare(drawType);
     enter(at('East', 1, 1).matchUpId, walkover, true);
     enter(at('East', 1, 2).matchUpId, walkover, true);
@@ -68,12 +68,13 @@ describe.each([COMPASS, OLYMPIC])('team exits carried to the West in %s', (drawT
     const recorder = vi.spyOn(recording, 'recordWholeCall');
     enter(defined(met.tieMatchUps)[0].matchUpId, { winningSide: 2 });
     expect(recorder).not.toHaveBeenCalled();
+    expect(at('West', 1, 1).matchUpStatus).toBe(DOUBLE_WALKOVER);
+    expect(at('West', 2, 1).matchUpStatus).toBe(WALKOVER);
     const played = at('West', 1, 1);
-    expect(played.matchUpStatus).toBe(IN_PROGRESS);
-    expect(played.score?.scoreStringSide1).toBe('0-1');
-    expect(played.sideExitProvenance).toBeUndefined();
-    expect(at('West', 2, 1).matchUpStatus).toBe(TO_BE_PLAYED);
-    expect(at('West', 2, 1).sideExitProvenance).toBeUndefined();
+    expect(played.tieMatchUps?.[0].winningSide).toBe(2);
+    expect(played.score).toBeUndefined();
+    expect(played.sideExitProvenance).toEqual(met.sideExitProvenance);
+    expect(at('West', 2, 1).sideExitProvenance).toBeDefined();
     for (const position of [1, 2]) expect(at('East', 1, position).matchUpStatus).toBe(WALKOVER);
   });
 
@@ -100,7 +101,7 @@ describe.each([COMPASS, OLYMPIC])('team exits carried to the West in %s', (drawT
   });
 });
 
-// The double walkover has already given the next match an award. The line played now takes that back, and nothing else.
+// The produced award stands while a line is played. Clearing the original double walkover takes the award back.
 describe.each([
   [COMPASS, 'East'],
   [SINGLE_ELIMINATION, 'Main'],
@@ -109,7 +110,7 @@ describe.each([
     ['leaves the dual open', [], IN_PROGRESS, undefined],
     ['decides the dual', [0], COMPLETED, 2],
   ])(
-    'a line played after a double walkover %s, and the other lines keep their scores',
+    'clearing a double walkover after a line %s, and the other lines keep their scores',
     (_name, before, status, winner) => {
       prepare(drawType);
       const dual = at(main, 1, 2);
@@ -124,6 +125,9 @@ describe.each([
 
       const recorder = vi.spyOn(recording, 'recordWholeCall');
       enter(lines[1], played);
+      expect(at(main, 1, 2).matchUpStatus).toBe(DOUBLE_WALKOVER);
+      expect(at(main, 2, 1).winningSide).toBe(1);
+      enter(dual.matchUpId, { matchUpStatus: TO_BE_PLAYED });
       expect(recorder).not.toHaveBeenCalled();
       const after = at(main, 1, 2);
       expect(after.matchUpStatus).toBe(status);
