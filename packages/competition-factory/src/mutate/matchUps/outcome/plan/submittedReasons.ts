@@ -123,6 +123,24 @@ function repeatedRelay(request: OutcomeRequest, before: OutcomeView, after: Outc
   return undefined;
 }
 
+// A team receipt can still be keyed by its feeder on a newly placed
+// dual. Identify the exiting team by the losing participant, not by
+// the direction in which the two links were visited.
+function linkedTeamReason(view: OutcomeView, match: HydratedMatchUp, side: number) {
+  if (!view.isTeam && !view.line) return;
+  const player = match.sides?.find((s) => s.sideNumber === side)?.participantId;
+  if (!player) return;
+  for (const receipt of Object.values(match.sideExitProvenance ?? {})) {
+    if (!carriedExitStatus(receipt)) continue;
+    const source = indexed(view, receipt.sourceMatchUpId);
+    if (!source?.winningSide || source.loserMatchUpId !== match.matchUpId) continue;
+    const losingSide = 3 - source.winningSide;
+    if (source.sides?.some((s) => s.sideNumber === losingSide && s.participantId === player))
+      return reasonAtSource(view, receipt);
+  }
+  return undefined;
+}
+
 function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | undefined, view: OutcomeView) {
   const reasons: SideReasons = {};
   for (const side of SIDES) {
@@ -139,6 +157,7 @@ function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | unde
     }
     // a reason entered on the match itself, for an exit nothing carried there
     else if (!receipt && !before?.sideExitProvenance?.[side]) reason = matchUp.sideStatusCodes?.[side];
+    if (!reason && matchUp.winningSide) reason = linkedTeamReason(view, matchUp, side);
     if (reason) reasons[side] = reason;
   }
   return reasons;

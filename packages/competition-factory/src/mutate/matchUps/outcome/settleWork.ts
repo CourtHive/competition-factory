@@ -26,7 +26,7 @@ import {
 
 // constants and types
 import type { DrawDefinition, Event, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
-import { RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { BYE, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { WorkingView } from './overlay';
 import type { OutcomeOp } from './ops';
@@ -64,6 +64,25 @@ export type SettleSite =
 
 /** the marker a call's predictions are recorded under, so a call that predicts no work is still seen */
 export const PREDICTED_CALL = '(call)';
+
+// A hand BYE closes one of the two linked places. When the other
+// already belongs to either feeder, a late winner has no vacant seat.
+function filledBesideBye(draw: DrawDefinition, target: HydratedMatchUp, matches: HydratedMatchUp[]) {
+  if (target.matchUpStatus !== BYE || target.roundNumber !== 1) return false;
+  const structure = draw.structures?.find((s) => s.structureId === target.structureId);
+  const seats = positionAssignmentsOf(structure);
+  if (seats?.length !== 2 || !seats.some((s) => s.bye && !s.byeFromPropagation)) return false;
+  const occupant = seats.find((s) => s.participantId)?.participantId;
+  return (
+    occupant &&
+    matches.some((m) => {
+      if (!m.winningSide) return false;
+      const side = m.sides?.find((s) => s.participantId === occupant)?.sideNumber;
+      if (!side) return false;
+      return (side === m.winningSide ? m.winnerMatchUpId : m.loserMatchUpId) === target.matchUpId;
+    })
+  );
+}
 
 // A reset preserves the player in a reserved qualifier seat.
 // A player may also have won into this round within the receiving
@@ -208,7 +227,9 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
       }),
     reconcileByeAdvancements: () => !!findOwedByeAdvance(view),
     reconcileMissedLinkAdvancements: () =>
-      !!findMissedLinkAdvancements({ inContextDrawMatchUps: view, drawDefinition: draw }).length,
+      findMissedLinkAdvancements({ inContextDrawMatchUps: view, drawDefinition: draw }).some(
+        ({ winnerMatchUp }) => !filledBesideBye(draw, winnerMatchUp, view),
+      ),
     reconcileProvenanceSides: () => !!findMisplacedProvenance({ inContextDrawMatchUps: view, matchUpsMap: map }).length,
     // EXACT for the trigger: a changed final winner, or a decider moved by a foreign cascade.
     // and for the work: each trigger asked what the pass would seat or write (`deciderHasWork`); most need nothing

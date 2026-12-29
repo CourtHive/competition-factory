@@ -1,7 +1,7 @@
 import { isUnscoredOutcome } from '@Query/matchUp/getDrawPositionWinCount';
 import { claimAssignment, winnerClaimEdge } from './placementClaims';
 import { indexed, propagatesSingleExit } from './planShared';
-import { projectArrivals } from './directionOps';
+import { clearReservation, projectArrivals } from './directionOps';
 import { removeClaims, withdrawnClaims } from './withdrawal';
 
 import { BYE, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -17,7 +17,13 @@ export function openSwap(
   effect: (input: PlanArgs) => 'direction' | 'local' | 'held',
 ): OutcomePlan | undefined {
   const { view, route, direction } = args;
-  if (route !== 'swap' || view.isTeam || view.line || view.targets.loserTargetSeat?.opponentBye) return;
+  if (
+    route !== 'swap' ||
+    view.isTeam ||
+    view.line ||
+    (view.targets.loserTargetSeat?.opponentBye && !view.targets.loserMatchUpCarriesSourceExit)
+  )
+    return;
   const replaced = replace({ ...args, route: 'winner' });
   if (!replaced?.ops) return;
   // Only a carry returns a direction context on the original swap.
@@ -84,6 +90,51 @@ function admitLoss({ view }: PlanArgs, loss: Loss, participantId: string) {
     { op: 'clearMatchUpBye', matchUpId, drawPosition },
     { op: 'assignPosition', structureId, drawPosition, participantId },
   );
+  return ops;
+}
+
+// If the direct loser goes through a BYE to meet the later loser,
+// first take back the old advance and open the reserved seat. The
+// new exit belongs only to the result being entered.
+export function firstLossAfterSwap(args: PlanArgs) {
+  const { view, request, write } = args;
+  const change = view.targets.swap?.changedFeed;
+  if (
+    args.route !== 'swap' ||
+    !change?.eligibleAfter ||
+    (write?.winningSide !== 1 && write?.winningSide !== 2) ||
+    view.isTeam ||
+    view.line ||
+    !request.flags.allowChangePropagation ||
+    !propagatesSingleExit(request) ||
+    !view.targets.loserTargetSeat?.opponentBye
+  )
+    return;
+  const loss = laterLoss(args);
+  const prior = indexed(view, view.targets.loserMatchUpId);
+  const incoming = view.targets.sideParticipantIds[write.winningSide];
+  if (
+    !loss ||
+    !incoming ||
+    loss.direct ||
+    !prior ||
+    prior.winnerMatchUpId !== loss.match.matchUpId ||
+    prior.sideExitProvenance ||
+    loss.match.sideExitProvenance ||
+    loss.feeder.sideExitProvenance
+  )
+    return;
+  const removed = withdrawnClaims(args, 'loser-only');
+  const next = removed && projected(args, removed);
+  if (!next?.drawDefinition || !next.view.inContextDrawMatchUps || !removed) return;
+  const draw = { drawDefinition: next.drawDefinition, inContextDrawMatchUps: next.view.inContextDrawMatchUps };
+  const match = indexed(next.view, loss.match.matchUpId);
+  const drawPosition = loss.position;
+  if (!match || !loss.seat.byeFromPropagation || match.matchUpStatus !== BYE) return;
+  const structureId = match.structureId;
+  const ops: OutcomeOp[] = [...removed, { op: 'withdrawBye', structureId, drawPosition }];
+  if (!clearReservation(draw, match, drawPosition, ops, next.view)) return;
+  ops.push({ op: 'assignPosition', structureId, drawPosition, participantId: incoming });
   return ops;
 }
 

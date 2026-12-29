@@ -1327,6 +1327,11 @@ function withdrawSeatedLoser(
       return (
         !match.sideExitProvenance &&
         (match.sides?.filter((s) => s.bye).length === 2 ||
+          (state.clearing &&
+            match.sides?.some((s) => s.participantId) &&
+            !state.draw.inContextDrawMatchUps.some(
+              (m) => m.structureId === match.structureId && m.sides?.some((s) => s.participantId === participantId),
+            )) ||
           (view.targets.loserLink?.linkCondition === FIRST_MATCHUP &&
             !state.draw.inContextDrawMatchUps.some(
               (m) => m.structureId === match.structureId && m.sides?.some((s) => s.participantId === participantId),
@@ -1516,7 +1521,9 @@ function priorDouble(
       (!view.isTeam && !!request.winningSide) ||
       // A second award has its own advances. Leave that chain to the full unwind.
       (!view.isTeam &&
-        (request.matchUpStatus === CANCELLED || request.matchUpStatus === ABANDONED) &&
+        (request.matchUpStatus === CANCELLED ||
+          request.matchUpStatus === ABANDONED ||
+          request.matchUpStatus === INCOMPLETE) &&
         !indexed(view, winner.winnerMatchUpId)?.winningSide &&
         scoreless(source)) ||
       (scoreless(source) && !!request.statusReasons?.input.submitted),
@@ -1733,7 +1740,11 @@ export function withdrawnClaims(
   state.clearWinner =
     linkedClear && !view.isTeam && !view.line && !!existing.winningSide && request.matchUpStatus === TO_BE_PLAYED;
   if (mode === 'held-loser') state.replacedCarry = source.matchUpId;
-  if (individualLoss && view.repeatedCarry?.next) state.repeatingLoss = true;
+  if (
+    individualLoss &&
+    (view.repeatedCarry?.next || (existing.matchUpStatus === RETIRED && view.targets.loserTargetSeat?.opponentBye))
+  )
+    state.repeatingLoss = true;
   if (
     view.draw.propagatesByeOnDoubleExit &&
     isDoubleExit(request.matchUpStatus) &&

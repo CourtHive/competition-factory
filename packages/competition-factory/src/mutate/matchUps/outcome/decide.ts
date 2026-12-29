@@ -1,3 +1,4 @@
+import { findOwed } from '@Mutate/matchUps/matchUpStatus/forwardWork';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { enteredFrom, enteredWhereCarried } from './plan/heldByEnteredResult';
 import { withDefaultCodes } from './plan/defaultCodes';
@@ -13,7 +14,13 @@ import {
   strandedPlayedLine,
 } from './plan/teamPlan';
 import { hasStaleDualScoredTime, hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
-import { changedReceiptRefusal, closedFeederRefusal, unmigratedProvenanceRefusal } from './provenanceWrite';
+import {
+  changedReceiptRefusal,
+  closedFeederRefusal,
+  occupiedFeed,
+  feederConflict,
+  unmigratedProvenanceRefusal,
+} from './provenanceWrite';
 import { priorExitArrivals } from './plan/directionOps';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
@@ -28,7 +35,14 @@ import {
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
 import { unopposedAward } from './plan/withdrawal';
-import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED, indexed, bareResultRequest } from './plan/planShared';
+import {
+  APPLY_VALUES,
+  CLEAR_SCORE,
+  REMOVE_DIRECTED,
+  indexed,
+  bareResultRequest,
+  propagatesSingleExit,
+} from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { createWorkingView, type WorkingView } from './overlay';
 import { heldByEnteredResult, heldByWithdrawnAward } from './plan/heldByEnteredResult';
@@ -169,7 +183,8 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   const effective = inherited ? { ...planned, matchUpStatus: plan.matchUpStatus } : planned;
   if (inherited) view = buildOutcomeView({ ...args, request: effective });
   const direction = route ? planDirection(effective, view, route) : undefined;
-  const conflict = conflictingArrival(args, view, route, effective, plan, direction);
+  const conflict =
+    conflictingArrival(args, view, route, effective, plan, direction) ?? linkedConflict(args, view, route, effective);
   if (conflict) return { refused: conflict };
   // Two exits converging in the next round must replace the standing single
   // exit. Check that receiver's stored keys before asking for any writes.
@@ -212,6 +227,7 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
             changedReceiptRefusal(args, view, direction, plan) ??
             heldTeamMatchRefusal(args, view) ??
             damagedArrival(view, effective, route, direction) ??
+            (!args.force ? occupiedFeed(view, effective, direction) : undefined) ??
             crowdedArrival(dual ?? { view, route, direction, request: effective }) ??
             refusedDual(dual) ??
             refusedCarry(args, effective, view) ??
@@ -248,6 +264,83 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   // Keep an exact phase program when available. Other native plans can use one
   // captured instant, just as they do inside an engine call.
   return { outcome, phases: phases && replayableEffectScope(args, phases) ? phases : undefined, route, refusedOnCopy };
+}
+
+function handBye(view: OutcomeView, match: HydratedMatchUp) {
+  if (match.matchUpStatus !== BYE) return false;
+  const structure = view.drawDefinition?.structures?.find((s) => s.structureId === match.structureId);
+  return structure && positionAssignmentsOf(structure)?.some((seat) => seat.bye && !seat.byeFromPropagation);
+}
+
+function closedArrival(view: OutcomeView, request: OutcomeRequest, receiver: HydratedMatchUp, next: HydratedMatchUp) {
+  const carrying = propagatesSingleExit(request);
+  if (carrying && handBye(view, receiver)) return receiver;
+  if (!handBye(view, next)) return;
+  if (carrying && receiver.sides?.some((s) => s.participantId)) return next;
+  const previous = view.existing.matchUpStatus;
+  if (
+    isDoubleExit(previous) &&
+    isDoubleExit(request.matchUpStatus) &&
+    request.matchUpStatus !== previous &&
+    Object.values(receiver.sideExitProvenance ?? {}).some((receipt) => isDoubleExit(receipt.previousMatchUpStatus))
+  )
+    return next;
+  return undefined;
+}
+
+// Two independently linked rounds can share a final. Check the two
+// existing receipts before either arrival can displace the other.
+function linkedConflict(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  route: Route | undefined,
+  request: OutcomeRequest,
+): ResultType | undefined {
+  const { targets, existing } = view;
+  if (
+    args.force ||
+    view.isTeam ||
+    view.line ||
+    !targets.winnerLink ||
+    !args.matchUpsMap ||
+    targets.source.roundNumber !== 1
+  )
+    return;
+  const next = indexed(view, targets.winnerMatchUpId);
+  if (!next || next.roundNumber !== 1) return;
+  const receiver = indexed(view, targets.loserMatchUpId);
+  if (!receiver || receiver.winnerMatchUpId !== next.matchUpId) return;
+  const closed = closedArrival(view, request, receiver, next);
+  if (closed) return feederConflict(closed.matchUpId, args.matchUpsMap.drawMatchUps);
+  if (
+    !propagatesSingleExit(request) ||
+    !receiver.winningSide ||
+    !existing.winningSide ||
+    !isExit(existing.matchUpStatus)
+  )
+    return;
+  if (
+    route === APPLY_VALUES &&
+    request.matchUpStatus !== existing.matchUpStatus &&
+    !targets.loserMatchUpCarriesSourceExit
+  )
+    return toResult(blockedCorrection(request, { ...view, correctionKindBlockedBy: receiver.matchUpId }), args);
+  // An unfixed feed fills the first vacancy. When the exiting player
+  // arrived second, replaying its coded exit over the occupied first
+  // place is an existing placement conflict.
+  const losingSide = 3 - receiver.winningSide;
+  const exiting = receiver.sides?.find((side) => side.sideNumber === losingSide);
+  if (
+    route === 'winner' &&
+    existing.matchUpStatus === WALKOVER &&
+    exiting?.drawPosition &&
+    exiting.sideNumber === 2 &&
+    receiver.sideStatusCodes?.[losingSide] &&
+    targets.loserMatchUpCarriesSourceExit &&
+    (request.winningSide !== existing.winningSide || request.matchUpStatus === DEFAULTED)
+  )
+    return feederConflict(receiver.matchUpId, args.matchUpsMap.drawMatchUps);
+  return undefined;
 }
 
 // The planner has already tried to establish a single placement. A
@@ -1081,6 +1174,27 @@ function foldSettled(
   return error ? { error } : { working: own, sites: [], settled: [] };
 }
 
+// Two losing sides can be owed the same last place beside a hand
+// bye. Once the first leaves, the other advances through that bye.
+function refillBesideBye(working: WorkingView, view: OutcomeView, ops: OutcomeOp[]): OutcomeOp[] | undefined {
+  if (!view.targets.loserTargetSeat?.opponentBye) return;
+  const { drawDefinition, inContextDrawMatchUps, matchUpsMap } = working;
+  const owed = findOwed({ drawDefinition, inContextDrawMatchUps, matchUpsMap, done: new Set() });
+  const source = inContextDrawMatchUps.find((m) => m.matchUpId === owed?.matchUpId);
+  if (!source?.winningSide || !source.loserMatchUpId || source.loserMatchUpId !== view.targets.loserMatchUpId) return;
+  const match = inContextDrawMatchUps.find((m) => m.matchUpId === source.loserMatchUpId);
+  const participantId = source.sides?.find((s) => s.sideNumber === 3 - source.winningSide!)?.participantId;
+  if (!participantId || !match?.structureId || match.matchUpStatus !== BYE) return;
+  const structureId = match.structureId;
+  const drawPosition = match.sides?.find((s) => !s.bye && !s.participantId)?.drawPosition;
+  if (
+    !drawPosition ||
+    !ops.some((op) => op.op === 'clearPosition' && op.structureId === structureId && op.drawPosition === drawPosition)
+  )
+    return;
+  return [{ op: 'assignPosition', structureId, drawPosition, participantId }];
+}
+
 /**
  * Settle one outstanding placement on the projected draw. A consolation
  * reservation can cancel a write. An advance past a BYE only appends
@@ -1101,8 +1215,13 @@ function settledFold(
   const { matchUpStatus, winningSide } = args.request;
   const reservation =
     owed[0] === 'settleForwardConsequences' &&
-    (!!winningSide || matchUpStatus === TO_BE_PLAYED || isDoubleExit(matchUpStatus));
-  const held = view.line && owed[0] === 'settleHeldExits';
+    (!!winningSide || matchUpStatus === TO_BE_PLAYED || isDoubleExit(matchUpStatus) || !!view.existing.winningSide);
+  const held =
+    (!!view.line ||
+      (!view.isTeam &&
+        isDoubleExit(matchUpStatus) &&
+        working.inContextDrawMatchUps.some((m) => !!m.winnerMatchUpId && m.winnerMatchUpId === m.loserMatchUpId))) &&
+    owed[0] === 'settleHeldExits';
   if (!advance && !reservation && !held && owed[0] !== 'reconcileConsolationReservations') return unsettled;
   const clean = (found: SettleSite[]) => !found.some((site) => site !== 'reconcileScoredTimes');
   const plan = owed[0] === 'reconcileConsolationReservations' ? withoutOwnSeatWrite(working, ops, view) : undefined;
@@ -1110,8 +1229,8 @@ function settledFold(
     const rewritten = fresh();
     const winner = reservedTeamWinner(view, working, plan);
     if (rewritten.apply(plan).error) return unsettled;
-    // Keeping a reserved BYE can leave a newly arrived team to advance through it.
-    const through = view.isTeam && advanceAfterBye(rewritten, view);
+    // A new arrival still advances through a reservation that stays.
+    const through = advanceAfterBye(rewritten, view);
     if (through) {
       if (rewritten.apply(through).error) return unsettled;
       plan.push(...through);
@@ -1123,15 +1242,28 @@ function settledFold(
   }
   const advancePosition = reservation ? reservePendingSeat : advanceAfterBye;
   let settled: OutcomeOp[] | undefined;
-  if (advance || reservation) settled = advancePosition(working, view, ops, args.request.flags.propagateExitStatus);
+  if (advance || reservation)
+    settled =
+      advancePosition(working, view, ops, args.request.flags.propagateExitStatus) ??
+      (reservation ? refillBesideBye(working, view, ops) : undefined);
   else if (held) settled = priorExitArrivals({ view, project: projectOutcome(args, view) }, ops);
   else settled = reservationSettleOps(working, ops, view);
   if (!settled || working.apply(settled).error) return unsettled;
+  if (owed[0] === 'reconcileConsolationReservations' && !advanceReservation(working, view, settled)) return unsettled;
   const lineUps = settledLineUps(args, view, working, [...ops, ...settled]);
   if (working.apply(lineUps).error) return unsettled;
   const placed = [...settled, ...lineUps];
   const after = owedSites(args, view, working, [...ops, ...placed]);
   return clean(after) ? { working, sites: after, settled: placed } : unsettled;
+}
+
+function advanceReservation(working: WorkingView, view: OutcomeView, settled: OutcomeOp[]) {
+  if (view.isTeam) return true;
+  const through = advanceAfterBye(working, view);
+  if (!through) return true;
+  if (working.apply(through).error) return false;
+  settled.push(...through);
+  return true;
 }
 
 // A carried award may put the other team through a reserved BYE. Number

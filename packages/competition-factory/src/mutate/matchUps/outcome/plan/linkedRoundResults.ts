@@ -4,12 +4,21 @@ import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { indexed, propagatesSingleExit, scoreless } from './planShared';
 import { resolveReceiver, type Claim } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
-import { holdsReasons } from '../reasons';
 import { chooseRoute } from '../route';
 import { planWrite } from '../write';
 
 // constants and types
-import { BYE, DEFAULTED, DOUBLE_DEFAULT, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  ABANDONED,
+  BYE,
+  CANCELLED,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  INCOMPLETE,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion, SideExitProvenance, Structure } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
@@ -23,10 +32,12 @@ function doubleLoss(status: MatchUpStatusUnion): Claim {
   return { kind: 'exit', status: status === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER };
 }
 
+const interrupted = (status?: string) => status === CANCELLED || status === ABANDONED || status === INCOMPLETE;
+
 function decision({ view, write, request }: PlanArgs, source: HydratedMatchUp): Advance | undefined {
   const status = write?.matchUpStatus;
   if (!status) return;
-  if (status === TO_BE_PLAYED) return { status, winner: open, loser: open };
+  if (status === TO_BE_PLAYED || interrupted(status)) return { status, winner: open, loser: open };
   if (isDoubleExit(status)) {
     const winner = doubleLoss(status);
     return { status, winner, loser: view.draw.propagatesByeOnDoubleExit ? { kind: 'bye' } : winner };
@@ -62,7 +73,8 @@ function standing(feed: Feed, match: HydratedMatchUp): Claim {
   const { feeder, loser, player } = feed;
   const status = feeder.matchUpStatus;
   if (isDoubleExit(status)) {
-    if (loser && match.sides?.some((s) => s.bye)) return { kind: 'bye' };
+    if (loser && feed.position && match.sides?.some((s) => s.bye && s.drawPosition === feed.position))
+      return { kind: 'bye' };
     return doubleLoss(status!);
   }
   if (!player) return open;
@@ -127,7 +139,8 @@ function seatOps(
 ) {
   const { structureId } = structure;
   const seat = positionAssignmentsOf(structure)?.find((s) => s.drawPosition === drawPosition);
-  if (!seat || seat.qualifier || seat.disableLinks || (seat.bye && !seat.byeFromPropagation)) return false;
+  if (!seat || seat.qualifier || seat.disableLinks) return false;
+  if (seat.bye && !seat.byeFromPropagation) return claim.kind === 'bye';
   const id = occupant(claim);
   if (seat.participantId && seat.participantId !== player && !prior.has(seat.participantId)) return false;
   if (seat.participantId === id && !!seat.bye === (claim.kind === 'bye')) return true;
@@ -258,6 +271,59 @@ export function linkedAwardBlocker(request: PlanArgs['request'], view: PlanArgs[
   return {};
 }
 
+// A hand-placed BYE closes one of two interchangeable places. Preserve
+// the first occupant of the other place when both links send a player.
+function availablePlaces(structure: Structure, inputs: Input[], positions: number[]) {
+  const seats = positionAssignmentsOf(structure) ?? [];
+  const closed = seats.find((seat) => seat.bye && !seat.byeFromPropagation);
+  if (!closed) return places(inputs, positions);
+  const other = seats.find((seat) => seat !== closed);
+  if (!other || other.bye) return;
+  const arrived = inputs.find((input) => other.participantId && input.player === other.participantId);
+  const available =
+    arrived ??
+    inputs.find((input) => occupant(input.claim)) ??
+    inputs.find((input) => input.claim.kind === 'exit') ??
+    inputs[0];
+  const unused = inputs[0] === available ? inputs[1] : inputs[0];
+  // An empty advance into the closed place cannot start a carry.
+  const kept =
+    available.claim.kind === 'exit' && !occupant(available.claim) && !available.loser
+      ? { ...available, claim: open }
+      : available;
+  const bye: Input = { ...unused, claim: { kind: 'bye' } };
+  return positions[0] === other.drawPosition ? [kept, bye] : [bye, kept];
+}
+
+// A changed winner may take over an entered result on its existing
+// side. Carry that side's winner onward without rewriting the result.
+function exchangeEntrants(
+  match: HydratedMatchUp,
+  structure: Structure,
+  inputs: Input[],
+  changes: Map<string, Advance>,
+  ops: OutcomeOp[],
+) {
+  if (!match.winningSide || !match.matchUpStatus) return false;
+  const seats = positionAssignmentsOf(structure) ?? [];
+  const won = match.sides?.find((s) => s.sideNumber === match.winningSide)?.drawPosition;
+  for (const { player, position, claim } of inputs) {
+    const participantId = occupant(claim);
+    if (
+      !player ||
+      !participantId ||
+      !position ||
+      !seats.some((s) => s.drawPosition === position && s.participantId === player)
+    )
+      return false;
+    if (player !== participantId)
+      ops.push({ op: 'relabelPosition', structureId: structure.structureId, drawPosition: position, participantId });
+    if (position === won)
+      changes.set(match.matchUpId, { status: match.matchUpStatus, winner: { kind: 'entrant', participantId } });
+  }
+  return changes.has(match.matchUpId);
+}
+
 function settle(args: PlanArgs, match: HydratedMatchUp, changes: Map<string, Advance>, ops: OutcomeOp[]) {
   const { drawDefinition, view } = args;
   const { matchUpId, structureId } = match;
@@ -280,21 +346,29 @@ function settle(args: PlanArgs, match: HydratedMatchUp, changes: Map<string, Adv
     )
   )
     return false;
-  const inputs = places(
+  const inputs = availablePlaces(
+    structure,
     feeds.map((f) => arriving(f, match, changes)),
     positions,
   );
+  if (!inputs) return false;
   const resolution = resolveInputs(view, inputs);
   if (!resolution) return false;
   const entered = enteredResult(match, structure);
+  if (entered && args.route === 'swap' && args.request.flags.allowChangePropagation)
+    return exchangeEntrants(match, structure, inputs, changes, ops);
   if (entered) return inputs.every((input) => !input.player || occupant(input.claim) === input.player);
-  if (holdsReasons(match) || !scoreless(match)) return false;
+  // A carried reason belongs to the feeder. Rebuild it from the
+  // receipt after placing both sides, just as on a first arrival.
+  if (match.matchUpStatusCode || (match.sideStatusCodes && !match.sideExitProvenance) || !scoreless(match))
+    return false;
   const current = match.matchUpStatus;
   if (
     current !== TO_BE_PLAYED &&
     current !== BYE &&
     current !== WALKOVER &&
     current !== DEFAULTED &&
+    !interrupted(current) &&
     !isDoubleExit(current)
   )
     return false;
@@ -305,9 +379,15 @@ function settle(args: PlanArgs, match: HydratedMatchUp, changes: Map<string, Adv
   for (const [i, input] of inputs.entries()) {
     if (!seatOps(structure, matchUpId, positions[i], input, ops, prior)) return false;
   }
-  const { status, winner, onward } = resolution;
+  const { winner, onward } = resolution;
+  // A waiting call-off stands until both claims decide the match.
+  const status =
+    current && interrupted(current) && !winner && !isDoubleExit(resolution.status) ? current : resolution.status;
   const provenance = receipts(inputs);
-  if (status !== match.matchUpStatus || winner !== match.winningSide) {
+  const refresh = inputs.some(
+    ({ claim, feeder }) => claim.kind === 'exit' && claim.participantId && changes.has(feeder.matchUpId),
+  );
+  if (status !== match.matchUpStatus || winner !== match.winningSide || refresh) {
     ops.push({
       op: 'setMatchUpResult',
       matchUpId,
