@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import tournamentEngine from '@Engines/syncEngine';
@@ -16,8 +17,8 @@ import {
 } from '@Constants/drawDefinitionConstants';
 
 /**
- * A dual decided by its lines carries its winner's line-up into the next dual. Correcting the dual's winner by its own
- * call puts the other team there, and the first team's line-up leaves with it. A team already waiting keeps its own,
+ * A dual decided by its lines carries its winner's line-up into the next dual. Correcting the winning lines
+ * or entering a walkover puts the other team there, and the first team's line-up leaves with it. A team already waiting keeps its own,
  * on whichever side the correction leaves it.
  */
 const drawId = 'corrected-duals';
@@ -60,7 +61,7 @@ const dualAt = (structureName: string, roundNumber: number, roundPosition: numbe
   ) as HydratedMatchUp;
 
 const setResult = (matchUpId: string, outcome: any) =>
-  expect(tournamentEngine.setMatchUpStatus({ matchUpId, outcome, drawId }).success).toEqual(true);
+  expect(playFixtureResult({ matchUpId, outcome, drawId }).success).toEqual(true);
 
 const winLines = (dual: HydratedMatchUp, winningSide: number) =>
   dual.tieMatchUps?.forEach(({ matchUpId }) => setResult(matchUpId, { winningSide }));
@@ -158,10 +159,19 @@ it.each([
 ] as const)('%s: a corrected final leaves both line-ups in the dual both go on to', (_, teams, roundNumber, next) => {
   generate(DOUBLE_ELIMINATION, teams);
   const { matchUpId } = playUntil(roundNumber);
-  setResult(matchUpId, { winningSide: 2 });
+  // With just two teams both advance through BYEs. A win on lines leaves
+  // only the winner's line-up in the next dual, even on a fresh draw.
+  const decide = (winningSide: number) => {
+    if (teams === 2) {
+      expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome: { winningSide } }).success).toEqual(true);
+    } else {
+      setResult(matchUpId, { winningSide });
+    }
+  };
+  decide(2);
   // CONTROL: the loser has another dual, so both go on
   expect(sidesOf(next()).every(({ participantId }) => participantId)).toEqual(true);
-  setResult(matchUpId, { winningSide: 1 });
+  decide(1);
   expectOwnLineUps();
   if (teams === 2) expect(sidesOf(next()).map(({ named }) => named.length)).toEqual([1, 1]);
 });

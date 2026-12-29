@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -41,11 +42,12 @@ function playGroups(eventType: string, participantsCount: number) {
     nonRandom: 400101,
     setState: true,
   });
+  if (eventType === TEAM) attachTeamLineUps(drawId);
   for (const group of groups().structures ?? []) {
     const byes = new Set(group.positionAssignments!.filter(({ bye }) => bye).map(({ drawPosition }) => drawPosition));
     for (const matchUp of matchUpsOf(group) ?? []) {
       if (matchUp.drawPositions?.some((drawPosition) => byes.has(drawPosition))) continue;
-      const result = tournamentEngine.setMatchUpStatus({
+      const result = playFixtureResult({
         drawId,
         matchUpId: matchUp.matchUpId,
         outcome: { winningSide: 1 },

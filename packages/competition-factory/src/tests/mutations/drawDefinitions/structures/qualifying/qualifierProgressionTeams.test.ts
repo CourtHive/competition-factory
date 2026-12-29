@@ -1,3 +1,5 @@
+import { teamLineWins } from '@Tests/testHarness/teamByLines';
+import { attachTeamLineUps } from '@Tests/testHarness/outcome/fixtureResult';
 import { getRandomQualifierList } from '@Query/drawDefinition/getRandomQualifierList';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -8,8 +10,6 @@ import { expect, it, vi } from 'vitest';
 // constants
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { INDIVIDUAL, TEAM } from '@Constants/participantConstants';
-import { COMPLETED } from '@Constants/matchUpStatusConstants';
-import { DOUBLES } from '@Constants/matchUpTypes';
 import {
   MISSING_QUALIFIED_PARTICIPANTS,
   NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS,
@@ -128,51 +128,26 @@ it('can assign all available qualified participants to the main structure qualif
 
   expect(noQualifiersProgressionResult.error).toEqual(MISSING_QUALIFIED_PARTICIPANTS);
 
+  // Both qualifiers need a real line-up. Play only the lines required by
+  // the stored format, once per match rather than once per side.
+  const { drawId } = drawDefinition;
+  attachTeamLineUps(drawId);
   const record = vi.spyOn(recording, 'recordWholeCall');
-  // assign players and score tieMatchUps
-  newQualifyingStructure.matchUps.forEach((matchUp) => {
-    let decided = false;
-    matchUp.sides.forEach((side) => {
-      matchUp.tieMatchUps.forEach((tieMatchUp, tieMatchIndex) => {
-        const isDoubles = tieMatchUp.matchUpType === DOUBLES;
-        isDoubles
-          ? Array.from({ length: 2 }).forEach((_, i) => {
-              tournamentEngine.assignTieMatchUpParticipantId({
-                teamParticipantId: side.participantId,
-                participantId: qualifyingParticipants.find((p) => p.participantId).individualParticipantIds[
-                  tieMatchIndex + i
-                ],
-                tieMatchUpId: tieMatchUp.matchUpId,
-                sideNumber: i + 1,
-                drawId: drawDefinition.drawId,
-              });
-            })
-          : tournamentEngine.assignTieMatchUpParticipantId({
-              teamParticipantId: side.participantId,
-              participantId: qualifyingParticipants.find((p) => p.participantId).individualParticipantIds[
-                tieMatchIndex
-              ],
-              tieMatchUpId: tieMatchUp.matchUpId,
-              drawId: drawDefinition.drawId,
-            });
-
-        record.mockClear();
-        const result = tournamentEngine.setMatchUpStatus({
-          tournamentId: tournamentRecord.tournamentId,
-          drawId: drawDefinition.drawId,
-          matchUpId: matchUp.matchUpId,
-          matchUpTieId: tieMatchUp.matchUpId,
-          matchUpStatus: COMPLETED,
-          outcome: { winningSide: 1 },
-        });
-        expect(result.success).toBe(true);
-        if (decided) expect(record).not.toHaveBeenCalled();
-        decided = true;
-      });
-    });
-  });
+  for (const { matchUpId } of newQualifyingStructure.matchUps) {
+    const calls = teamLineWins({ drawId, matchUpId, winningSide: 1 });
+    for (const call of calls) {
+      record.mockClear();
+      const result = tournamentEngine.setMatchUpStatus({ ...call, tournamentId: tournamentRecord.tournamentId });
+      expect(result.success).toBe(true);
+      expect(record).not.toHaveBeenCalled();
+    }
+  }
   record.mockRestore();
-
+  for (const { matchUpId } of newQualifyingStructure.matchUps) {
+    const { matchUp } = tournamentEngine.findMatchUp({ drawId: drawDefinition.drawId, matchUpId });
+    expect(matchUp.winningSide).toBe(1);
+    expect(matchUp.tieMatchUps.filter((line) => line.winningSide === 1)).toHaveLength(5);
+  }
   const progressQualifiersResult = tournamentEngine.qualifierProgression({
     drawId: drawDefinition.drawId,
     targetRoundNumber: 1,

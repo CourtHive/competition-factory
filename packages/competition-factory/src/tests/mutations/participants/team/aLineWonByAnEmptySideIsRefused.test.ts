@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
@@ -35,7 +36,7 @@ const dualAt = (structureName: string, roundNumber: number, roundPosition: numbe
       matchUp.roundPosition === roundPosition,
   );
 const decide = (matchUpId: string, outcome: any, params: any = {}): any =>
-  tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome, ...params });
+  playFixtureResult({ drawId, matchUpId, outcome, ...params });
 const retired = (winningSide: number) => ({
   ...mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 2-1', winningSide }).outcome,
   matchUpStatus: RETIRED,

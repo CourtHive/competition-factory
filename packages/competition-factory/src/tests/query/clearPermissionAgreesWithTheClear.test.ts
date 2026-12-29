@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { rng, SWEEP_DRAW_TYPES } from '@Tests/testHarness/exitPropagation/sweep';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -11,7 +12,6 @@ import engine from '@Engines/syncEngine';
 // constants
 import { CANNOT_CHANGE_OUTCOME, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
 import { SINGLES, TEAM } from '@Constants/eventConstants';
 import {
@@ -36,7 +36,7 @@ function generate(drawType: string, eventType: string, nonRandom: number) {
     nonRandom,
   });
   if (generated.error) return false;
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  if (team) attachTeamLineUps(drawId);
   return true;
 }
 
@@ -77,7 +77,7 @@ function play(random: () => number) {
   const [line] = random() < 0.4 ? (chosen.tieMatchUps ?? []) : [];
   const { matchUpId } = line ?? chosen;
   const outcome = { ...(matchUpStatus && { matchUpStatus }), ...(!nobody && { winningSide }) };
-  engine.setMatchUpStatus({ propagateExitStatus: random() < 0.7, matchUpId, outcome, drawId });
+  playFixtureResult({ propagateExitStatus: random() < 0.7, matchUpId, outcome, drawId });
 }
 
 const decided = ({ matchUpStatus, winningSide }: HydratedMatchUp) =>
