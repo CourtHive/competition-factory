@@ -6,18 +6,17 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
+import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { TEAM } from '@Constants/eventConstants';
 
 /**
- * A LINE UNDER A DUAL HOLDING NO DRAWPOSITIONS, WHERE THE SCORING POLICY DOES NOT REQUIRE PARTICIPANTS (§ 2 row 24,
- * `lineDirectsUnfedDual`). A dual with no drawPositions holds no team, so its lines name nobody and a result there is
- * refused as a result for nobody (row 6) or as one won by a side holding no team (row 33). A policy with
- * `requireParticipantsForScoring: false` waives both, and the line reaches row 24: a line that would direct the dual,
- * correct its own stored winner, or hand a decided dual to the other side is refused before the first write; a line
- * whose dual is scored by hand, or that changes nothing the dual directs, is written.
+ * A LINE UNDER A DUAL THAT HOLDS NO TEAM, WHERE THE SCORING POLICY DOES NOT REQUIRE PARTICIPANTS. A walkover or a
+ * default is given to a player of a team that is there, or against one. Before any team has arrived there is nobody to
+ * give it to: the call is refused with `MISSING_ASSIGNMENTS` and nothing is written, whether or not the policy requires
+ * participants, and whether or not the dual is scored by hand. A line that an older version left with such a result can
+ * still be cleared.
  *
  * The final holds only the produced DEFAULTED of a double default, its other semifinal decided and then cleared.
  */
@@ -70,42 +69,59 @@ function plantDual(dualId: string, attributes: any) {
 
 const won = (winningSide: number) => ({ matchUpStatus: DEFAULTED, winningSide });
 
+/** a record as an older version wrote it: the line holds a default though its dual holds no team */
+function plantLine(lineId: string, attributes: any) {
+  const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  const line = record.events
+    .flatMap((event: any) => event.drawDefinitions)
+    .flatMap((drawDefinition: any) => drawDefinition.structures)
+    .flatMap((structure: any) => structure.matchUps)
+    .flatMap((matchUp: any) => matchUp.tieMatchUps ?? [])
+    .find((matchUp: any) => matchUp.matchUpId === lineId);
+  Object.assign(line, attributes);
+  tournamentEngine.setState(record);
+}
+
 function expectRefused(matchUpId: string, outcome: any) {
   const before = stored();
-  expect(decide(matchUpId, outcome).error?.code).toEqual(MISSING_DRAW_POSITIONS.code);
+  expect(decide(matchUpId, outcome).error?.code).toEqual(MISSING_ASSIGNMENTS.code);
   expect(stored()).toEqual(before);
 }
 
-describe('a line under a dual holding no drawPositions, participants not required', () => {
-  it('is written where it directs nothing: one line of two, the dual undecided', () => {
+describe('a line under a dual holding no team, participants not required', () => {
+  it.each([
+    ['a default for the first side', won(1)],
+    ['a default for the second side', won(2)],
+    ['a walkover', { matchUpStatus: WALKOVER, winningSide: 1 }],
+    ['a double default', { matchUpStatus: DOUBLE_DEFAULT }],
+    ['a double walkover', { matchUpStatus: DOUBLE_WALKOVER }],
+  ])('%s is refused, nothing written', (_name, outcome) => {
     const { lineIds } = unfedFinal();
-    expect(decide(lineIds[0], won(1)).success).toEqual(true);
+    expectRefused(lineIds[0], outcome);
   });
 
-  it('is refused where it would decide the dual', () => {
-    const { lineIds } = unfedFinal();
-    expect(decide(lineIds[0], won(1)).success).toEqual(true);
-    expectRefused(lineIds[1], won(1));
-  });
-
-  it('is refused where it corrects its own stored winner', () => {
-    const { lineIds } = unfedFinal();
-    expect(decide(lineIds[0], won(1)).success).toEqual(true);
-    expectRefused(lineIds[0], won(2));
-  });
-
-  it('is refused where it hands a decided dual to the other side', () => {
+  it('is refused under a dual scored by hand as well', () => {
     const { dualId, lineIds } = unfedFinal();
-    expect(decide(lineIds[0], won(1)).success).toEqual(true);
-    plantDual(dualId, { winningSide: 2 });
-    expectRefused(lineIds[1], won(1));
-  });
-
-  it('is written under a dual scored by hand, which is not tallied', () => {
-    const { dualId, lineIds } = unfedFinal();
-    expect(decide(lineIds[0], won(1)).success).toEqual(true);
     plantDual(dualId, { disableAutoCalc: true });
-    expect(decide(lineIds[1], won(1)).success).toEqual(true);
-    expect(final().winningSide).toBeUndefined();
+    expectRefused(lineIds[0], won(1));
+  });
+
+  it('a line left with a default by an older version is refused a second one, and can be cleared', () => {
+    const { lineIds } = unfedFinal();
+    plantLine(lineIds[0], won(1));
+    // a line that would decide or correct the dual is stopped earlier still, for the draw positions it lacks
+    for (const [lineId, outcome] of [
+      [lineIds[1], won(1)],
+      [lineIds[0], won(2)],
+    ] as const) {
+      const before = stored();
+      expect(decide(lineId, outcome).error).toBeDefined();
+      expect(stored()).toEqual(before);
+    }
+    const cleared = decide(lineIds[0], { matchUpStatus: TO_BE_PLAYED });
+    expect(cleared.error, JSON.stringify(cleared)).toBeUndefined();
+    const line = final().tieMatchUps.find((each: any) => each.matchUpId === lineIds[0]);
+    expect(line.matchUpStatus).toEqual(TO_BE_PLAYED);
+    expect(line.winningSide).toBeUndefined();
   });
 });

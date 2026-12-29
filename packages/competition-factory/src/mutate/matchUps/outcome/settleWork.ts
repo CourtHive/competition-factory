@@ -12,7 +12,8 @@ import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileSta
 import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
 import { findOwedByeAdvance } from '@Mutate/matchUps/matchUpStatus/reconcileByeAdvancements';
 import { enteredDecider } from './plan/heldByEnteredResult';
-import { hasForwardWork } from '@Mutate/matchUps/matchUpStatus/forwardWork';
+import { claimAssignment, claimEdges } from './plan/placementClaims';
+import { findOwed } from '@Mutate/matchUps/matchUpStatus/forwardWork';
 import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/owedCarry';
 import { findReservationWork } from '@Query/drawDefinition/consolationReservations';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
@@ -72,6 +73,7 @@ function filledBesideBye(draw: DrawDefinition, target: HydratedMatchUp, matches:
   const structure = draw.structures?.find((s) => s.structureId === target.structureId);
   const seats = positionAssignmentsOf(structure);
   if (seats?.length !== 2 || !seats.some((s) => s.bye && !s.byeFromPropagation)) return false;
+  if (seats.every((seat) => seat.bye && !seat.byeFromPropagation)) return true;
   const occupant = seats.find((s) => s.participantId)?.participantId;
   return (
     occupant &&
@@ -177,6 +179,27 @@ function exchangedDecider(args: SettleWorkArgs, finalId: string) {
   );
 }
 
+// The forward detector sees the other free seat beside a hand BYE.
+// Only the link's own position can receive this loss.
+function forwardWork(args: SettleWorkArgs) {
+  const { drawDefinition, inContextDrawMatchUps, matchUpsMap } = args.working;
+  const { propagateExitStatus, tournamentRecord, event } = args;
+  const done = new Set<string>();
+  const draw = { drawDefinition, inContextDrawMatchUps };
+  const reading = { ...draw, matchUpsMap, propagateExitStatus, tournamentRecord, event, done };
+  const owed = findOwed(reading);
+  if (!owed) return false;
+  const feeder = inContextDrawMatchUps.find((m) => m.matchUpId === owed.matchUpId);
+  if (!feeder?.winningSide || feeder.tieMatchUps || !feeder.loserMatchUpId || !owed.key.startsWith('loser:'))
+    return true;
+  const { loserMatchUp: match, loserTargetDrawPosition: position } = claimEdges(draw, feeder).targetMatchUps ?? {};
+  if (!match || !position || match.winnerMatchUpId || match.matchUpStatus !== BYE) return true;
+  const seat = claimAssignment(draw, match, position);
+  if (!seat?.bye || seat.byeFromPropagation) return true;
+  done.add(owed.key);
+  return !!findOwed(reading);
+}
+
 /** the settle passes the working view says have work, in v1's order */
 export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
   const { working, ops } = args;
@@ -244,15 +267,7 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
           !exchangedDecider(args, trigger.matchUpId) &&
           deciderHasWork({ ...trigger, drawDefinition: draw }, { inContextDrawMatchUps: view, matchUpsMap: map }),
       ),
-    settleForwardConsequences: () =>
-      hasForwardWork({
-        inContextDrawMatchUps: view,
-        matchUpsMap: map,
-        propagateExitStatus: args.propagateExitStatus,
-        tournamentRecord: args.tournamentRecord,
-        drawDefinition: draw,
-        event: args.event,
-      }),
+    settleForwardConsequences: () => forwardWork(args),
     reconcileLinkAdvancements: () =>
       !!draw.links?.length &&
       getUnearnedLinkAdvancements({ inContextDrawMatchUps: view, drawDefinition: draw }).some(

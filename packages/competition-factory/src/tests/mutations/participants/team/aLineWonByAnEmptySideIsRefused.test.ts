@@ -15,11 +15,11 @@ import { TEAM } from '@Constants/eventConstants';
 const { DOMINANT_DUO } = tieFormatConstants;
 
 /**
- * A TEAM LINE IS WON BY A TEAM. A line of a dual that holds one team (its other seat not yet reached) was accepted
- * given an exit whose `winningSide` named the empty side: a RETIRED, WALKOVER or DEFAULTED won by nobody. Such a call is
- * now refused with `MISSING_ASSIGNMENTS` before anything is written, on every route, as a played result on that line
- * already was. What the line's own one-participant rule accepts stands: an exit won by the team present, and a double
- * exit; and a scoring policy that does not require participants lets the result through.
+ * A LINE OF A DUAL THAT HOLDS ONE TEAM, its other seat not yet reached. Play needs both teams: a played result or a
+ * RETIRED there is refused with `MISSING_ASSIGNMENTS` before anything is written, on every route and under any scoring
+ * policy. A WALKOVER or a DEFAULTED is not play. It is given to a player of the team that is there, or against one who
+ * cannot play and has no replacement, so it is accepted for either side, whatever the scoring policy requires. A double
+ * exit names no winner and is accepted as well.
  */
 
 type Route = 'direct' | 'executionQueue';
@@ -80,21 +80,43 @@ function halfFilledDual({ carried, policyDefinitions }: { carried: boolean; poli
 
 const stored = () => JSON.stringify(getTournamentRecords());
 
-describe('a line result won by a side of the dual that holds no team', () => {
+describe('a retirement won by a side of the dual that holds no team', () => {
   const cases = (['direct', 'executionQueue'] as Route[]).flatMap((route) =>
-    [true, false].flatMap((carried) =>
-      ['RETIRED', 'WALKOVER', 'DEFAULTED'].map((status) => [route, carried ? 'waiting on an exit' : 'played', status]),
-    ),
+    [true, false].map((carried) => [route, carried ? 'waiting on an exit' : 'played']),
   );
-  it.each(cases)('is refused, nothing written (%s, dual %s, %s)', (route, how, status) => {
+  it.each(cases)('is refused, nothing written (%s, dual %s)', (route, how) => {
     const { lineId, empty } = halfFilledDual({ carried: how === 'waiting on an exit' });
-    const outcome = status === RETIRED ? retired(empty) : { matchUpStatus: status, winningSide: empty };
     const before = stored();
 
-    const result = call(route as Route, lineId, outcome);
+    const result = call(route as Route, lineId, retired(empty));
 
     expect(result.error?.code).toEqual(MISSING_ASSIGNMENTS.code);
     expect(stored()).toEqual(before);
+  });
+});
+
+describe('a walkover or a default on a line before the opposing team arrives', () => {
+  const cases = (['direct', 'executionQueue'] as Route[]).flatMap((route) =>
+    [true, false].flatMap((carried) =>
+      [true, false, undefined].flatMap((required) =>
+        ([WALKOVER, DEFAULTED] as const).flatMap((status) =>
+          (['empty', 'present'] as const).map((winner) => [route, carried, required, status, winner] as const),
+        ),
+      ),
+    ),
+  );
+  it.each(cases)('is accepted (%s, carried %s, participants required %s, %s won by the %s side)', (...args) => {
+    const [route, carried, required, matchUpStatus, winner] = args;
+    const policyDefinitions =
+      required === undefined ? undefined : { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: required } };
+    const sides = halfFilledDual({ carried, policyDefinitions });
+    const winningSide = sides[winner];
+
+    const result = call(route, sides.lineId, { matchUpStatus, winningSide });
+
+    expect(result.error).toBeUndefined();
+    const line = dualAt('Consolation', 1, 2).tieMatchUps.find((each: any) => each.matchUpId === sides.lineId);
+    expect(line).toMatchObject({ matchUpStatus, winningSide });
   });
 });
 
@@ -116,11 +138,5 @@ describe('what the line rule accepts stands', () => {
     const before = stored();
     expect(decide(lineId, retired(present)).error?.code).toEqual(MISSING_ASSIGNMENTS.code);
     expect(stored()).toEqual(before);
-  });
-
-  it('a scoring policy that does not require participants lets the result through', () => {
-    const policyDefinitions = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
-    const { lineId, empty } = halfFilledDual({ carried: true, policyDefinitions });
-    expect(decide(lineId, { matchUpStatus: WALKOVER, winningSide: empty }).success).toEqual(true);
   });
 });

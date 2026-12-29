@@ -1101,7 +1101,7 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
   });
 
   for (const matchUpStatus of [CANCELLED, ABANDONED, INCOMPLETE] as const) {
-    it(`${eventType} seats the first winner beside a waiting player and removes ${matchUpStatus}`, () => {
+    it(`${eventType} seats the first winner beside a waiting player with ${matchUpStatus}`, () => {
       const { main, restart } = heldDraw(SINGLE_ELIMINATION, 8, 740001);
       const enter = submit(true, true);
       const first = () => {
@@ -1121,78 +1121,101 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
       const stopped = matchUpStatus === INCOMPLETE ? { matchUpStatus } : { matchUpStatus, matchUpStatusCode: 'OA' };
       enter(target, stopped);
       expect(stored(target)).toMatchObject({ drawPositions: [7], ...stopped });
-      checkCorrection(standing, expected, last);
+      if (matchUpStatus === INCOMPLETE) checkCorrection(standing, expected, last);
+      else {
+        checkChange(expected, last);
+        expect(stored(target)).toMatchObject({ drawPositions: [5, 7], ...stopped });
+        checkCorrection(standing, { success: true }, () => enter(target, clear));
+      }
       expect(stored(target)).toMatchObject({ drawPositions: [5, 7], matchUpStatus: TO_BE_PLAYED });
     });
   }
 
-  it(`${eventType} releases a cancellation when the first loser comes through a BYE`, () => {
-    const { main, back, restart } = heldDraw(OLYMPIC, 6, 740080);
-    const target = back(2);
-    const last = () => submit(true)(main(1, 2), wo1);
-    const expected = last();
-    const standing = snapshot();
-    restart();
-    submit(true, true)(target, { matchUpStatus: CANCELLED, matchUpStatusCode: 'OA' });
-    expect(stored(target).matchUpStatusCode).toBe('OA');
-    checkCorrection(standing, expected, last);
-    expect(stored(target).matchUpStatus).toBe(TO_BE_PLAYED);
-    expect(stored(back(1)).matchUpStatus).toBe(BYE);
-  });
+  for (const matchUpStatus of [ABANDONED, CANCELLED] as const) {
+    const stopped = { matchUpStatus, matchUpStatusCode: 'OA' };
+    it(`${eventType} keeps ${matchUpStatus} when the first loser comes through a BYE`, () => {
+      const { main, back, restart } = heldDraw(OLYMPIC, 6, 740080);
+      const target = back(2);
+      const last = () => submit(true)(main(1, 2), wo1);
+      const expected = last();
+      const standing = snapshot();
+      restart();
+      submit(true, true)(target, stopped);
+      expect(stored(target).matchUpStatusCode).toBe('OA');
+      checkChange(expected, last);
+      expect(stored(target)).toMatchObject(stopped);
+      expect(stored(target)).not.toHaveProperty('winningSide');
+      checkCorrection(standing, { success: true }, () => submit(true, true)(target, clear));
+      expect(stored(target).matchUpStatus).toBe(TO_BE_PLAYED);
+      expect(stored(back(1)).matchUpStatus).toBe(BYE);
+    });
 
-  it(`${eventType} replaces a cancellation reason with the arriving walkover reason`, () => {
-    const { main, back, restart } = heldDraw(FIRST_MATCH_LOSER_CONSOLATION, 8, 740143);
-    const first = () =>
-      submit(true)(main(1, 2), { matchUpStatus: RETIRED, winningSide: 1, sideStatusCodes: { 2: 'RJ' } });
-    const last = () => submit(true, true)(main(1), wo1);
-    first();
-    const expected = last();
-    const standing = snapshot();
-    restart();
-    first();
-    submit(true)(back(1), { matchUpStatus: CANCELLED, matchUpStatusCode: 'OA' });
-    submit(true, true)(main(2), { matchUpStatus: ABANDONED, matchUpStatusCode: 'OA' });
-    checkCorrection(standing, expected, last);
-    expect(stored(back(1))).toMatchObject({ matchUpStatus: WALKOVER, sideStatusCodes: { 1: 'W1' } });
-    expect(stored(back(1))).not.toHaveProperty('matchUpStatusCode');
-  });
+    it(`${eventType} holds an arriving walkover during ${matchUpStatus}`, () => {
+      const { main, back, restart } = heldDraw(FIRST_MATCH_LOSER_CONSOLATION, 8, 740143);
+      const first = () =>
+        submit(true)(main(1, 2), { matchUpStatus: RETIRED, winningSide: 1, sideStatusCodes: { 2: 'RJ' } });
+      const last = () => submit(true, true)(main(1), wo1);
+      first();
+      const expected = last();
+      const standing = snapshot();
+      restart();
+      first();
+      const target = back(1);
+      submit(true)(target, stopped);
+      submit(true, true)(main(2), { matchUpStatus: ABANDONED, matchUpStatusCode: 'OA' });
+      checkChange(expected, last);
+      expect(stored(main(2))).toMatchObject({ matchUpStatus: ABANDONED, matchUpStatusCode: 'OA' });
+      expect(stored(target)).toMatchObject(stopped);
+      expect(stored(target)).not.toHaveProperty('winningSide');
+      expect(Object.values(stored(target).sideExitProvenance ?? {})).toMatchObject([
+        { sourceMatchUpId: main(1), matchUpStatus: WALKOVER },
+      ]);
+      checkChange({ success: true }, () => submit(true, true)(main(2), clear));
+      checkCorrection(standing, { success: true }, () => submit(true, true)(target, clear));
+      expect(stored(back(1))).toMatchObject({ matchUpStatus: WALKOVER, sideStatusCodes: { 1: 'W1' } });
+      expect(stored(back(1))).not.toHaveProperty('matchUpStatusCode');
+    });
 
-  it(`${eventType} keeps the waiting player's default reason when the other side exits`, () => {
-    const { main, restart } = heldDraw(SINGLE_ELIMINATION, 7, 740120);
-    const held = main(2);
-    const first = () => {
-      submit(false, false)(held, { matchUpStatus: DEFAULTED, winningSide: 2, sideStatusCodes: { 1: 'DM' } });
-    };
-    const last = () => submit(false, false)(main(1, 2), walkovers);
-    first();
-    const expected = last();
-    const standing = snapshot();
-    restart();
-    first();
-    submit(false, true)(main(3), { matchUpStatus: ABANDONED, matchUpStatusCode: 'OA' });
-    expect(stored(held).sideStatusCodes).toStrictEqual({ 1: 'DM' });
-    checkCorrection(standing, expected, last);
-    expect(stored(held).sideStatusCodes).toStrictEqual({ 1: 'DM' });
-  });
+    it(`${eventType} during ${matchUpStatus} keeps the waiting player's default reason when the other side exits`, () => {
+      const { main, restart } = heldDraw(SINGLE_ELIMINATION, 7, 740120);
+      const held = main(2);
+      const first = () => {
+        submit(false, false)(held, { matchUpStatus: DEFAULTED, winningSide: 2, sideStatusCodes: { 1: 'DM' } });
+      };
+      const last = () => submit(false, false)(main(1, 2), walkovers);
+      first();
+      const expected = last();
+      const standing = snapshot();
+      restart();
+      first();
+      submit(false, true)(main(3), { matchUpStatus, matchUpStatusCode: 'OA' });
+      expect(stored(held).sideStatusCodes).toStrictEqual({ 1: 'DM' });
+      checkChange(expected, last);
+      expect(stored(main(3))).toMatchObject({ matchUpStatus, matchUpStatusCode: 'OA' });
+      checkCorrection(standing, { success: true }, () => submit(false, true)(main(3), clear));
+      expect(stored(held).sideStatusCodes).toStrictEqual({ 1: 'DM' });
+    });
 
-  it(`${eventType} sends the waiting player's own walkover reason to the next structure`, () => {
-    const { main, back, restart } = heldDraw(FEED_IN_CHAMPIONSHIP_TO_SF, 15, 740136, 16);
-    const enter = submit(true, true);
-    const first = () => {
-      submit(true)(main(1, 3), played(1));
-      submit(true)(main(2, 2), wo2);
-    };
-    const last = () => enter(main(1, 4), wo2);
-    first();
-    const expected = last();
-    const standing = snapshot();
-    restart();
-    first();
-    submit(true)(main(3), { matchUpStatus: CANCELLED, matchUpStatusCode: 'OA' });
-    checkCorrection(standing, expected, last);
-    expect(stored(back(2, 3)).sideStatusCodes).toStrictEqual({ 1: 'W1' });
-  });
-
+    it(`${eventType} during ${matchUpStatus} sends the waiting player's own walkover reason to the next structure`, () => {
+      const { main, back, restart } = heldDraw(FEED_IN_CHAMPIONSHIP_TO_SF, 15, 740136, 16);
+      const enter = submit(true, true);
+      const first = () => {
+        submit(true)(main(1, 3), played(1));
+        submit(true)(main(2, 2), wo2);
+      };
+      const last = () => enter(main(1, 4), wo2);
+      first();
+      const expected = last();
+      const standing = snapshot();
+      restart();
+      first();
+      submit(true)(main(3), { matchUpStatus, matchUpStatusCode: 'OA' });
+      checkChange(expected, last);
+      expect(stored(main(3))).toMatchObject({ matchUpStatus, matchUpStatusCode: 'OA' });
+      checkCorrection(standing, { success: true }, () => enter(main(3), clear));
+      expect(stored(back(2, 3)).sideStatusCodes).toStrictEqual({ 1: 'W1' });
+    });
+  }
   it(`${eventType} withdraws the loser opposite a hand-placed BYE and leaves the BYE in place`, () => {
     const { main, back } = heldDraw(FEED_IN_CHAMPIONSHIP_TO_SF, 8, 79000561);
     const id = main(1, 2);

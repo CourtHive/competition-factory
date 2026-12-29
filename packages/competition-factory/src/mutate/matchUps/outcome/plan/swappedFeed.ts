@@ -4,7 +4,7 @@ import { indexed, propagatesSingleExit } from './planShared';
 import { clearReservation, projectArrivals } from './directionOps';
 import { removeClaims, withdrawnClaims } from './withdrawal';
 
-import { BYE, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, BYE, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { OutcomePlan, PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
@@ -59,7 +59,11 @@ function laterLoss({ view, drawDefinition, request }: PlanArgs) {
   const match = edge.targetMatchUps?.loserMatchUp;
   const position = edge.targetMatchUps?.loserTargetDrawPosition;
   if (!match || !position || match.winningSide) return;
-  if (Object.keys(match.sideExitProvenance ?? {}).length && !change.eligibleAfter) return;
+  if (
+    Object.values(match.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId !== feeder.matchUpId) &&
+    !change.eligibleAfter
+  )
+    return;
   const seat = claimAssignment(draw, match, position);
   if (!seat || seat.qualifier || seat.disableLinks || seat.declinedMatchUpId || seat.declinedParticipantId) return;
   return { change, feeder, previous: feeder.matchUpStatus, match, position, seat, direct };
@@ -202,7 +206,18 @@ function arrivingLoss(args: PlanArgs, loss: Loss, participantId: string) {
 
 function reserveLoss(args: PlanArgs, loss: Loss, participantId: string) {
   const { match, seat, position, feeder, previous } = loss;
-  if (seat.participantId !== participantId || match.matchUpStatus !== TO_BE_PLAYED) return;
+  if (seat.participantId !== participantId) return;
+  const marks = Object.values(match.sideExitProvenance ?? {});
+  if (marks.length === 1 && marks[0].sourceMatchUpId === feeder.matchUpId && !match.winningSide && !match.score) {
+    return [
+      { op: 'clearPosition', structureId: match.structureId, drawPosition: position, participantId },
+      { op: 'assignBye', structureId: match.structureId, drawPosition: position, byeFromPropagation: true },
+      { op: 'setMatchUpBye', matchUpId: match.matchUpId },
+      { op: 'setSideExitProvenance', matchUpId: match.matchUpId },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: match.matchUpId },
+    ] satisfies OutcomeOp[];
+  }
+  if (match.matchUpStatus !== TO_BE_PLAYED) return;
   const prefix: OutcomeOp[] = [
     { op: 'clearPosition', structureId: match.structureId, drawPosition: position, participantId },
   ];
@@ -279,5 +294,13 @@ export function swappedFeed(args: PlanArgs, plan: (next: PlanArgs) => OutcomePla
       )
     : prefix;
   const ops = [...published, ...result.ops];
-  return args.settles?.(ops) ? undefined : { ops, shape: result.shape };
+  return args.settles?.(ops)
+    ? undefined
+    : {
+        ops,
+        shape:
+          request.flags.propagateExitStatus && write.matchUpStatus === COMPLETED && !change.eligibleAfter
+            ? 'direction'
+            : result.shape,
+      };
 }

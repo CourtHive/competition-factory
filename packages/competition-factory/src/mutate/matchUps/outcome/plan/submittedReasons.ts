@@ -6,7 +6,7 @@ import { indexed } from './planShared';
 // constants and types
 import type { SideExitProvenanceEntry } from '@Types/tournamentTypes';
 import type { OutcomeRequest, OutcomeView } from '../types';
-import { BYE } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, CANCELLED, TO_BE_PLAYED, BYE } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
@@ -69,7 +69,8 @@ export function withCarriedReasons(
   const relayed = repeatedRelay(request, before, after);
   if (relayed) ops = [asItStands(relayed, {}), stamp(relayed), ...ops];
   const touched = new Set(ops.flatMap((op) => (writesMatchUp(op) ? [op.matchUpId] : [])));
-  touched.delete(request.matchUpId ?? '');
+  const paused = before.existing.matchUpStatus === ABANDONED || before.existing.matchUpStatus === CANCELLED;
+  if (!paused || request.matchUpStatus !== TO_BE_PLAYED) touched.delete(request.matchUpId ?? '');
   const reasons = new Map<string, SideReasons>();
   for (const matchUpId of touched) {
     const matchUp = indexed(after, matchUpId);

@@ -38,6 +38,7 @@ import {
   CANNOT_CHANGE_OUTCOME,
   DRAW_POSITION_OCCUPIED,
   INVALID_VALUES,
+  MISSING_ASSIGNMENTS,
   RESULTS_DOWNSTREAM,
   type ErrorType,
 } from '@Constants/errorConditionConstants';
@@ -293,9 +294,29 @@ it('retallies the played line when the loss passes a bye in place of a double wa
   expect(back(2, 2)).toMatchObject({ matchUpStatus: IN_PROGRESS, score: { scoreStringSide1: '0-1' } });
   expect(tournamentEngine.setState(start).success).toBe(true);
   enter(source, { matchUpStatus: DOUBLE_WALKOVER }, carried);
-  line();
+  // No team is there yet, so the line takes no walkover. A record an older version wrote can hold one.
+  const lineId = back(2, 2).tieMatchUps[2].matchUpId;
+  const walkover = { matchUpStatus: WALKOVER, winningSide: 2 };
+  expect(send(lineId, walkover).error).toEqual(MISSING_ASSIGNMENTS);
+  const record: any = structuredClone(storedRecord());
+  const lines = record.events[0].drawDefinitions[0].structures.flatMap((structure: any) =>
+    (structure.matchUps ?? []).flatMap((matchUp: any) => matchUp.tieMatchUps ?? []),
+  );
+  Object.assign(
+    lines.find((each: any) => each.matchUpId === lineId),
+    walkover,
+  );
+  expect(tournamentEngine.setState(record).success).toBe(true);
   expect(back(2, 2).matchUpStatus).toBe(WALKOVER);
-  checkChange(standing, expected, finish);
+  recorded.mockClear();
+  old.mockClear();
+  expect(finish()).toStrictEqual(expected);
+  expect(recorded).not.toHaveBeenCalled();
+  expect(old).not.toHaveBeenCalled();
+  const settled = back(2, 2);
+  expect(settled).toMatchObject({ matchUpStatus: IN_PROGRESS, score: { scoreStringSide1: '0-1' } });
+  const before = standing.entities.get(`match ${settled.matchUpId}`)?.content as any;
+  expect(settled.drawPositions).toStrictEqual(before?.drawPositions);
 });
 
 it('keeps the walkover from the opposite feeder when the other losing team arrives through a bye', () => {
