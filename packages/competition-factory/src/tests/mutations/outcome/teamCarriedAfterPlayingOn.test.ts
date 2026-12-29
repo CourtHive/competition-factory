@@ -1,3 +1,5 @@
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,7 +10,6 @@ import engine from '@Engines/syncEngine';
 // constants and types
 import { COMPASS, FEED_IN_CHAMPIONSHIP, FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { DrawTypeUnion } from '@Types/tournamentTypes';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
@@ -27,11 +28,12 @@ function generateDraw(drawType: DrawTypeUnion) {
     nonRandom: 1,
     setState: true,
   });
+
   engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
   generateAndAttachLineUps(engine, { useDefaultEventRanking: true, drawId } as any);
 }
 const call = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) =>
-  engine.setMatchUpStatus({ matchUpId, outcome, drawId, propagateExitStatus });
+  playFixtureResult({ matchUpId, outcome, drawId, propagateExitStatus });
 const enter = (...args: Parameters<typeof call>) => expect(call(...args).success).toBe(true);
 
 const main = (roundNumber: number, roundPosition: number) =>

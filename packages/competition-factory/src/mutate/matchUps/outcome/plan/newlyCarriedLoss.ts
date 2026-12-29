@@ -9,7 +9,7 @@ import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { refreshWinnerReceipts } from './directionOps';
 
 // constants and types
-import { COMPLETED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { PlanArgs } from '../types';
 
 /** A played win is changed to an exit. The same two players own the
@@ -21,8 +21,9 @@ export function newlyCarriedLoss(args: PlanArgs) {
   if (view.matchUpTieId || !(playedOn || (!view.isTeam && reentersWinner(view, route, write)))) return;
   if (view.group || view.draw.tallied || view.draw.winRatio || !view.draw.storesEdges) return;
   const { matchUpStatus, hasSideExitProvenance, carriedExit } = view.existing;
-  // A team's exit entered before without being carried on is carried on now.
-  const uncarried = view.isTeam && SINGLE_EXITS.has(matchUpStatus) && !carriesFrom(args);
+  // A retirement can leave the loser in play, just like a completed
+  // result. A later exit can be the first one sent down this link.
+  const uncarried = (view.isTeam ? SINGLE_EXITS.has(matchUpStatus) : matchUpStatus === RETIRED) && !carriesFrom(args);
   if ((matchUpStatus !== COMPLETED && !uncarried) || hasSideExitProvenance || carriedExit) return;
   if (!view.targets.loserTargetSeat?.participantId || !propagatesSingleExit(request) || !bareResultRequest(request))
     return;

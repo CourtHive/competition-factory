@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { setSubscriptions } from '@Global/state/globalState';
 
@@ -73,7 +74,7 @@ describe('C21 TEAM correction and a fresh line undoing a decided dual', () => {
         true,
       );
       expect(
-        tournamentEngine.setMatchUpStatus({
+        playFixtureResult({
           drawId: 'd',
           matchUpId: findTarget(target),
           outcome: { winningSide: side },
@@ -98,15 +99,21 @@ describe('C21 TEAM correction and a fresh line undoing a decided dual', () => {
         drawProfile,
         steps: [
           {
-            target: action === 'undecide' ? { ...target, singlesLine: 0 } : target,
+            // The first four singles now decide the team. Keep the next call on a fresh line.
+            target: action === 'undecide' ? { ...target, singlesLine: 4 } : target,
             outcome,
           },
         ],
       };
-      const v1 = play(scenario, { prepared });
+      const v1 = play(scenario, { prepared, checkSteps: action === 'correct' });
       const v1LineUpFields = storedLineUpFields();
-      const compared = play(scenario, { prepared });
+      const compared = play(scenario, { prepared, checkSteps: action === 'correct' });
 
+      if (action === 'correct') {
+        const corrected = stored(findTarget(target));
+        expect(corrected.winningSide).toBe(outcome.winningSide);
+        expect(corrected.tieMatchUps?.filter((line) => line.winningSide === corrected.winningSide)).toHaveLength(4);
+      }
       expect(storedLineUpFields()).toEqual(v1LineUpFields);
       expect(v1.results.every((result: any) => result.success)).toEqual(true);
       if (heldByeClear) {

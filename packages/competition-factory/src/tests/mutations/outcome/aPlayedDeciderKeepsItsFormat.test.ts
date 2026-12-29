@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -6,7 +7,6 @@ import { expect, it } from 'vitest';
 
 // constants and types
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { DEAD_RUBBER } from '@Constants/matchUpStatusConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
@@ -27,7 +27,7 @@ const tieFormat = {
 };
 const duals = () => (engine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? []).filter((m) => !m.collectionId);
 const enter = (matchUpId: string, outcome: MatchUpOutcome) =>
-  expect(engine.setMatchUpStatus({ matchUpId, outcome, drawId }).success).toBe(true);
+  expect(playFixtureResult({ matchUpId, outcome, drawId }).success).toBe(true);
 
 it('a Decider called off after its lines were played keeps their score and the format they were played in', () => {
   mocks.generateTournamentRecord({
@@ -35,7 +35,7 @@ it('a Decider called off after its lines were played keeps their score and the f
     nonRandom: 1,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  attachTeamLineUps(drawId);
   const decider = () => defined(duals().find((m) => m.structureName === 'Decider'));
   // the winner of the Main draw loses its last match, so that the Decider is played
   for (let ready; (ready = duals().find((m) => m.readyToScore && !m.winningSide && m.structureName !== 'Decider'));) {

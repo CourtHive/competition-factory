@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -46,7 +47,7 @@ function occupants(name: string) {
 
 function put(name: string, outcome: Pick<MatchUp, 'winningSide' | 'matchUpStatus' | 'score'>, propagate = true) {
   const before = structuredClone(storedRecord());
-  const result = engine.setMatchUpStatus({
+  const result = playFixtureResult({
     matchUpId: at(name).match.matchUpId,
     drawId,
     outcome,

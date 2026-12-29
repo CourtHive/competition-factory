@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -55,9 +56,9 @@ it.each(cases)(
       [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye },
     };
     const enter = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) =>
-      expect(
-        engine.setMatchUpStatus({ propagateExitStatus, policyDefinitions, matchUpId, outcome, drawId }).success,
-      ).toBe(true);
+      expect(playFixtureResult({ propagateExitStatus, policyDefinitions, matchUpId, outcome, drawId }).success).toBe(
+        true,
+      );
     const line = (index: number) => defined(home(1, 2).tieMatchUps?.[index]).matchUpId;
     mocks.generateTournamentRecord({
       drawProfiles: [{ drawSize: 8, drawType, drawId, tieFormat, eventType: TEAM } as any],

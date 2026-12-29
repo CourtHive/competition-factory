@@ -1,3 +1,4 @@
+import { decideTeamByLines } from '@Tests/testHarness/teamByLines';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import tournamentEngine from '@Engines/syncEngine';
@@ -58,7 +59,7 @@ const scenarios: [string, string, number, number][] = [
 describe('a dual exit recorded before the opponent arrived', () => {
   it.each(scenarios)('%s: the defaulted team takes its loser seat when the opponent arrives', (drawType, ...target) => {
     generate(drawType, TEAM);
-    expect(decide(matchUpAt('Main', 1, 1).matchUpId, { winningSide: 1 }).success).toEqual(true);
+    decideTeamByLines({ drawId, matchUpId: matchUpAt('Main', 1, 1).matchUpId, winningSide: 1 });
     const defaulted = exiter();
     // side 2 is still empty: the exit waits
     const waiting = decide(matchUpAt('Main', 2, 1).matchUpId, { matchUpStatus: DEFAULTED, winningSide: 2 });
@@ -66,7 +67,7 @@ describe('a dual exit recorded before the opponent arrived', () => {
     expect(matchUpAt('Main', 2, 1).winningSide).toBeUndefined();
 
     // the opponent arrives and takes the default
-    expect(decide(matchUpAt('Main', 1, 2).matchUpId, { winningSide: 1 }).success).toEqual(true);
+    decideTeamByLines({ drawId, matchUpId: matchUpAt('Main', 1, 2).matchUpId, winningSide: 1 });
     expect(matchUpAt('Main', 2, 1).winningSide).toEqual(2);
 
     const loserSeat = matchUpAt(...target);
@@ -78,8 +79,8 @@ describe('a dual exit recorded before the opponent arrived', () => {
 
   it.each(scenarios)('%s: the same default recorded with both teams present', (drawType, ...target) => {
     generate(drawType, TEAM);
-    expect(decide(matchUpAt('Main', 1, 1).matchUpId, { winningSide: 1 }).success).toEqual(true);
-    expect(decide(matchUpAt('Main', 1, 2).matchUpId, { winningSide: 1 }).success).toEqual(true);
+    decideTeamByLines({ drawId, matchUpId: matchUpAt('Main', 1, 1).matchUpId, winningSide: 1 });
+    decideTeamByLines({ drawId, matchUpId: matchUpAt('Main', 1, 2).matchUpId, winningSide: 1 });
     const defaulted = exiter();
     const result = decide(matchUpAt('Main', 2, 1).matchUpId, { matchUpStatus: DEFAULTED, winningSide: 2 });
     expect(result.success).toEqual(true);
@@ -109,10 +110,10 @@ describe('a dual exit recorded before the opponent arrived', () => {
   it('the Play Off dual keeps the line result it already held', () => {
     generate(CURTIS_CONSOLATION, TEAM);
     for (const roundPosition of [1, 3, 4]) {
-      expect(decide(matchUpAt('Main', 1, roundPosition).matchUpId, { winningSide: 1 }).success).toEqual(true);
+      decideTeamByLines({ drawId, matchUpId: matchUpAt('Main', 1, roundPosition).matchUpId, winningSide: 1 });
     }
     // the loser of Main R2P2 waits in the Play Off for the loser of Main R2P1
-    expect(decide(matchUpAt('Main', 2, 2).matchUpId, { winningSide: 1 }).success).toEqual(true);
+    decideTeamByLines({ drawId, matchUpId: matchUpAt('Main', 2, 2).matchUpId, winningSide: 1 });
     const line = matchUpAt('Play Off', 1, 1).tieMatchUps[0];
     expect(decide(line.matchUpId, { matchUpStatus: DOUBLE_WALKOVER }).success).toEqual(true);
 
@@ -120,7 +121,7 @@ describe('a dual exit recorded before the opponent arrived', () => {
     expect(decide(matchUpAt('Main', 2, 1).matchUpId, { matchUpStatus: DEFAULTED, winningSide: 2 }).success).toEqual(
       true,
     );
-    expect(decide(matchUpAt('Main', 1, 2).matchUpId, { winningSide: 1 }).success).toEqual(true);
+    decideTeamByLines({ drawId, matchUpId: matchUpAt('Main', 1, 2).matchUpId, winningSide: 1 });
 
     const playOff = matchUpAt('Play Off', 1, 1);
     expect(playOff.sides.some((side: any) => side.bye)).toEqual(false);

@@ -1,3 +1,4 @@
+import { decideTeamByLines } from '@Tests/testHarness/teamByLines';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -54,8 +55,8 @@ const set = (matchUpId: string, outcome: any, extra: any = {}) =>
 /** both round 1 duals won by side 2, then two lines of the final given a WALKOVER to side 1: the final is decided */
 function decidedFinal() {
   teamDraw();
-  expect(set(dual(1, 1).matchUpId, { winningSide: 2 }).success).toEqual(true);
-  expect(set(dual(1, 2).matchUpId, { winningSide: 2 }).success).toEqual(true);
+  decideTeamByLines({ drawId: 'd', matchUpId: dual(1, 1).matchUpId, winningSide: 2 });
+  decideTeamByLines({ drawId: 'd', matchUpId: dual(1, 2).matchUpId, winningSide: 2 });
   const final = dual(2, 1);
   const lineIds = final.tieMatchUps.slice(0, 2).map((line: any) => line.matchUpId);
   for (const lineId of lineIds) expect(set(lineId, { matchUpStatus: WALKOVER, winningSide: 1 }).success).toEqual(true);

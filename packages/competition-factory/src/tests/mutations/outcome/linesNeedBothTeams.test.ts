@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { canonicalJson } from '@Tools/canonicalJson';
@@ -14,7 +15,10 @@ import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 
-/** A line can be scored before its players are named, where the policy allows it, but not before both teams are there. */
+/**
+ * A line can be scored before its players are named, where the policy allows it, but not played before both teams are
+ * there. A walkover or a default is not play, and needs one team only.
+ */
 const drawId = 'lines-need-both-teams';
 const tieFormat = {
   collectionDefinitions: [
@@ -37,7 +41,7 @@ const dual = (roundNumber: number, roundPosition: number) =>
   );
 const line = (roundNumber: number, roundPosition: number) =>
   defined(dual(roundNumber, roundPosition).tieMatchUps?.[0]).matchUpId;
-const enter = (matchUpId: string, outcome: MatchUpOutcome) => engine.setMatchUpStatus({ matchUpId, outcome, drawId });
+const enter = (matchUpId: string, outcome: MatchUpOutcome) => playFixtureResult({ matchUpId, outcome, drawId });
 
 const games = mocks.generateOutcomeFromScoreString({ scoreString: '6-1', winningSide: undefined }).outcome;
 const played: [string, MatchUpOutcome][] = [
@@ -71,15 +75,16 @@ describe.each([false, true])('requireParticipantsForScoring %s', (requirePartici
     }
   });
 
-  it.each([WALKOVER, DEFAULTED] as const)(
-    'a %s for the team there is not play: the policy alone decides',
-    (matchUpStatus) => {
-      generate();
-      generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true } as any);
-      expect(enter(dual(1, 1).matchUpId, { winningSide: 1 }).success).toBe(true);
-      expect(!!enter(line(2, 1), { matchUpStatus, winningSide: 1 }).success).toBe(!requireParticipantsForScoring);
-    },
-  );
+  it.each(
+    ([WALKOVER, DEFAULTED] as const).flatMap((matchUpStatus) => [1, 2].map((side) => [matchUpStatus, side] as const)),
+  )('a %s on a line is not play: one team is enough, whichever side wins (%s)', (matchUpStatus, winningSide) => {
+    generate();
+    generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true } as any);
+    expect(enter(dual(1, 1).matchUpId, { winningSide: 1 }).success).toBe(true);
+    expect(dual(2, 1).sides?.filter((side) => side.participantId)).toHaveLength(1);
+    expect(enter(line(2, 1), { matchUpStatus, winningSide }).success).toBe(true);
+    expect(dual(2, 1).tieMatchUps?.[0]).toMatchObject({ matchUpStatus, winningSide });
+  });
 
   it('both teams there and nobody named for the line: accepted only where players are not required', () => {
     generate();

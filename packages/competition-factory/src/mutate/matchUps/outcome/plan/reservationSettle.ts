@@ -2,7 +2,7 @@ import { findReservationSeats } from '@Query/drawDefinition/consolationReservati
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
-import { indexed, positionsOf, seatBye, unwoundClean } from './planShared';
+import { cleanByeHome, indexed, positionsOf, seatBye, unwoundClean } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
 import { winnerClaimEdge } from './placementClaims';
 import { projectArrivals } from './directionOps';
@@ -98,7 +98,11 @@ export function withoutOwnSeatWrite(
     planned = withoutStampedWrite(planned, moves[0], before.matchUpId);
     if (!writes) return [...planned, ...correction.reservation];
   } else if (next && holdsAdvance(working, structureId, target, next)) return;
-  const [change, extra] = planned.filter((op) => op.op === matchUpOp);
+  // A team correction can also open its own loser's place. Keep
+  // that write when cancelling the change to this reservation.
+  const [change, extra] = planned.filter(
+    (op) => op.op === matchUpOp && (!original.isTeam || op.matchUpId === matchUpId),
+  );
   if (writes !== 2 || !change || extra) return;
   const kept = withoutStampedWrite(planned, change, matchUpId).filter((op) => !own(op));
   // the structure's assignments are announced only where another of the plan's writes still changes them, and the
@@ -175,6 +179,20 @@ export function linkedByeOps(working: WorkingView, original: OutcomeView, source
   return reservation;
 }
 
+function canAdvanceThrough(receiver: ReturnType<typeof indexed>, original: OutcomeView) {
+  return (
+    cleanByeHome(receiver) && (!original.isTeam || !receiver.winnerMatchUpId) && receiver.sides?.some((s) => s.bye)
+  );
+}
+
+function reservationHeld(working: WorkingView, structureId: string, target: MatchUp, next?: MatchUp) {
+  return (
+    next &&
+    ((next.matchUpStatus !== TO_BE_PLAYED && next.matchUpStatus !== BYE) ||
+      holdsAdvance(working, structureId, target, next))
+  );
+}
+
 function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
   const { targetStructureId: structureId, targetDrawPosition: drawPosition, targetMatchUpId: matchUpId } = seat;
   if (!matchUpId) return undefined;
@@ -194,9 +212,11 @@ function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
   if (others.some(occupied)) {
     // A prior carry may have awarded this position. Its withdrawal must be
     // planned before a new reservation can send the player on.
-    if (original.targets.loserMatchUpCarriesSourceExit) return;
+    if (original.targets.loserMatchUpCarriesSourceExit && !original.isTeam) return;
     const [position, extra] = others;
     const receiver = next && working.inContextDrawMatchUps.find((m) => m.matchUpId === next.matchUpId);
+    // A newly placed reservation can itself feed another BYE.
+    const lastBye = seat.expected === 'BYE' && canAdvanceThrough(receiver, original);
     if (
       !position ||
       extra ||
@@ -206,9 +226,8 @@ function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
       !assignments.some((a) => a.drawPosition === position && a.participantId && !a.bye && !a.qualifier) ||
       !receiver ||
       receiver.structureId !== structureId ||
-      receiver.matchUpStatus !== TO_BE_PLAYED ||
       receiver.winningSide ||
-      !unwoundClean(receiver, new Set())
+      (!lastBye && (receiver.matchUpStatus !== TO_BE_PLAYED || !unwoundClean(receiver, new Set())))
     )
       return;
     const held = positionsOf(receiver);
@@ -221,7 +240,7 @@ function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
       drawPositions,
       ...(placing ? { advancesThroughBye: true as const } : { withdrawnByePosition: drawPosition }),
     };
-  } else if (next && (next.matchUpStatus !== TO_BE_PLAYED || holdsAdvance(working, structureId, target, next))) return;
+  } else if (reservationHeld(working, structureId, target, next)) return;
   const reservation: OutcomeOp[] = [];
   if (seat.expected === 'BYE') {
     if (target.score || occupied(drawPosition)) return;
@@ -253,7 +272,7 @@ function reservationBesideExit(
   seat: ReservationSeat,
   original: OutcomeView,
 ): OutcomeOp[] | undefined {
-  if (original.line || original.isTeam || !original.targets.swap) return;
+  if (original.line || original.isTeam) return;
   const { targetStructureId: structureId, targetDrawPosition: position, targetMatchUpId: matchUpId } = seat;
   const view = {
     ...original,
@@ -283,7 +302,16 @@ function reservationBesideExit(
   )
     return;
   const next = indexed(view, match.winnerMatchUpId);
-  if (!next || next.winningSide || next.structureId !== structureId) return;
+  if (!next || next.structureId !== structureId) return;
+  const awarded = !!next.winningSide;
+  if (
+    awarded &&
+    (seat.expected !== 'OPEN' ||
+      next.winnerMatchUpId ||
+      next.sideStatusCodes ||
+      !next.sides?.some((s) => s.sideNumber === next.winningSide && s.participantId))
+  )
+    return;
   if (seat.expected === 'BYE') {
     const feeder = indexed(view, original.targets.winnerMatchUpId);
     if (!feeder || feeder.loserMatchUpId !== matchUpId || match.matchUpStatus !== status) return;
@@ -299,7 +327,9 @@ function reservationBesideExit(
     carriedExitStatus(copy) !== status ||
     copy.previousMatchUpStatus !== donor.matchUpStatus ||
     next.matchUpStatus !== status ||
-    positionsOf(next).length ||
+    positionsOf(next).length > 1 ||
+    positionsOf(next).includes(position) ||
+    next.sides?.some((s) => (s.participantId && !awarded) || s.qualifier) ||
     next.score ||
     next.loserMatchUpId
   )
@@ -308,7 +338,13 @@ function reservationBesideExit(
     { op: 'withdrawBye', structureId, drawPosition: position },
     { op: 'clearMatchUpBye', matchUpId, drawPosition: position, rederived: { matchUpStatus: status } },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
-    { op: 'setMatchUpDrawPositions', matchUpId: next.matchUpId, drawPositions: [position], clearsPendingExit: true },
+    {
+      op: 'setMatchUpDrawPositions',
+      matchUpId: next.matchUpId,
+      drawPositions: [...positionsOf(next), position].sort((a, b) => a - b),
+      clearsPendingExit: true,
+      ...(awarded && { withdrawsPendingAward: true }),
+    },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
     { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
     { op: 'stampUpdatedAt', entity: 'drawDefinition', id: working.drawDefinition.drawId },

@@ -1,10 +1,10 @@
 import { isUnscoredOutcome } from '@Query/matchUp/getDrawPositionWinCount';
 import { claimAssignment, winnerClaimEdge } from './placementClaims';
 import { indexed, propagatesSingleExit } from './planShared';
-import { projectArrivals } from './directionOps';
+import { clearReservation, projectArrivals } from './directionOps';
 import { removeClaims, withdrawnClaims } from './withdrawal';
 
-import { BYE, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, BYE, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { OutcomePlan, PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
@@ -17,7 +17,13 @@ export function openSwap(
   effect: (input: PlanArgs) => 'direction' | 'local' | 'held',
 ): OutcomePlan | undefined {
   const { view, route, direction } = args;
-  if (route !== 'swap' || view.isTeam || view.line || view.targets.loserTargetSeat?.opponentBye) return;
+  if (
+    route !== 'swap' ||
+    view.isTeam ||
+    view.line ||
+    (view.targets.loserTargetSeat?.opponentBye && !view.targets.loserMatchUpCarriesSourceExit)
+  )
+    return;
   const replaced = replace({ ...args, route: 'winner' });
   if (!replaced?.ops) return;
   // Only a carry returns a direction context on the original swap.
@@ -53,7 +59,11 @@ function laterLoss({ view, drawDefinition, request }: PlanArgs) {
   const match = edge.targetMatchUps?.loserMatchUp;
   const position = edge.targetMatchUps?.loserTargetDrawPosition;
   if (!match || !position || match.winningSide) return;
-  if (Object.keys(match.sideExitProvenance ?? {}).length && !change.eligibleAfter) return;
+  if (
+    Object.values(match.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId !== feeder.matchUpId) &&
+    !change.eligibleAfter
+  )
+    return;
   const seat = claimAssignment(draw, match, position);
   if (!seat || seat.qualifier || seat.disableLinks || seat.declinedMatchUpId || seat.declinedParticipantId) return;
   return { change, feeder, previous: feeder.matchUpStatus, match, position, seat, direct };
@@ -87,10 +97,57 @@ function admitLoss({ view }: PlanArgs, loss: Loss, participantId: string) {
   return ops;
 }
 
+// If the direct loser goes through a BYE to meet the later loser,
+// first take back the old advance and open the reserved seat. The
+// new exit belongs only to the result being entered.
+export function firstLossAfterSwap(args: PlanArgs) {
+  const { view, request, write } = args;
+  const change = view.targets.swap?.changedFeed;
+  if (
+    args.route !== 'swap' ||
+    !change?.eligibleAfter ||
+    (write?.winningSide !== 1 && write?.winningSide !== 2) ||
+    view.isTeam ||
+    view.line ||
+    !request.flags.allowChangePropagation ||
+    !propagatesSingleExit(request) ||
+    !view.targets.loserTargetSeat?.opponentBye
+  )
+    return;
+  const loss = laterLoss(args);
+  const prior = indexed(view, view.targets.loserMatchUpId);
+  const incoming = view.targets.sideParticipantIds[write.winningSide];
+  if (
+    !loss ||
+    !incoming ||
+    loss.direct ||
+    !prior ||
+    prior.winnerMatchUpId !== loss.match.matchUpId ||
+    prior.sideExitProvenance ||
+    loss.match.sideExitProvenance ||
+    loss.feeder.sideExitProvenance
+  )
+    return;
+  const removed = withdrawnClaims(args, 'loser-only');
+  const next = removed && projected(args, removed);
+  if (!next?.drawDefinition || !next.view.inContextDrawMatchUps || !removed) return;
+  const draw = { drawDefinition: next.drawDefinition, inContextDrawMatchUps: next.view.inContextDrawMatchUps };
+  const match = indexed(next.view, loss.match.matchUpId);
+  const drawPosition = loss.position;
+  if (!match || !loss.seat.byeFromPropagation || match.matchUpStatus !== BYE) return;
+  const structureId = match.structureId;
+  const ops: OutcomeOp[] = [...removed, { op: 'withdrawBye', structureId, drawPosition }];
+  if (!clearReservation(draw, match, drawPosition, ops, next.view)) return;
+  ops.push({ op: 'assignPosition', structureId, drawPosition, participantId: incoming });
+  return ops;
+}
+
 // The later loss must be entered against the freed position.
 // Its own exit may be carried, and another feeder can already be waiting.
 function arrivingLoss(args: PlanArgs, loss: Loss, participantId: string) {
-  const { match, position, seat, previous, feeder } = loss;
+  const { match, position, seat, feeder } = loss;
+  const previous = loss.direct ? args.write?.matchUpStatus : loss.previous;
+  if (!previous) return;
   const carry = propagatesSingleExit({ ...args.request, matchUpStatus: previous });
   if (!carry && !match.sideExitProvenance) return admitLoss(args, loss, participantId);
   if (!seat.bye || !seat.byeFromPropagation || seat.participantId || match.matchUpStatus !== BYE) return;
@@ -149,7 +206,18 @@ function arrivingLoss(args: PlanArgs, loss: Loss, participantId: string) {
 
 function reserveLoss(args: PlanArgs, loss: Loss, participantId: string) {
   const { match, seat, position, feeder, previous } = loss;
-  if (seat.participantId !== participantId || match.matchUpStatus !== TO_BE_PLAYED) return;
+  if (seat.participantId !== participantId) return;
+  const marks = Object.values(match.sideExitProvenance ?? {});
+  if (marks.length === 1 && marks[0].sourceMatchUpId === feeder.matchUpId && !match.winningSide && !match.score) {
+    return [
+      { op: 'clearPosition', structureId: match.structureId, drawPosition: position, participantId },
+      { op: 'assignBye', structureId: match.structureId, drawPosition: position, byeFromPropagation: true },
+      { op: 'setMatchUpBye', matchUpId: match.matchUpId },
+      { op: 'setSideExitProvenance', matchUpId: match.matchUpId },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: match.matchUpId },
+    ] satisfies OutcomeOp[];
+  }
+  if (match.matchUpStatus !== TO_BE_PLAYED) return;
   const prefix: OutcomeOp[] = [
     { op: 'clearPosition', structureId: match.structureId, drawPosition: position, participantId },
   ];
@@ -196,7 +264,9 @@ export function swappedFeed(args: PlanArgs, plan: (next: PlanArgs) => OutcomePla
   if (!loss) return;
   const { change, match, position } = loss;
   const oldWinner = write.winningSide === 1 ? 2 : 1;
-  const side = change.eligibleAfter || loss.direct ? write.winningSide : oldWinner;
+  // The direct loser was the old winner. At a later loss the new
+  // winner is the one inheriting that result.
+  const side = change.eligibleAfter !== loss.direct ? write.winningSide : oldWinner;
   const participantId = view.targets.sideParticipantIds[side];
   if (!participantId) return;
   // An exchange of sides alone can leave the old unscored status in force.
@@ -224,5 +294,13 @@ export function swappedFeed(args: PlanArgs, plan: (next: PlanArgs) => OutcomePla
       )
     : prefix;
   const ops = [...published, ...result.ops];
-  return args.settles?.(ops) ? undefined : { ops, shape: result.shape };
+  return args.settles?.(ops)
+    ? undefined
+    : {
+        ops,
+        shape:
+          request.flags.propagateExitStatus && write.matchUpStatus === COMPLETED && !change.eligibleAfter
+            ? 'direction'
+            : result.shape,
+      };
 }

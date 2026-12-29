@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { describe, expect, it } from 'vitest';
@@ -40,7 +41,7 @@ const at = (structureName: string, roundNumber: number, roundPosition: number) =
   );
 const present = (matchUp: ReturnType<typeof at>) => matchUp.sides?.filter((side) => side.participantId).length;
 const enter = (matchUp: ReturnType<typeof at>, outcome: MatchUpOutcome, propagateExitStatus?: boolean) =>
-  engine.setMatchUpStatus({ matchUpId: matchUp.matchUpId, propagateExitStatus, outcome, drawId });
+  playFixtureResult({ matchUpId: matchUp.matchUpId, propagateExitStatus, outcome, drawId });
 
 function generate(eventType: string, drawProfile: object, requireParticipantsForScoring = false) {
   mocks.generateTournamentRecord({

@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +10,6 @@ import engine from '@Engines/syncEngine';
 import { DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import { COMPASS, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { SINGLES, TEAM } from '@Constants/eventConstants';
 import type { DrawTypeUnion } from '@Types/tournamentTypes';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -37,16 +37,18 @@ const consolation = () =>
   defined(drawn().find((m) => ['Consolation', 'West'].includes(m.structureName ?? '') && m.roundNumber === 1));
 const next = () => defined(drawn().find((m) => m.matchUpId === consolation().winnerMatchUpId));
 const enter = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) =>
-  engine.setMatchUpStatus({
+  playFixtureResult({
     ...(propagateExitStatus === undefined ? {} : { propagateExitStatus }),
     matchUpId,
     outcome,
     drawId,
   });
 const accept = (...args: Parameters<typeof enter>) => expect(enter(...args).success).toBe(true);
-const refuse = (...args: Parameters<typeof enter>) => {
+const refuse = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) => {
   const before = canonicalJson(getTournamentRecords());
-  expect(enter(...args).error).toEqual(CANNOT_CHANGE_OUTCOME);
+  expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus }).error).toEqual(
+    CANNOT_CHANGE_OUTCOME,
+  );
   expect(canonicalJson(getTournamentRecords())).toEqual(before);
 };
 const standing = () =>
@@ -68,7 +70,7 @@ function generate(eventType: string, drawType: DrawTypeUnion) {
     nonRandom: 1,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  if (eventType === TEAM) attachTeamLineUps(drawId);
 }
 
 describe.each([COMPASS, FEED_IN_CHAMPIONSHIP] as const)('%s', (drawType) => {

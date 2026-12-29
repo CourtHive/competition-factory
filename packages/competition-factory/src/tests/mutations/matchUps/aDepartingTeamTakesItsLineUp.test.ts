@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
@@ -24,7 +25,7 @@ const { DOMINANT_DUO } = tieFormatConstants;
  * Clearing or changing the result takes the team back out of that seat, and the BYE-advanced dual keeps the position
  * (a BYE advancement is positioning, not a result). The lineUp the team carried stayed on both duals' sides:
  *
- *  - by the dual's own call, on the seat's dual and on the dual beyond the BYE;
+ *  - clearing the dual, on the seat's dual and on the dual beyond the BYE;
  *  - by its lines, on the dual beyond the BYE.
  *
  * With no team in the seat, those duals' lines went on naming the team's players, and a line written afterwards was
@@ -44,8 +45,7 @@ const dualAt = (structureName: string, roundNumber: number, roundPosition: numbe
       matchUp.roundNumber === roundNumber &&
       matchUp.roundPosition === roundPosition,
   );
-const decide = (matchUpId: string, outcome: any): any =>
-  tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome });
+const decide = (matchUpId: string, outcome: any): any => playFixtureResult({ drawId, matchUpId, outcome });
 const cleared = { matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: undefined };
 const won = (winningSide: number) =>
   mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome;
@@ -230,7 +230,9 @@ describe('a winner advanced by the dual’s own call', () => {
   it('stores no lineUp on the next dual, and the next dual’s lines still name the team’s players', () => {
     generate(DOUBLE_ELIMINATION);
     const source = dualAt('Main', 1, 2);
-    expect(decide(source.matchUpId, { winningSide: 1 }).success).toEqual(true);
+    expect(
+      tournamentEngine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome: { winningSide: 1 } }).success,
+    ).toEqual(true);
     const winnerId = source.sides.find((side: any) => side.sideNumber === 1).participantId;
     const next = dualAt('Main', 2, 1);
     const side = next.sides.find((candidate: any) => candidate.participantId === winnerId);

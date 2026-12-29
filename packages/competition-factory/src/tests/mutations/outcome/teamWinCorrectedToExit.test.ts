@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
@@ -59,6 +60,7 @@ function play(drawType: string, first: MatchUpOutcome) {
     setState: true,
   });
   expect(generated.success).toBe(true);
+  attachTeamLineUps(drawId);
   const bye = defined(teamDuals().find((matchUp) => matchUp.matchUpStatus === 'BYE' && matchUp.roundNumber === 1));
   const main = teamDuals().filter((matchUp) => matchUp.structureId === bye.structureId);
   const source = defined(
@@ -76,7 +78,7 @@ function play(drawType: string, first: MatchUpOutcome) {
 
 function enter(matchUpId: string, outcome: MatchUpOutcome) {
   const flags = { propagateRetirementAsExit: true, propagateExitStatus: true };
-  const result = engine.setMatchUpStatus({ ...flags, matchUpId, outcome, drawId });
+  const result = playFixtureResult({ ...flags, matchUpId, outcome, drawId });
   expect(result.success, JSON.stringify(result.error)).toBe(true);
 }
 

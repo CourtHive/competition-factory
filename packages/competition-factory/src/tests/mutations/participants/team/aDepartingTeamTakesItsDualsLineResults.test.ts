@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
@@ -43,7 +44,7 @@ const storedLines = (matchUpId: string): any[] =>
     .drawDefinition.structures.flatMap((structure: any) => structure.matchUps ?? [])
     .find((matchUp: any) => matchUp.matchUpId === matchUpId).tieMatchUps;
 const decide = (matchUpId: string, outcome: any, params: any = {}): any =>
-  tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome, ...params });
+  playFixtureResult({ drawId, matchUpId, outcome, ...params });
 
 function call(route: Route, matchUpId: string, outcome: any): any {
   const params = { drawId, matchUpId, outcome };

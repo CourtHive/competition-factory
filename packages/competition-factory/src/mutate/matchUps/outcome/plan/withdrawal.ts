@@ -1,6 +1,5 @@
 import { carriedExitStatus, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { isUnscoredOutcome } from '@Query/matchUp/getDrawPositionWinCount';
-import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { liveWinnerAward, type LiveAward } from './awardedWinner';
 import { withdrawsEarlierCarry } from './pendingCarry';
 import { isDoubleExit } from '@Validators/isExit';
@@ -68,6 +67,7 @@ type Withdrawal = {
   queue: Branch[];
   clearing?: boolean;
   clearWinner?: boolean;
+  repeatingLoss?: boolean;
   replacedDouble?: string;
   replacedCarry?: string;
   pairedBye?: string;
@@ -82,8 +82,8 @@ export function reopensPlay({ route, request, view, write }: PlanArgs) {
   if (view.isTeam || view.line || !write || write.winningSide) return false;
   if (route !== 'existing-winner-removed' && !(route === 'clear' && isDoubleExit(view.existing.matchUpStatus)))
     return false;
-  const { score, ...rest } = request;
-  if (!bareResultRequest(rest) || (score && !checkScoreHasValue({ score }))) return false;
+  const { score: _score, ...rest } = request;
+  if (!bareResultRequest(rest)) return false;
   const status = write.matchUpStatus;
   return (
     status === request.matchUpStatus &&
@@ -92,6 +92,19 @@ export function reopensPlay({ route, request, view, write }: PlanArgs) {
       status === AWAITING_RESULT ||
       status === CANCELLED ||
       status === ABANDONED)
+  );
+}
+
+/** The match holds reasons for no side but the one an exit was carried to from `source`. They leave with that exit. */
+function reasonsCameWith(
+  source: HydratedMatchUp,
+  { sideExitProvenance, sideStatusCodes, matchUpStatusCode }: HydratedMatchUp,
+) {
+  const sides = Object.keys(sideStatusCodes ?? {});
+  return (
+    !matchUpStatusCode &&
+    sides.length > 0 &&
+    sides.every((side) => sideExitProvenance?.[Number(side)]?.sourceMatchUpId === source.matchUpId)
   );
 }
 
@@ -170,7 +183,14 @@ function releaseDecider(
   if (!unplayed(match) || match.winningSide) return false;
   if (!withdrawableReceipt(final, match)) return false;
   if (match.winnerMatchUpId || match.loserMatchUpId) return false;
-  if (matchUpStatus !== TO_BE_PLAYED && matchUpStatus !== DEAD_RUBBER && matchUpStatus !== BYE) return false;
+  const abandoned =
+    clearing &&
+    matchUpStatus === ABANDONED &&
+    !match.tieMatchUps &&
+    match.sides?.filter((s) => s.participantId && final.sides?.some((f) => f.participantId === s.participantId))
+      .length === 2;
+  if (!abandoned && matchUpStatus !== TO_BE_PLAYED && matchUpStatus !== DEAD_RUBBER && matchUpStatus !== BYE)
+    return false;
   // A clear has no arrival pass to withdraw a propagated BYE. Do not
   // remove the champion alone and strand the BYE on the other seat.
   // A double exit closed both routes. Its propagated vacancy belongs
@@ -187,6 +207,7 @@ function releaseDecider(
         seat.participantId !== champion &&
         !(
           seatedPair ||
+          abandoned ||
           (matchUpStatus === DEAD_RUBBER && final.sides?.some((s) => s.participantId === seat.participantId))
         )
       )
@@ -195,7 +216,7 @@ function releaseDecider(
     }
     if (seat.bye && (!seat.byeFromPropagation || matchUpStatus !== BYE)) return false;
   }
-  if (matchUpStatus === DEAD_RUBBER)
+  if (abandoned || matchUpStatus === DEAD_RUBBER)
     ops.push({ op: 'setMatchUpResult', matchUpId, matchUpStatus: TO_BE_PLAYED, initializesScore: true });
   return true;
 }
@@ -317,7 +338,9 @@ function followClaim(state: Withdrawal, feed: Branch) {
   }
   if (previous) return true;
   // Replacing the automatic result also drops its stale reasons on stamp.
-  const open = state.linkedRepeat ? scoreless(match) && !match.collectionId : unplayed(match);
+  const open = state.linkedRepeat
+    ? scoreless(match) && !match.collectionId
+    : unplayed(match, reasonsCameWith(from, match));
   const paired =
     state.clearing &&
     !linked &&
@@ -330,17 +353,23 @@ function followClaim(state: Withdrawal, feed: Branch) {
     pairedExit(state.draw, from, match);
   // Withdrawing the award can remove its winner from an unfinished
   // match one round on. A scoreless label belongs to the old pairing.
+  const carried = state.replacedCarry && from.winningSide && from.sideExitProvenance;
+  const repeated = state.repeatingLoss && feed.reserved && from.matchUpStatus === BYE && from.winnerMatchUpId === id;
+  const stopped =
+    state.replacedDouble &&
+    state.crossed &&
+    from.sideExitProvenance &&
+    (from.matchUpStatus === WALKOVER || from.matchUpStatus === DEFAULTED);
   if (
-    state.replacedCarry &&
     open &&
-    match.matchUpStatus === INCOMPLETE &&
+    (((carried || repeated || (state.linkedRepeat && from.matchUpStatus === BYE)) &&
+      match.matchUpStatus === INCOMPLETE) ||
+      (stopped && (match.matchUpStatus === CANCELLED || match.matchUpStatus === ABANDONED))) &&
     !match.winningSide &&
     !match.sideExitProvenance &&
     !holdsReasons(match) &&
     position &&
-    loss.positions.has(position) &&
-    from.winningSide &&
-    from.sideExitProvenance &&
+    (loss.positions.has(position) || repeated) &&
     !match.tieMatchUps
   ) {
     state.ops.push({ op: 'setMatchUpResult', matchUpId: id, matchUpStatus: TO_BE_PLAYED, clearsResult: true });
@@ -356,6 +385,18 @@ function followClaim(state: Withdrawal, feed: Branch) {
   return match.matchUpStatus === TO_BE_PLAYED || !match.winnerMatchUpId || followAward(state, feed, loss, !!paired);
 }
 
+// An exit entered against a single player belongs to that player.
+function leavesWithPlayer(match: HydratedMatchUp, positions: Set<number>) {
+  return (
+    !match.winningSide &&
+    scoreless(match) &&
+    [...positions].some((position) => {
+      const side = sideOf(match, position);
+      return side && match.sideExitProvenance?.[side]?.sourceMatchUpId === match.matchUpId;
+    })
+  );
+}
+
 // Withdraw once per receiver, after the two paths have met. The opposite
 // receipt stays keyed by its feeder, independently of this request's flags.
 export function removeClaims(
@@ -365,6 +406,9 @@ export function removeClaims(
   clearing: boolean,
 ) {
   const { matchUpId, matchUpStatus, sideExitProvenance: receipts } = match;
+  // Both paths have now been followed. A scoreless abandonment
+  // belongs to the pairing until both its players leave.
+  if (matchUpStatus === ABANDONED && positions.size !== 2) return false;
   if (positions.size) {
     // When the two arms meet, keep the reservation already restored on the other arm.
     const restored =
@@ -376,8 +420,12 @@ export function removeClaims(
     ops.push(releasePositions(current, positions));
   }
   if (!receipts) return true;
+  const departing = !clearing && !view.isTeam && leavesWithPlayer(match, positions);
   const kept = Object.entries(receipts).filter(
-    ([, entry]) => carriedExitStatus(entry) && !sources.has(entry.sourceMatchUpId ?? ''),
+    ([, entry]) =>
+      carriedExitStatus(entry) &&
+      !sources.has(entry.sourceMatchUpId ?? '') &&
+      !(departing && entry.sourceMatchUpId === matchUpId),
   );
   if (kept.length > 1) return false;
   const [side, entry] = kept[0] ?? [];
@@ -409,7 +457,25 @@ export function removeClaims(
   return true;
 }
 
-// Two loser links can share a position in successive rounds. Once an
+// A hand BYE can close the place marked by a double exit. The first
+// player on the other side then owns the only route through this BYE.
+function displacedPosition(
+  draw: ClaimDraw,
+  landing: HydratedMatchUp,
+  match: HydratedMatchUp,
+  position: number,
+  target?: number,
+) {
+  return (
+    target === position ||
+    (target &&
+      landing.matchUpId === match.matchUpId &&
+      landing.drawPositions?.includes(target) &&
+      handPlacedBye(landing, claimAssignment(draw, landing, target)))
+  );
+}
+
+// Two loser links can share a position in the same or successive rounds. Once an
 // actual loser takes that place, the earlier double exit no longer
 // passes through it. Withdraw only that exit, keeping each BYE.
 export function displacedLoss(draw: ClaimDraw, view: OutcomeView, { match, feeder, claim, position, linked }: Feed) {
@@ -418,7 +484,7 @@ export function displacedLoss(draw: ClaimDraw, view: OutcomeView, { match, feede
     !position ||
     view.isTeam ||
     view.line ||
-    claim.kind !== 'entrant' ||
+    (claim.kind !== 'entrant' && !(claim.kind === 'exit' && claim.participantId)) ||
     match.matchUpStatus !== BYE ||
     !match.sideExitProvenance ||
     feeder.loserMatchUpId !== match.matchUpId
@@ -436,33 +502,34 @@ export function displacedLoss(draw: ClaimDraw, view: OutcomeView, { match, feede
     return;
   const edges = winnerClaimEdge(draw, donor)?.targetMatchUps;
   const landing = edges?.loserMatchUp;
-  if (
-    !landing ||
-    landing.matchUpId !== donor.loserMatchUpId ||
-    landing.matchUpId === match.matchUpId ||
-    edges.loserTargetDrawPosition !== position
-  )
-    return;
+  if (!landing || landing.matchUpId !== donor.loserMatchUpId) return;
+  const targetPosition = edges.loserTargetDrawPosition;
+  if (!displacedPosition(draw, landing, match, position, targetPosition)) return;
   let next = winnerClaimEdge(draw, match)?.targetMatchUps.winnerMatchUp;
   const seen = new Set([match.matchUpId]);
-  while (next?.matchUpStatus === BYE) {
+  // A position change can leave the exit waiting at an earlier BYE.
+  // Follow only the receipts already sent, however far they got.
+  while (next?.matchUpStatus === BYE && next.sideExitProvenance) {
     if (seen.has(next.matchUpId)) return;
     seen.add(next.matchUpId);
     next = winnerClaimEdge(draw, next)?.targetMatchUps.winnerMatchUp;
   }
   if (
     !next ||
-    next.winnerMatchUpId ||
-    next.loserMatchUpId ||
+    (next.winningSide && (next.winnerMatchUpId || next.loserMatchUpId)) ||
     !automatic(next) ||
-    next.matchUpStatus !== carriedExitStatus(mark) ||
+    (next.matchUpStatus !== BYE &&
+      next.matchUpStatus !== TO_BE_PLAYED &&
+      next.matchUpStatus !== carriedExitStatus(mark)) ||
     next.structureId !== match.structureId
   )
     return;
-  const relays = exitOriginRelays(draw, { donor, landing, targetPosition: position, mark }, next);
+  const relays = exitOriginRelays(draw, { donor, landing, targetPosition, mark }, next);
   if (!relays?.some((r) => r.match.matchUpId === match.matchUpId)) return;
   const ops: OutcomeOp[] = [];
-  for (const receiver of [...relays.map((r) => r.match), next]) {
+  const receivers = relays.map((r) => r.match);
+  if (next.sideExitProvenance) receivers.push(next);
+  for (const receiver of receivers) {
     const receipts = Object.values(receiver.sideExitProvenance ?? {});
     if (
       !unplayed(receiver) ||
@@ -630,6 +697,27 @@ function pendingRelay(state: Withdrawal, match: HydratedMatchUp, winner: number)
   );
 }
 
+// A clear takes back the named receipt and leaves the director's BYE.
+function withdrawUnderBye(state: Withdrawal, receiver: HydratedMatchUp, source: string) {
+  if (
+    !state.replacedDouble &&
+    !!receiver.winnerMatchUpId &&
+    (!state.clearWinner ||
+      !state.draw.inContextDrawMatchUps.some(
+        (m) => m.winnerMatchUpId === source && m.matchUpStatus === BYE && state.lost.has(m.matchUpId),
+      ))
+  )
+    return false;
+  const loss = state.lost.get(receiver.matchUpId) ?? {
+    match: receiver,
+    positions: new Set<number>(),
+    sources: new Set<string>(),
+  };
+  loss.sources.add(source);
+  state.lost.set(receiver.matchUpId, loss);
+  return true;
+}
+
 // A second loser link can hold the old loser, an exit without a
 // participant, or a provisional BYE. Follow only the proven claim.
 function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = false): boolean {
@@ -655,7 +743,7 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
     )
       return true;
     if (!linkedRepeat || seat.participantId) return false;
-    if (!seat.byeFromPropagation) return !carries;
+    if (!seat.byeFromPropagation) return !carries || withdrawUnderBye(state, receiver, match.matchUpId);
     if (!producer && match.winningSide && !pendingRelay(state, match, match.winningSide)) return false;
     if (!state.deferredByes) return releaseLinkedBye(state, receiver, position, linkedRepeat);
     // Let both primary advances reach their destinations before
@@ -663,7 +751,8 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
     state.deferredByes.push({ match: receiver, position });
     return true;
   }
-  if (!seat.participantId && !carries) return true;
+  if (!carries && (!seat.participantId || (state.crossed && otherLossStands(draw, match, receiver, position))))
+    return true;
   if (!linkedRepeat || receiver.structureId === match.structureId) return false;
   if (seat.participantId) {
     const loser = match.winningSide && 3 - match.winningSide;
@@ -785,6 +874,18 @@ function releaseLinkedBye(
       return true;
     }
     if (!positionsOf(next).includes(former)) {
+      // Two BYEs can meet with neither position passed to the next
+      // match. There is no advance to take back in that case.
+      if (
+        state.replacedDouble &&
+        next.structureId === structureId &&
+        next.matchUpStatus === TO_BE_PLAYED &&
+        !next.winningSide &&
+        !next.sideExitProvenance &&
+        !positionsOf(next).length &&
+        unplayed(next)
+      )
+        return true;
       if (!state.deferredByes || !state.replacedDouble)
         return moveReservation(state, next, position, current, peer.drawPosition);
       if (!peer.drawPosition || !positionsOf(next).includes(peer.drawPosition)) return false;
@@ -866,7 +967,21 @@ function reopenBye(state: Withdrawal, match: HydratedMatchUp, position: number) 
     isDoubleExit(donor.matchUpStatus) &&
     !state.lost.has(donor.matchUpId) &&
     (donor.winnerMatchUpId === match.matchUpId || donor.loserMatchUpId === match.matchUpId);
-  if (marks.length > 1) {
+  if (
+    marks.length === 2 &&
+    !match.winnerMatchUpId &&
+    mark &&
+    marks.every((m) => carriedExitStatus(m)) &&
+    state.replacedDouble &&
+    !match.winningSide &&
+    !match.score
+  ) {
+    state.lost.set(match.matchUpId, {
+      match,
+      positions: new Set(),
+      sources: new Set(marks.flatMap((m) => m.sourceMatchUpId ?? [])),
+    });
+  } else if (marks.length > 1) {
     // Only the BYE sent along this same seat goes. The double exit
     // on the opposite arm still supplies its own pending receipt.
     const bye = marks.find((entry) => entry.matchUpStatus === BYE)?.sourceMatchUpId;
@@ -1244,7 +1359,20 @@ function withdrawSeatedLoser(
   if (assigned?.participantId !== participantId) {
     if (!state.deferredByes || view.isTeam || view.line || !handPlacedBye(match, assigned)) return false;
     const other = match.sides?.find((s) => s.participantId === participantId)?.drawPosition;
-    if (!other) return match.sides?.filter((s) => s.bye).length === 2 && !match.sideExitProvenance;
+    if (!other)
+      return (
+        !match.sideExitProvenance &&
+        (match.sides?.filter((s) => s.bye).length === 2 ||
+          (state.clearing &&
+            match.sides?.some((s) => s.participantId) &&
+            !state.draw.inContextDrawMatchUps.some(
+              (m) => m.structureId === match.structureId && m.sides?.some((s) => s.participantId === participantId),
+            )) ||
+          (view.targets.loserLink?.linkCondition === FIRST_MATCHUP &&
+            !state.draw.inContextDrawMatchUps.some(
+              (m) => m.structureId === match.structureId && m.sides?.some((s) => s.participantId === participantId),
+            )))
+      );
     if (claimAssignment(state.draw, match, other)?.participantId !== participantId) return false;
     held = other;
   }
@@ -1255,6 +1383,26 @@ function withdrawSeatedLoser(
 
 function releaseLoser(state: Withdrawal, view: OutcomeView, request: PlanArgs['request'], feed: Branch) {
   const { match } = feed;
+  // A loss that arrived while the match was called off never sent
+  // anyone on. Its withdrawal takes only its own pending receipt.
+  if (
+    state.clearing &&
+    !match.winningSide &&
+    (match.matchUpStatus === ABANDONED || match.matchUpStatus === CANCELLED)
+  ) {
+    const receipts = Object.values(match.sideExitProvenance ?? {});
+    if (
+      receipts.length === 1 &&
+      receipts[0].sourceMatchUpId === feed.from.matchUpId &&
+      carriedExitStatus(receipts[0])
+    ) {
+      state.ops.push(
+        { op: 'setSideExitProvenance', matchUpId: match.matchUpId },
+        { op: 'stampUpdatedAt', entity: 'matchUp', id: match.matchUpId },
+      );
+      return true;
+    }
+  }
   // An unfinished, scoreless receiver has no winner to withdraw.
   if (
     !view.isTeam &&
@@ -1338,7 +1486,8 @@ function canWithdrawWinner(
   const award = side ? winner.sideExitProvenance?.[3 - side] : undefined;
   const ownAward =
     reopening &&
-    unplayed(source, !view.isTeam) &&
+    // the reasons of the match itself leave with what it held
+    (unplayed(source, true) || (!view.isTeam && source.matchUpStatus === DOUBLE_DEFAULT)) &&
     unplayed(winner, !view.isTeam) &&
     award?.sourceMatchUpId === source.matchUpId &&
     award.previousMatchUpStatus === source.matchUpStatus &&
@@ -1425,10 +1574,12 @@ function priorDouble(
     // just as a clear does. Nothing was entered on the award itself.
     replacesDetails:
       request.matchUpStatus === TO_BE_PLAYED ||
-      (!view.isTeam && !!request.winningSide && !holdsReasons(source)) ||
+      (!view.isTeam && !!request.winningSide) ||
       // A second award has its own advances. Leave that chain to the full unwind.
       (!view.isTeam &&
-        (request.matchUpStatus === CANCELLED || request.matchUpStatus === ABANDONED) &&
+        (request.matchUpStatus === CANCELLED ||
+          request.matchUpStatus === ABANDONED ||
+          request.matchUpStatus === INCOMPLETE) &&
         !indexed(view, winner.winnerMatchUpId)?.winningSide &&
         scoreless(source)) ||
       (scoreless(source) && !!request.statusReasons?.input.submitted),
@@ -1460,11 +1611,14 @@ function independentBye(
   source: HydratedMatchUp,
   loser: HydratedMatchUp,
   position: number,
-  carries: boolean,
-  player?: string,
+  { view, carries, fed, player }: { view: OutcomeView; carries: boolean; fed: boolean; player?: string },
 ) {
   if (loser.matchUpStatus !== BYE) return false;
-  if (!carries && !player) return handPlacedBye(loser, claimAssignment(draw, loser, position));
+  if (view.isTeam) return handPlacedBye(loser, claimAssignment(draw, loser, position));
+  // Clearing the other feeder can already have freed this position.
+  // Only the advance on the winner link then belongs to the old result.
+  if (!carries && !player)
+    return openBesideBye(view, loser, fed) || handPlacedBye(loser, claimAssignment(draw, loser, position));
   if (!carries && source.sides?.some((s) => s.participantId === player)) return false;
   return positionsOf(loser).some((p) => {
     if ((p === position) !== carries) return false;
@@ -1476,6 +1630,29 @@ function independentBye(
 function openBesideBye(view: OutcomeView, loser: HydratedMatchUp, fed: boolean) {
   const seat = view.targets.loserTargetSeat;
   return !fed && !view.isTeam && loser.matchUpStatus === BYE && !!seat?.free && seat.opponentBye;
+}
+
+// A team double exit may have passed straight through an independent
+// BYE. Withdraw the receipt at the match that actually holds it.
+function withdrawAtBye(
+  state: Withdrawal,
+  view: OutcomeView,
+  source: HydratedMatchUp,
+  winner: HydratedMatchUp,
+  loser: HydratedMatchUp,
+  carries: boolean,
+) {
+  state.queue.push({ from: source, match: winner });
+  if (carries) {
+    state.queue.push({ from: source, match: loser, linked: true });
+    return;
+  }
+  const next = indexed(view, loser.winnerMatchUpId);
+  if (
+    next?.tieMatchUps &&
+    Object.values(next.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId === source.matchUpId)
+  )
+    state.queue.push({ from: source, match: next, linked: true });
 }
 
 // Give back only advances that depend on the old result.
@@ -1496,9 +1673,11 @@ function withdrawDoubleFeeds(
   const bye = view.draw.propagatesByeOnDoubleExit;
   const seat = claimAssignment(state.draw, loser, position);
   if (!seat || seat.qualifier || seat.disableLinks) return false;
-  if (reopening && !view.isTeam && independentBye(state.draw, source, loser, position, carries, seat.participantId)) {
-    state.queue.push({ from: source, match: winner });
-    if (carries) state.queue.push({ from: source, match: loser, linked: true });
+  if (
+    reopening &&
+    independentBye(state.draw, source, loser, position, { view, carries, fed, player: seat.participantId })
+  ) {
+    withdrawAtBye(state, view, source, winner, loser, carries);
     return true;
   }
   if (seat.participantId) return false;
@@ -1618,6 +1797,11 @@ export function withdrawnClaims(
   state.clearWinner =
     linkedClear && !view.isTeam && !view.line && !!existing.winningSide && request.matchUpStatus === TO_BE_PLAYED;
   if (mode === 'held-loser') state.replacedCarry = source.matchUpId;
+  if (
+    individualLoss &&
+    (view.repeatedCarry?.next || (existing.matchUpStatus === RETIRED && view.targets.loserTargetSeat?.opponentBye))
+  )
+    state.repeatingLoss = true;
   if (
     view.draw.propagatesByeOnDoubleExit &&
     isDoubleExit(request.matchUpStatus) &&

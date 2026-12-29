@@ -1,10 +1,11 @@
 import type { BuildViewArgs, DirectionPlan, MatchUpWrite, OutcomeView } from './types';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
-import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { BYE, INCOMPLETE, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { DRAW_POSITION_OCCUPIED, DRAW_POSITION_ASSIGNED, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { indexed, propagatesSingleExit } from './plan/planShared';
-import { claimEdges, otherLossStands } from './plan/placementClaims';
+import { claimAssignment, claimEdges, otherLossStands } from './plan/placementClaims';
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { isDoubleExit } from '@Validators/isExit';
 import type { OutcomeOp } from './ops';
 
@@ -18,18 +19,75 @@ export function unmigratedProvenanceRefusal(matchUp?: MatchUp) {
   return undefined;
 }
 
-function handByeConflict(
-  args: BuildViewArgs,
-  view: OutcomeView,
-  direction: DirectionPlan | undefined,
-  write: MatchUpWrite,
-) {
+// With a hand bye beside the destination, the other feeder can
+// already occupy the only place, or have advanced through it.
+export function occupiedFeed(view: OutcomeView, request: BuildViewArgs['request'], direction?: DirectionPlan) {
+  const { targets, existing, drawDefinition, inContextDrawMatchUps } = view;
+  const { loserTargetSeat: seat, loserTargetDrawPosition: position } = targets;
+  const own = indexed(view, request.matchUpId);
+  const match = indexed(view, targets.loserMatchUpId);
+  const side = request.winningSide;
+  if (
+    !side ||
+    existing.winningSide ||
+    !seat?.opponentBye ||
+    !position ||
+    !direction?.loser?.arrives ||
+    !own ||
+    !match ||
+    !drawDefinition ||
+    !inContextDrawMatchUps ||
+    match.matchUpStatus !== BYE ||
+    !match.sides?.some(
+      (s) =>
+        s.bye &&
+        s.drawPosition &&
+        !claimAssignment({ drawDefinition, inContextDrawMatchUps }, match, s.drawPosition)?.byeFromPropagation,
+    )
+  )
+    return;
+  if (
+    (seat.participantId && seat.participantId !== direction.loser.participantId) ||
+    (seat.bye && isDoubleExit(existing.matchUpStatus) && match.matchUpId === targets.winnerMatchUpId)
+  ) {
+    const loserTargetLink = claimEdges({ drawDefinition, inContextDrawMatchUps }, own).targetLinks?.loserTargetLink;
+    if (!loserTargetLink) return;
+    const loserDrawPosition = own.sides?.find((s) => s.sideNumber === 3 - side)?.drawPosition;
+    return {
+      error: DRAW_POSITION_OCCUPIED,
+      context: { loserDrawPosition, loserTargetLink, targetDrawPositionIsUnfilled: false },
+    };
+  }
+  const next = indexed(view, match.winnerMatchUpId);
+  if (
+    seat.free &&
+    !propagatesSingleExit(request) &&
+    next?.winningSide &&
+    next.sideExitProvenance &&
+    next.drawPositions?.includes(position) &&
+    // Withdrawing our own exit releases the claim. Only a different
+    // feeder's double exit can keep the position in the next match.
+    Object.values(match.sideExitProvenance ?? {}).some(
+      (r) =>
+        r.sourceMatchUpId !== own.matchUpId &&
+        isDoubleExit(r.previousMatchUpStatus) &&
+        Object.values(next.sideExitProvenance ?? {}).some((entry) => entry.sourceMatchUpId === r.sourceMatchUpId),
+    )
+  )
+    return { error: DRAW_POSITION_ASSIGNED, context: { drawPosition: position } };
+  return undefined;
+}
+
+export function closedFeederRefusal(args: BuildViewArgs, view: OutcomeView, direction?: DirectionPlan) {
   const { existing, targets } = view;
   // A carry cannot be attributed to the opposite seat when its own
   // linked position is a hand-placed BYE. Use the stored feeder list.
   const seat = targets.loserTargetSeat;
   if (
-    existing.matchUpStatus === TO_BE_PLAYED &&
+    (existing.matchUpStatus === TO_BE_PLAYED ||
+      (view.isTeam
+        ? existing.matchUpStatus === IN_PROGRESS || isDoubleExit(existing.matchUpStatus)
+        : existing.matchUpStatus === INCOMPLETE)) &&
     direction?.loser?.exit &&
     seat?.bye &&
     !seat.byeFromPropagation &&
@@ -38,6 +96,50 @@ function handByeConflict(
     args.matchUpsMap
   )
     return feederConflict(direction.loser.matchUpId, args.matchUpsMap.drawMatchUps);
+  return undefined;
+}
+
+function handByeConflict(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  direction: DirectionPlan | undefined,
+  write: MatchUpWrite,
+) {
+  const conflict = closedFeederRefusal(args, view, direction);
+  if (conflict) return conflict;
+  const { existing, targets } = view;
+  // Withdrawing one of two carried exits awards the match to that
+  // player. The other loss cannot pass into a seat closed by hand.
+  if (
+    args.drawDefinition &&
+    view.inContextDrawMatchUps &&
+    args.matchUpsMap &&
+    existing.winningSide &&
+    write.winningSide === existing.winningSide &&
+    !propagatesSingleExit(args.request) &&
+    targets.loserMatchUpCarriesSourceExit
+  ) {
+    const meeting = indexed(view, targets.loserMatchUpId);
+    const receiver = indexed(view, meeting?.loserMatchUpId);
+    if (
+      meeting &&
+      isDoubleExit(meeting.matchUpStatus) &&
+      receiver?.matchUpStatus === BYE &&
+      Object.values(meeting.sideExitProvenance ?? {}).filter((r) => carriedExitStatus(r)).length === 2 &&
+      Object.values(receiver.sideExitProvenance ?? {}).some(
+        (r) => r.sourceMatchUpId === meeting.matchUpId && r.previousMatchUpStatus === meeting.matchUpStatus,
+      )
+    ) {
+      const draw = { drawDefinition: args.drawDefinition, inContextDrawMatchUps: view.inContextDrawMatchUps };
+      const edge = claimEdges(draw, meeting).targetMatchUps;
+      const seat = edge?.loserTargetDrawPosition && claimAssignment(draw, receiver, edge.loserTargetDrawPosition);
+      if (seat && seat.bye && !seat.byeFromPropagation && edge?.loserMatchUp?.matchUpId === receiver.matchUpId)
+        return {
+          ...feederConflict(receiver.matchUpId, args.matchUpsMap.drawMatchUps),
+          context: { progressExitStatus: true },
+        };
+    }
+  }
   // Changing the award can send its loser link to a place already
   // used by the other feeder. That player crossed a hand BYE, so a
   // new receipt on this side cannot be attributed to the award.

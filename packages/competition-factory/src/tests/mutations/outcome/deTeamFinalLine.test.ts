@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { findTarget, POLICY_OFF, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { prepareCall, playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -38,7 +39,7 @@ function prepare(side: 1 | 2, policyOff = false, held = false) {
     expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     const win = { winningSide: side };
     if (held) {
-      expect(engine.setMatchUpStatus({ drawId, matchUpId: findTarget(target), outcome: win }).success).toBe(true);
+      expect(playFixtureResult({ drawId, matchUpId: findTarget(target), outcome: win }).success).toBe(true);
     } else {
       for (const singlesLine of [0, 1, 2]) {
         const matchUpId = findTarget({ ...target, singlesLine });
@@ -67,9 +68,9 @@ it.each([
     expect(planned.v1Writes).toBe(0);
     const { matchUp } = engine.findMatchUp({ drawId, matchUpId: dualId, inContext: false });
     expect(matchUp).toMatchObject({ matchUpStatus: COMPLETED, winningSide: side });
-    if (!held) expect(matchUp.score?.scoreStringSide1).toBe(side === 1 ? '4-0' : '0-4');
+    expect(matchUp.score?.scoreStringSide1).toBe(side === 1 ? '4-0' : '0-4');
     const completed = matchUp.tieMatchUps?.filter((line) => line.winningSide !== undefined) ?? [];
-    expect(completed).toHaveLength(held ? 1 : 4);
+    expect(completed).toHaveLength(4);
     expect(completed.every((line) => line.winningSide === side)).toBe(true);
     expect(completed.find((line) => line.matchUpId === call.params.matchUpId)?.matchUpStatus).toBe(COMPLETED);
     assertResultNotices({ ...planned, recordBefore: JSON.stringify(call.prepared) });

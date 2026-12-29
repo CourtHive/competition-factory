@@ -26,6 +26,7 @@ import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 
 describe('an outcome submits its reasons keyed, and the shape is checked before anything is written', () => {
   it.each([
+    // 8.x refuses the positional `matchUpStatusCodes`: send `sideStatusCodes` or `matchUpStatusCode` instead
     ['the positional array', { matchUpStatusCodes: ['', 'DM'] }],
     ['a clear that is not a boolean', { clearStatusCodes: 'yes' }],
     ['an empty match-level reason', { matchUpStatusCode: '' }],
@@ -89,6 +90,7 @@ describe('the helpers around the keyed reasons', () => {
     expect(holdsReasons({ sideStatusCodes: {} })).toEqual(false);
   });
   it('dropLegacyStatusCodes removes the positional array and leaves everything else', () => {
+    // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
     const legacy: any = { matchUpStatusCodes: ['', 'W1'], sideStatusCodes: { 2: 'W1' } };
     dropLegacyStatusCodes(legacy);
     expect(legacy).toEqual({ sideStatusCodes: { 2: 'W1' } });

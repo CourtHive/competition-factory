@@ -383,6 +383,7 @@ it.each([1, 2] as const)('omits inherited empty keys on the final and its Decide
   const decider = match('Decider', 1);
   const shared = { scoreStringSide1: '', scoreStringSide2: '', sets: undefined };
   for (const target of [final, decider]) {
+    // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
     Object.assign(target, { matchUpFormat: undefined, winningSide: undefined, matchUpStatusCodes: [], score: shared });
   }
   if (winningSide === 2) Object.assign(decider, { score: undefined });

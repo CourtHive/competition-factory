@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { usePreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import { draw, drawId, expectBlockedClear, expectRestored, frozenInstant, snapshot, stored } from './clearRecord';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
@@ -108,7 +109,7 @@ const opening = (position: number) =>
   defined(matchUpsOf(draw().structures?.[0])?.find((m) => m.roundNumber === 1 && m.roundPosition === position));
 const receiver = () => stored(defined(opening(2).loserMatchUpId));
 const request = (matchUpId: string, outcome: MatchUpOutcome) =>
-  engine.setMatchUpStatus({ drawId, matchUpId, propagateExitStatus: true, outcome: structuredClone(outcome) });
+  playFixtureResult({ drawId, matchUpId, propagateExitStatus: true, outcome: structuredClone(outcome) });
 const write = (id: string, outcome: MatchUpOutcome) => {
   const result = request(id, outcome);
   expect(result.success, JSON.stringify(result.error)).toBe(true);
@@ -222,7 +223,7 @@ it.each([1, 2] as const)('changes the team advancing from semifinal %i by correc
   expectRestored(fresh);
 });
 
-it('withdraws the double exit when clearing an empty line restores a team decision', () => {
+it('clearing an empty line keeps the team double walkover until a new line is played', () => {
   setClock(frozenInstant);
   prepare(SINGLE_ELIMINATION, true, 4);
   expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
@@ -231,17 +232,26 @@ it('withdraws the double exit when clearing an empty line restores a team decisi
   const final = defined(source.winnerMatchUpId);
   write(second, walkover);
   write(last, walkover);
-  const fresh = snapshot();
+  const decided = structuredClone(storedRecord());
   write(source.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
   expect(stored(final).matchUpStatus).toBe(WALKOVER);
   const recorder = vi.spyOn(recording, 'recordWholeCall');
+  const calledOff = snapshot();
   write(empty, forms[0]);
+  expect(stored(source.matchUpId).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(stored(source.matchUpId).winningSide).toBeUndefined();
+  expect(stored(final).matchUpStatus).toBe(WALKOVER);
+  expectRestored(calledOff);
+  write(empty, played);
   expect(recorder).not.toHaveBeenCalled();
   expect(stored(source.matchUpId).winningSide).toBe(1);
   expect(stored(final).matchUpStatus).toBe(TO_BE_PLAYED);
   expect(stored(final).drawPositions).toEqual([1]);
   expect(stored(final).sideExitProvenance).toBeUndefined();
-  expectRestored(fresh);
+  const reopened = snapshot();
+  expect(engine.setState(decided, false).success).toBe(true);
+  write(empty, played);
+  expectRestored(reopened);
 });
 
 it.each([5, 6, 7])('a deciding line over a double exit frees the seat beyond its BYE with %i of 8 teams', (teams) => {
@@ -359,7 +369,7 @@ describe.each([COMPASS, OLYMPIC, FIRST_ROUND_LOSER_CONSOLATION, FEED_IN_CHAMPION
       const initial = structuredClone(storedRecord());
       const finish = () => {
         if (line) write(first.matchUpId, played);
-        const result = engine.setMatchUpStatus({
+        const result = playFixtureResult({
           drawId,
           matchUpId: line ? second.matchUpId : source.matchUpId,
           outcome: line ? structuredClone(played) : { winningSide: 1 },
@@ -568,7 +578,7 @@ describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s
         expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
         const initial = structuredClone(storedRecord());
         const finish = () => {
-          const result = engine.setMatchUpStatus({
+          const result = playFixtureResult({
             drawId,
             matchUpId: id,
             outcome: line ? structuredClone(played) : { winningSide: 1 },
@@ -775,6 +785,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
         const id = other.matchUpId;
         if (matchUpStatus === DEFAULTED) {
           other.score = { scoreStringSide1: '', scoreStringSide2: '' };
+          // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
           other.matchUpStatusCodes = ['W1'];
         }
         const untouched = structuredClone(other);

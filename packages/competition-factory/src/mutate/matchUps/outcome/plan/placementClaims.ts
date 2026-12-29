@@ -183,7 +183,15 @@ function supportedExit(draw: ClaimDraw, receiver: HydratedMatchUp, side: number,
   if (effective !== receiver.matchUpStatus) return false;
   const donorMatch = draw.inContextDrawMatchUps.find((m) => m.matchUpId === mark.sourceMatchUpId);
   const viaWinner =
-    double && (donorMatch?.structureId === receiver.structureId || donorMatch?.winnerMatchUpId === receiver.matchUpId);
+    double &&
+    (donorMatch?.structureId === receiver.structureId ||
+      donorMatch?.winnerMatchUpId === receiver.matchUpId ||
+      draw.inContextDrawMatchUps.some(
+        (m) =>
+          m.matchUpId === donorMatch?.winnerMatchUpId &&
+          m.matchUpStatus === BYE &&
+          m.winnerMatchUpId === receiver.matchUpId,
+      ));
   const origin = exitOriginLanding(draw, receiver, side, viaWinner ? 'winner' : 'loser');
   if (!origin) return false;
   const carrier = receiver.sides?.find((s) => s.sideNumber === side);
@@ -196,16 +204,45 @@ function supportedExit(draw: ClaimDraw, receiver: HydratedMatchUp, side: number,
     Object.keys(donor.sideExitProvenance ?? {}).length !== 2
   )
     return false;
+  const reserved = origin.targetPosition && claimAssignment(draw, origin.landing, origin.targetPosition);
+  const besideBye =
+    reserved &&
+    reserved.bye &&
+    !reserved.byeFromPropagation &&
+    origin.landing.matchUpStatus === BYE &&
+    !!carrier?.participantId &&
+    origin.landing.sides?.some(
+      (s) =>
+        s.participantId === carrier.participantId &&
+        s.drawPosition === carrier.drawPosition &&
+        s.drawPosition !== origin.targetPosition,
+    );
   if (
     double
-      ? donor.winningSide || carrier?.participantId
+      ? donor.winningSide || (carrier?.participantId && !besideBye)
       : !donor.winningSide ||
         !carrier?.participantId ||
         donor.sides?.find((s) => s.sideNumber === 3 - donor.winningSide!)?.participantId !== carrier.participantId ||
-        origin.targetPosition !== carrier.drawPosition
+        (origin.targetPosition !== carrier.drawPosition && !besideBye)
   )
     return false;
-  return !!exitOriginRelays(draw, origin, receiver, carrier?.participantId);
+  // A team arriving through a single BYE can leave its only receipt on
+  // the receiver. The donor, its loser and the position are proven above.
+  if (
+    receiver.tieMatchUps &&
+    !double &&
+    carrier?.participantId &&
+    !origin.landing.sideExitProvenance &&
+    origin.landing.matchUpStatus === BYE &&
+    !origin.landing.winningSide &&
+    origin.landing.sides?.some((s) => s.bye) &&
+    origin.landing.sides?.some(
+      (s) => s.participantId === carrier.participantId && s.drawPosition === carrier.drawPosition,
+    ) &&
+    winnerClaimEdge(draw, origin.landing)?.targetMatchUps.winnerMatchUp?.matchUpId === receiver.matchUpId
+  )
+    return true;
+  return !!exitOriginRelays(draw, origin, receiver, carrier?.participantId, !!besideBye);
 }
 
 type ExitOrigin = NonNullable<ReturnType<typeof exitOriginLanding>>;
@@ -217,7 +254,13 @@ type OriginRelay = {
 
 /** Trace an existing claim from its actual landing to the receiver. A topology edge alone carries no
  * exit. Each intervening BYE must still name the donor, status and carrier on the marked side. */
-export function exitOriginRelays(draw: ClaimDraw, origin: ExitOrigin, receiver: HydratedMatchUp, carrierId?: string) {
+export function exitOriginRelays(
+  draw: ClaimDraw,
+  origin: ExitOrigin,
+  receiver: HydratedMatchUp,
+  carrierId?: string,
+  besideBye = false,
+) {
   const relays: OriginRelay[] = [];
   let match: HydratedMatchUp | undefined = origin.landing;
   while (match && match.matchUpId !== receiver.matchUpId) {
@@ -233,7 +276,12 @@ export function exitOriginRelays(draw: ClaimDraw, origin: ExitOrigin, receiver: 
         entry?.sourceMatchUpId === origin.donor.matchUpId &&
         entry.matchUpStatus === origin.mark.matchUpStatus &&
         entry.previousMatchUpStatus === origin.mark.previousMatchUpStatus &&
-        relay.sides?.find((s) => s.sideNumber === Number(key))?.participantId === carrierId,
+        (relay.sides?.find((s) => s.sideNumber === Number(key))?.participantId === carrierId ||
+          (besideBye &&
+            relay === origin.landing &&
+            relay.sides?.some(
+              (s) => s.sideNumber === Number(key) && s.bye && s.drawPosition === origin.targetPosition,
+            ))),
     );
     const edge = winnerClaimEdge(draw, relay);
     if (!marked || !edge) return undefined;
@@ -475,7 +523,8 @@ function occupant(draw: ClaimDraw, match: HydratedMatchUp, position?: number): C
 
 // A hand BYE can cover a double exit, directly or after the exit
 // crossed another BYE. The earlier receipt still names its source.
-function heldBehindBye(draw: ClaimDraw, { match, feeder }: Feed, position: number) {
+function heldBehindBye(draw: ClaimDraw, feed: Feed, position: number) {
+  const { match, feeder } = feed;
   if (match.tieMatchUps || match.collectionId) return false;
   const side = match.sideExitProvenance?.[1] ? 1 : 2;
   const mark = match.sideExitProvenance?.[side];
@@ -487,9 +536,20 @@ function heldBehindBye(draw: ClaimDraw, { match, feeder }: Feed, position: numbe
     return false;
   const origin = exitOriginLanding(draw, { ...match, matchUpStatus: mark.matchUpStatus }, side, 'loser');
   if (!origin || origin.donor.winningSide || origin.donor.matchUpId === feeder.matchUpId) return false;
-  if (origin.landing.matchUpId === match.matchUpId)
-    return origin.targetPosition === position && !claimAssignment(draw, match, position)?.byeFromPropagation;
-  return !!exitOriginRelays(draw, origin, match);
+  if (origin.landing.matchUpId !== match.matchUpId) return !!exitOriginRelays(draw, origin, match);
+  if (claimAssignment(draw, match, position)?.byeFromPropagation) return false;
+  if (origin.targetPosition === position) return true;
+  // At the end of both paths the double exit can reach the vacant
+  // place first. Its receipt stays when the player arrives beside the BYE.
+  return (
+    feed.linked &&
+    feed.claim.kind === 'entrant' &&
+    !match.winnerMatchUpId &&
+    !match.loserMatchUpId &&
+    !!feed.position &&
+    origin.targetPosition === feed.position &&
+    match.sides?.find((s) => s.sideNumber === side)?.drawPosition === feed.position
+  );
 }
 
 function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number): Claim | undefined {
@@ -524,6 +584,42 @@ function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number): Clai
     Object.values(match.sideExitProvenance ?? {})[0]?.sourceMatchUpId === feed.originId
   )
     return peer;
+  // A player arriving through a BYE replaces the empty arm of a double
+  // exit. Both receipts must still trace back to their own feeders.
+  if (
+    (status === DOUBLE_WALKOVER || status === DOUBLE_DEFAULT) &&
+    !match.tieMatchUps &&
+    !match.collectionId &&
+    feed.originId &&
+    feed.claim.kind === 'exit' &&
+    feed.claim.participantId &&
+    feed.feeder.matchUpStatus === BYE &&
+    feed.feeder.winnerMatchUpId === match.matchUpId &&
+    peer.kind === 'entrant'
+  ) {
+    const exits = match.sideExitProvenance;
+    const prior = exits?.[3 - side];
+    const opposite = exits?.[side];
+    if (
+      prior &&
+      opposite &&
+      (prior.previousMatchUpStatus === DOUBLE_DEFAULT || prior.previousMatchUpStatus === DOUBLE_WALKOVER) &&
+      (opposite.matchUpStatus === WALKOVER || opposite.matchUpStatus === DEFAULTED) &&
+      supportedExit(
+        draw,
+        { ...match, matchUpStatus: prior.matchUpStatus, sideExitProvenance: { [3 - side]: prior } },
+        3 - side,
+        feed.originId,
+      ) &&
+      supportedExit(
+        draw,
+        { ...match, matchUpStatus: opposite.matchUpStatus, sideExitProvenance: { [side]: opposite } },
+        side,
+        feed.originId,
+      )
+    )
+      return { kind: 'exit', status: opposite.matchUpStatus, participantId: peer.participantId };
+  }
   if (status !== DEFAULTED && status !== WALKOVER) return match.sideExitProvenance ? undefined : peer;
   // Receipts describe the seat before this placement. Sorting in a new
   // reservation can move an existing carrier to the opposite side.
@@ -584,12 +680,14 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
   positions.sort((a, b) => a - b);
   const side = receivedSide(draw, feed, positions);
   if (side !== 1 && side !== 2) return undefined;
-  const peer = opposite(
-    draw,
-    feed,
-    side === 1 ? 2 : 1,
-    positions.find((p) => p !== position),
-  );
+  const other = positions.find((p) => p !== position);
+  const status = match.matchUpStatus;
+  // A called-off match takes the seat and the receipt. Neither side has
+  // to resolve against the other until the interruption is cleared.
+  if ((status === ABANDONED || status === CANCELLED) && !match.winningSide && claim.kind !== 'bye') {
+    return { feed, positions, side, peer: occupant(draw, match, other), result: { status } };
+  }
+  const peer = opposite(draw, feed, side === 1 ? 2 : 1, other);
   if (!peer) return undefined;
   // A default entered against the only player already has its points.
   // Seating the other player awards that same result without rewriting it.
@@ -604,12 +702,10 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
     isRecordedHere(match);
   // The opponent a team was waiting for takes the empty seat. The lines decided there stand, and the match goes on.
   const waits = claim.kind === 'entrant' && teamWaits(match);
-  // A new player can arrive directly or through a BYE. A scoreless
-  // cancellation belongs to the old pairing, including its reason.
   const reopens =
     policy.carryReasonPastBye &&
     (claim.kind === 'exit' || ((claim.kind === 'entrant' || claim.kind === 'bye') && policy.firstArrival)) &&
-    (match.matchUpStatus === INCOMPLETE || match.matchUpStatus === ABANDONED || match.matchUpStatus === CANCELLED);
+    status === INCOMPLETE;
   const stored = {
     matchUpStatus: waits || reopens ? TO_BE_PLAYED : match.matchUpStatus,
     // No winner went on from the vacant seat. The two losses now decide the match together.

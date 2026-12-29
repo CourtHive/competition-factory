@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { defined } from '@Tests/helpers/defined';
@@ -7,7 +8,6 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { COMPLETED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -65,10 +65,10 @@ function draw(drawType: string, entries: Entry[], matches: number[]) {
     nonRandom: 1,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  attachTeamLineUps(drawId);
   for (const position of matches)
     expect(
-      engine.setMatchUpStatus({ drawId, matchUpId: main(position).matchUpId, outcome: { winningSide: 1 } }).success,
+      playFixtureResult({ drawId, matchUpId: main(position).matchUpId, outcome: { winningSide: 1 } }).success,
     ).toBe(true);
   for (const { line, outcome } of entries) {
     const target = main(1);

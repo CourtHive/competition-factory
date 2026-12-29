@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -30,7 +31,7 @@ const duals = () => (engine.allDrawMatchUps({ drawId, inContext: true }).matchUp
 const first = (roundPosition: number) =>
   defined(duals().find((m) => m.stage === 'MAIN' && m.roundNumber === 1 && m.roundPosition === roundPosition));
 const enter = (matchUpId: string, outcome: MatchUpOutcome) =>
-  expect(engine.setMatchUpStatus({ propagateExitStatus: true, matchUpId, outcome, drawId }).success).toBe(true);
+  expect(playFixtureResult({ propagateExitStatus: true, matchUpId, outcome, drawId }).success).toBe(true);
 const results = () =>
   duals().map((m) => [
     m.matchUpId,

@@ -1,3 +1,4 @@
+import { noScoreSubmitted } from '../noScoreSubmitted';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { indexed } from './planShared';
@@ -5,7 +6,7 @@ import { indexed } from './planShared';
 // constants and types
 import type { SideExitProvenanceEntry } from '@Types/tournamentTypes';
 import type { OutcomeRequest, OutcomeView } from '../types';
-import { BYE } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, CANCELLED, TO_BE_PLAYED, BYE } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
@@ -35,7 +36,17 @@ export function withReasons(request: OutcomeRequest, view: OutcomeView, ops: Out
 
   // the same result entered again writes nothing but its reasons
   const source = indexed(view, matchUpId);
-  if (!source || request.matchUpStatus !== source.matchUpStatus || request.score || request.matchUpFormat) return;
+  if (!source || request.matchUpStatus !== source.matchUpStatus || request.matchUpFormat) return;
+  // An empty score beside an unscored exit still leaves just its reasons to write.
+  if (
+    request.score &&
+    (view.isTeam ||
+      view.line ||
+      view.existing.scoreHasValue ||
+      !isAnyExit(request.matchUpStatus) ||
+      !noScoreSubmitted(request.score))
+  )
+    return;
   if ((request.winningSide ?? undefined) !== source.winningSide) return;
   return [asItStands(source, { statusReasons }), stamp(source), ...ops];
 }
@@ -58,7 +69,8 @@ export function withCarriedReasons(
   const relayed = repeatedRelay(request, before, after);
   if (relayed) ops = [asItStands(relayed, {}), stamp(relayed), ...ops];
   const touched = new Set(ops.flatMap((op) => (writesMatchUp(op) ? [op.matchUpId] : [])));
-  touched.delete(request.matchUpId ?? '');
+  const paused = before.existing.matchUpStatus === ABANDONED || before.existing.matchUpStatus === CANCELLED;
+  if (!paused || request.matchUpStatus !== TO_BE_PLAYED) touched.delete(request.matchUpId ?? '');
   const reasons = new Map<string, SideReasons>();
   for (const matchUpId of touched) {
     const matchUp = indexed(after, matchUpId);
@@ -112,6 +124,24 @@ function repeatedRelay(request: OutcomeRequest, before: OutcomeView, after: Outc
   return undefined;
 }
 
+// A team receipt can still be keyed by its feeder on a newly placed
+// dual. Identify the exiting team by the losing participant, not by
+// the direction in which the two links were visited.
+function linkedTeamReason(view: OutcomeView, match: HydratedMatchUp, side: number) {
+  if (!view.isTeam && !view.line) return;
+  const player = match.sides?.find((s) => s.sideNumber === side)?.participantId;
+  if (!player) return;
+  for (const receipt of Object.values(match.sideExitProvenance ?? {})) {
+    if (!carriedExitStatus(receipt)) continue;
+    const source = indexed(view, receipt.sourceMatchUpId);
+    if (!source?.winningSide || source.loserMatchUpId !== match.matchUpId) continue;
+    const losingSide = 3 - source.winningSide;
+    if (source.sides?.some((s) => s.sideNumber === losingSide && s.participantId === player))
+      return reasonAtSource(view, receipt);
+  }
+  return undefined;
+}
+
 function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | undefined, view: OutcomeView) {
   const reasons: SideReasons = {};
   for (const side of SIDES) {
@@ -121,12 +151,14 @@ function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | unde
     // A default or walkover entered for a waiting player is its own
     // source, even when the other side later exits as well.
     if (receipt?.sourceMatchUpId === matchUp.matchUpId) reason = matchUp.sideStatusCodes?.[side];
-    else if (carriedExitStatus(receipt))
-      reason = isDoubleExit(receipt?.previousMatchUpStatus)
-        ? producedReason(before, side, receipt?.sourceMatchUpId)
-        : reasonAtSource(view, receipt);
+    else if (carriedExitStatus(receipt)) {
+      // A double exit sends no player on to carry a previous reason.
+      if (!isDoubleExit(receipt?.previousMatchUpStatus)) reason = reasonAtSource(view, receipt);
+      else if (view.isTeam || view.line) reason = producedReason(before, side, receipt?.sourceMatchUpId);
+    }
     // a reason entered on the match itself, for an exit nothing carried there
     else if (!receipt && !before?.sideExitProvenance?.[side]) reason = matchUp.sideStatusCodes?.[side];
+    if (!reason && matchUp.winningSide) reason = linkedTeamReason(view, matchUp, side);
     if (reason) reasons[side] = reason;
   }
   return reasons;

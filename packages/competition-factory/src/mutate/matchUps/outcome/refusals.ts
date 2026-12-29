@@ -14,7 +14,12 @@ import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { validateScore } from '@Scoring/analysis/validateScore';
 import { heldBeyondDoubleExit } from './plan/heldByEnteredResult';
 import { entersCarriedLoss } from './plan/pendingExit';
+import { hasEarnedResult } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
+import { planDirection } from './direction';
 import { linkedAwardBlocker } from './plan/linkedRoundResults';
+import { relabelledAward } from './plan/relabelDoubleExit';
+import { withoutReasons } from './plan/submittedReasons';
+import { planWrite } from './write';
 import { awaitedSides } from './plan/awaitedOpponent';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { definedAttributes } from '@Tools/definedAttributes';
@@ -23,6 +28,7 @@ import { isDoubleExit, isExit } from '@Validators/isExit';
 import { feederConflict } from './provenanceWrite';
 
 // constants and types
+import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { DirectionPlan, OutcomeRequest, OutcomeView, Refusal, Route } from './types';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -176,7 +182,14 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
   const rewrite = rewritesCarriedExit({
     existingWinningSide: existing.winningSide,
     existingStatus: existing.matchUpStatus,
-    carriedExit: existing.carriedExit,
+    // Clearing a called-off match releases the pause. Its pending receipts
+    // still belong to their feeders and decide the reopened match.
+    carriedExit:
+      existing.carriedExit &&
+      !(
+        (existing.matchUpStatus === ABANDONED || existing.matchUpStatus === CANCELLED) &&
+        isClearOutcome(request, view.matchUpTieId)
+      ),
     matchUpStatus,
     winningSide,
     score,
@@ -248,12 +261,121 @@ export function blockedCorrection(request: OutcomeRequest, view: OutcomeView): R
   });
 }
 
+// Changing the exit label can leave the entered result and both of
+// its players in place. Require the same proof as the individual plan.
+function keepsEnteredResult(request: OutcomeRequest, view: OutcomeView) {
+  if (view.isTeam || view.line || !isDoubleExit(request.matchUpStatus) || !isDoubleExit(view.existing.matchUpStatus))
+    return false;
+  const outcome = withoutReasons(request) ?? request;
+  const route = chooseRoute(outcome, view);
+  return route && relabelledAward({ view, request: outcome, route, write: planWrite(outcome, view, route) });
+}
+
+// A first loss can fill a position the director closed by hand. The
+// player who went through that BYE may already have played the next match.
+function enteredBeyondHandBye(request: OutcomeRequest, view: OutcomeView) {
+  const { targets } = view;
+  const seat = targets.loserTargetSeat;
+  if (
+    view.line ||
+    view.group ||
+    view.existing.winningSide ||
+    !request.winningSide ||
+    !seat?.bye ||
+    seat.byeFromPropagation ||
+    targets.loserLink?.linkCondition !== FIRST_MATCHUP
+  )
+    return;
+  const loss = planDirection(request, view, 'winner')?.loser;
+  if (!loss?.arrives) return;
+  const receiver = indexed(view, loss.matchUpId);
+  if (receiver?.matchUpStatus !== BYE) return;
+  const player = receiver.sides?.find((side) => !side.bye)?.participantId;
+  const next = indexed(view, receiver.winnerMatchUpId);
+  if (
+    player &&
+    next &&
+    next.structureId === receiver.structureId &&
+    next.sides?.some((side) => side.participantId === player) &&
+    (hasEarnedResult(next) || isRecordedHere(next))
+  )
+    return next.matchUpId;
+  return undefined;
+}
+
+// A carried exit needs the loser's own feed. The other position
+// belongs to the winner of the preceding round, even when still open.
+function refuseClosedFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  return view.isTeam ? undefined : closedFeed(request, view);
+}
+
+/** The same for a team match, asked where its result has no plan: one that is planned is written as planned. */
+export function refuseClosedTeamFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  const blockingMatchUpId = enteredBeyondHandBye(request, view);
+  if (blockingMatchUpId) return refuse(10, RESULTS_DOWNSTREAM, { context: { blockingMatchUpId } });
+  return closedFeed(request, view);
+}
+
+function closedFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  const { loserTargetSeat: seat, loserTargetDrawPosition: position, loserMatchUpId } = view.targets;
+  if (
+    view.line ||
+    view.targets.loserLink?.linkCondition ||
+    !seat?.bye ||
+    seat.byeFromPropagation ||
+    !position ||
+    !request.winningSide ||
+    !propagatesSingleExit(request)
+  )
+    return;
+  const target = indexed(view, loserMatchUpId);
+  if (!target?.hasFedDrawPosition || target.matchUpStatus !== BYE || !target.winnerMatchUpId) return;
+  const loss = planDirection(request, view, 'winner')?.loser;
+  // A double exit can leave a winner with no loser to send.
+  if (!loss?.arrives) return;
+  return refuse(5, INVALID_VALUES, {
+    info: `A hand-placed BYE at draw position ${position} blocks the losing ${view.isTeam ? 'team' : 'player'}'s exit into matchUp ${target.matchUpId}.`,
+  });
+}
+
+function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  const { winningSide } = request;
+  const blockingMatchUpId = !view.isTeam && enteredBeyondHandBye(request, view);
+  if (blockingMatchUpId) return refuse(10, RESULTS_DOWNSTREAM, { context: { blockingMatchUpId } });
+  // row 22, asked just before row 12
+  const linked = linkedAwardBlocker(request, view);
+  if (linked?.blockingMatchUpId) {
+    if (winningSide !== view.existing.winningSide)
+      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
+        context: { winningSide, blockingMatchUpId: linked.blockingMatchUpId },
+        namesMatchUp: true,
+      });
+    return blockedCorrection(request, { ...view, correctionKindBlockedBy: linked.blockingMatchUpId });
+  }
+  if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId)) {
+    const held = view.correctionKindBlockedBy === view.targets.loserMatchUpId && heldBeyondDoubleExit(request, view);
+    return blockedCorrection(request, held ? { ...view, correctionKindBlockedBy: held } : view);
+  }
+  return undefined;
+}
+
+const clearsUndirectedLine = (request: OutcomeRequest, { line }: OutcomeView) =>
+  !!line && !line.dualWinningSide && isClearOutcome(request);
+
 /** § 2.1 (row 6's second clause), row 12, and row 9's two downstream conditions */
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
   const { participants } = view;
+  // A walkover or a default on a line is given to a player of a team that is there, or against one. The team opposite
+  // may still have to come, whatever the scoring policy requires.
+  const lineExit =
+    !!view.line?.missesTeam &&
+    !view.line.withoutTeams &&
+    !!matchUpStatus &&
+    EXITS.has(matchUpStatus) &&
+    !isDoubleExit(matchUpStatus);
 
-  if (participants.requireForScoring) {
+  if (participants.requireForScoring && !lineExit) {
     const exitWithOne =
       !!matchUpStatus &&
       EXITS.has(matchUpStatus) &&
@@ -274,23 +396,11 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
     return refuse(6, INVALID_MATCHUP_STATUS, resultOppositeAByeDetail({ matchUpStatus, winningSide }));
 
   // row 33: a TEAM line won by a side of its dual that holds no team (v1's `checkParticipants` caller asks it next)
-  if (participants.requireForScoring && !flags.propagatingExit && view.line?.winnerSeatEmpty)
+  if (participants.requireForScoring && !flags.propagatingExit && view.line?.winnerSeatEmpty && !lineExit)
     return refuse(33, MISSING_ASSIGNMENTS, lineWinnerSeatEmptyDetail(winningSide));
 
-  // row 22, asked where v1 asks it: just before row 12
-  const linked = linkedAwardBlocker(request, view);
-  if (linked?.blockingMatchUpId) {
-    if (winningSide !== view.existing.winningSide)
-      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
-        context: { winningSide, blockingMatchUpId: linked.blockingMatchUpId },
-        namesMatchUp: true,
-      });
-    return blockedCorrection(request, { ...view, correctionKindBlockedBy: linked.blockingMatchUpId });
-  }
-  if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId)) {
-    const held = view.correctionKindBlockedBy === view.targets.loserMatchUpId && heldBeyondDoubleExit(request, view);
-    return blockedCorrection(request, held ? { ...view, correctionKindBlockedBy: held } : view);
-  }
+  const blocked = refuseLinkedChange(request, view);
+  if (blocked) return blocked;
 
   if (view.feedEligibilityBlockedBy)
     return refuse(12, CANNOT_CHANGE_FEED_ELIGIBILITY, {
@@ -307,7 +417,12 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
   if (!view.matchUpTieId) {
     const nonDirecting = !!matchUpStatus && isNonDirectingMatchUpStatus({ matchUpStatus });
     // v1 (`checkDownstreamCompatibility`) returns `activeDownstream` and `winningSide` beside `error`, not in a context
-    if (view.activeDownstream && !winningSide && (nonDirecting || isDoubleExit(matchUpStatus)))
+    if (
+      view.activeDownstream &&
+      !winningSide &&
+      (nonDirecting || isDoubleExit(matchUpStatus)) &&
+      !keepsEnteredResult(request, view)
+    )
       return (
         blockedClear(view) ?? refuse(9, INCOMPATIBLE_MATCHUP_STATUS, { extra: { activeDownstream: true, winningSide } })
       );
@@ -449,8 +564,9 @@ function refuseRoute(given: OutcomeRequest, view: OutcomeView): Refusal | undefi
     return refuse(6, INVALID_MATCHUP_STATUS, { info: 'matchUpStatus: ' + given.matchUpStatus });
   const route = chooseRoute(request, view);
   // a line under manual scoring (the dual's auto-calc disabled) goes to `attemptToModifyScore`, not the removal
+  // nor is a line cleared under a dual that holds no winner: the dual sent nobody on, so nothing is taken back
   if (route === 'remove-directed')
-    return view.removalMissingDrawPositions && !view.line?.autoCalcDisabled
+    return view.removalMissingDrawPositions && !view.line?.autoCalcDisabled && !clearsUndirectedLine(request, view)
       ? refuse(24, MISSING_DRAW_POSITIONS)
       : undefined;
   // a decided result turned into a double exit takes back what it directed first, through the same removal: on a
@@ -564,8 +680,11 @@ function refuseUnearnedPlace(request: OutcomeRequest, view: OutcomeView): Refusa
 function refuseLineWithoutTeams(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, score, flags } = request;
   if (!view.line?.missesTeam || flags.propagatingExit) return undefined;
-  // a retirement is play, a walkover or a default is not
-  if (matchUpStatus && EXITS.has(matchUpStatus)) return undefined;
+  // a retirement is play, a walkover or a default is not: it needs one team, whose player it is given to or against
+  if (matchUpStatus && EXITS.has(matchUpStatus)) {
+    if (!view.line.withoutTeams) return undefined;
+    return refuse(33, MISSING_ASSIGNMENTS, { info: 'a TEAM line takes no walkover or default before a team is there' });
+  }
   if (!winningSide && !checkScoreHasValue({ score })) return undefined;
   return refuse(33, MISSING_ASSIGNMENTS, { info: 'a TEAM line is played between two teams: its dual is short of one' });
 }
@@ -600,6 +719,7 @@ export function refuseOutcome(request: OutcomeRequest, view: OutcomeView): Refus
     refuseUnearnedPlace(request, view) ??
     refuseLineWithoutTeams(request, view) ??
     refuseAwaitedOpponent(request, view) ??
+    refuseClosedFeed(request, view) ??
     (view.dualProjection?.missingTeams ? refuse(32, MISSING_ASSIGNMENTS) : undefined)
   );
 }

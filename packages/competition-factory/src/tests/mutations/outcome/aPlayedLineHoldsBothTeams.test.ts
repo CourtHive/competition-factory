@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { describe, expect, it } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
@@ -20,7 +21,6 @@ import {
 } from '@Constants/matchUpStatusConstants';
 import { CANNOT_CHANGE_WINNING_SIDE, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 
@@ -43,7 +43,7 @@ const dual = (structures: string[], roundPosition: number) =>
   );
 const meeting = () => dual(NEXT, 1);
 const call = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) =>
-  engine.setMatchUpStatus({ matchUpId, outcome, drawId, propagateExitStatus });
+  playFixtureResult({ matchUpId, outcome, drawId, propagateExitStatus });
 const enter = (...args: Parameters<typeof call>) => expect(call(...args).success).toBe(true);
 
 /** the losers of two matches meet: the first by a walkover carried there, the second beaten; one line is entered */
@@ -53,7 +53,7 @@ function metUnderAWalkover(drawType: string, line?: MatchUpOutcome) {
     nonRandom: 1,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+
   generateAndAttachLineUps(engine, { useDefaultEventRanking: true, drawId } as any);
   const [first, second] = [dual(FIRST, 1).matchUpId, dual(FIRST, 2).matchUpId];
   enter(first, { matchUpStatus: WALKOVER, winningSide: 1 }, true);
@@ -80,7 +80,9 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, COM
       expect(cleared.error).toEqual(RESULTS_DOWNSTREAM);
       expect(cleared.context?.blockingMatchUpId).toBe(meeting().matchUpId);
       expect(offered(id)).toEqual({ clear: false, withheld: RESULTS_DOWNSTREAM.code });
-      expect(call(id, { winningSide: 2 }).error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
+      expect(engine.setMatchUpStatus({ drawId, matchUpId: id, outcome: { winningSide: 2 } }).error).toEqual(
+        CANNOT_CHANGE_WINNING_SIDE,
+      );
       expect(call(id, { matchUpStatus: WALKOVER, winningSide: 2 }, true).error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
     }
     expect(call(second, { matchUpStatus: DOUBLE_WALKOVER }).error).toBeDefined();
@@ -134,7 +136,7 @@ it('a line played where two carried walkovers met past byes stands when either i
     nonRandom: 1,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  attachTeamLineUps(drawId);
   // byes stand in the first and last matches, so both losers pass a bye and meet
   const [upper, lower] = [dual(FIRST, 2).matchUpId, dual(FIRST, 3).matchUpId];
   const met = () => defined(duals().find((m) => m.structureName === 'Consolation' && m.roundNumber === 2));

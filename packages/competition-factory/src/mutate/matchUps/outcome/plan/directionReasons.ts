@@ -467,6 +467,16 @@ function directRelabel(args: ExitReasonArgs, write: MatchUpWrite, loser: NonNull
     );
   // A BYE or a standing award can require a projection even without a new direction.
   const { targets } = view;
+  // A played exchange withdraws the pending exit. A later result
+  // already won on that path still belongs to its position.
+  if (
+    args.route === 'swap' &&
+    write.matchUpStatus === COMPLETED &&
+    targets.loserMatchUpCarriesSourceExit &&
+    SINGLE_EXITS.has(targets.loserMatchUpStatus) &&
+    !indexed(view, targets.loserMatchUpId)?.winningSide
+  )
+    return false;
   if (!request.flags.propagateExitStatus) return true;
   // C24: a non-propagating retirement of a played source has no carry to withdraw past the BYE.
   if (

@@ -865,7 +865,7 @@ test('consolation fed player advanced by WO/WO will be removed when WO/WO cleare
       outcomes: [
         {
           matchUpStatus: DOUBLE_WALKOVER,
-          matchUpStatusCodes: ['WOWO'],
+          sideStatusCodes: { 1: 'WOWO', 2: 'WOWO' },
           stage: CONSOLATION,
           roundPosition: 1,
           roundNumber: 1,

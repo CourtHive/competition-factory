@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -62,7 +63,14 @@ const dual = (roundNumber: number, roundPosition: number, structureName = 'Main'
 const set = (matchUpId: string, outcome: Record<string, unknown>, params: Record<string, unknown> = {}): any =>
   tournamentEngine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId, outcome, ...params });
 const enter = (matchUpId: string, outcome: Record<string, unknown>, params: Record<string, unknown> = {}) =>
-  expect(set(matchUpId, outcome, params).success, JSON.stringify(outcome)).toEqual(true);
+  expect(
+    playFixtureResult({ drawId: DRAW_ID, matchUpId, outcome, ...params }).success,
+    JSON.stringify(outcome),
+  ).toEqual(true);
+
+// Requests whose subject is a declared winner rather than a line tally.
+const declareWinner = (id: string, outcome: Record<string, unknown>, params: Record<string, unknown> = {}) =>
+  expect(set(id, outcome, params).success).toBe(true);
 
 /** the stored record, as text: every value and every stamp */
 const record = () => JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
@@ -111,7 +119,8 @@ describe('a refused TEAM dual call leaves the record as it was', () => {
   ])('a dual %s whose winner has played on, given the other winner', (_label, decide) => {
     generate();
     const first = dual(1, 1);
-    for (const [matchUpId, outcome] of decide(first) as [string, Record<string, unknown>][]) enter(matchUpId, outcome);
+    for (const [matchUpId, outcome] of decide(first) as [string, Record<string, unknown>][])
+      declareWinner(matchUpId, outcome);
     enter(dual(1, 2).matchUpId, { winningSide: 1 });
     enter(dual(2, 1).matchUpId, { winningSide: 1 });
 
@@ -128,7 +137,7 @@ describe('a decided dual given an exit that carries, by a call that turns auto-c
   it('is refused where its lines project no winner, and nothing is written', () => {
     generate();
     const first = dual(1, 1);
-    enter(first.matchUpId, { winningSide: 1 });
+    declareWinner(first.matchUpId, { winningSide: 1 });
     const before = record();
     let result: any = set(first.matchUpId, exit, { enableAutoCalc: true, propagateExitStatus: true });
     expect(result.error?.code).toEqual(INVALID_MATCHUP_STATUS.code);
@@ -166,7 +175,7 @@ describe('a decided dual given an exit that carries, by a call that turns auto-c
   ])('scored by hand (%s), the exit is written with the winner it names', (_label, decidedWith, params) => {
     generate();
     const first = dual(1, 1);
-    enter(first.matchUpId, { winningSide: 1 }, decidedWith);
+    declareWinner(first.matchUpId, { winningSide: 1 }, decidedWith);
     enter(first.matchUpId, exit, params);
     const held = stored(first.matchUpId);
     expect([held.matchUpStatus, held.winningSide, held.disableAutoCalc]).toEqual([DEFAULTED, 2, true]);
@@ -186,7 +195,7 @@ describe('a dual given an exit with a winner by a call that turns auto-calc on, 
   ])('%s: refused, and nothing is written', (_label, decided, params) => {
     generate();
     const first = dual(1, 1);
-    if (decided) enter(first.matchUpId, { winningSide: 1 });
+    if (decided) declareWinner(first.matchUpId, { winningSide: 1 });
     const before = record();
     let result: any = set(first.matchUpId, exit, params);
     expect(result.error?.code).toEqual(INVALID_MATCHUP_STATUS.code);
@@ -256,7 +265,7 @@ describe('a dual decided by its own call stays directed as its lines are played'
     generate();
     const first = dual(1, 1);
     enter(first.tieMatchUps[2].matchUpId, won(2));
-    enter(first.matchUpId, { winningSide: 1 });
+    declareWinner(first.matchUpId, { winningSide: 1 });
     if (full) enter(dual(1, 2).matchUpId, { winningSide: 2 });
     expect(stored(first.winnerMatchUpId).drawPositions.filter(Boolean)).toContain(first.drawPositions[0]);
 

@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { SWEEP_DRAW_TYPES, rng } from '@Tests/testHarness/exitPropagation/sweep';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { expect, it, vi } from 'vitest';
@@ -6,7 +7,6 @@ import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { SINGLES, TEAM } from '@Constants/eventConstants';
@@ -65,6 +65,11 @@ const CALLED_OFF = [INCOMPLETE, ABANDONED, CANCELLED] as const;
 
 type Call = { begins?: boolean; target: string; outcome: MatchUpOutcome; propagateExitStatus?: boolean };
 
+// Keep the original single-call histories where a series of line results
+// still changes the acceptance or the standing draw beside a carried exit.
+// These seeds run the same comparisons and assertions as the other histories.
+const declaredResults = new Set([5, 121, 174, 203, 281, 305, 324, 330, 354, 440, 549, 560]);
+
 function draw(eventType: string, seed: number) {
   const random = rng(seed * 7919);
   const drawType = SWEEP_DRAW_TYPES[Math.floor(random() * SWEEP_DRAW_TYPES.length)];
@@ -77,7 +82,9 @@ function draw(eventType: string, seed: number) {
     setState: true,
   });
   expect(success).toBe(true);
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  if (eventType === TEAM && !declaredResults.has(seed)) attachTeamLineUps(drawId);
+  else if (declaredResults.has(seed))
+    engine.attachPolicies({ policyDefinitions: { scoring: { requireParticipantsForScoring: false } } });
   return { random, policyDefinitions: { progression: { doubleExitPropagateBye: random() < 0.7 } } };
 }
 
@@ -133,7 +140,8 @@ function play(eventType: string, seed: number, given?: Call[]) {
     const matchUp = matchUps().find((m) => at(m) === target);
     const matchUpId = matchUp?.matchUpId as string;
     if (begins && eventType === TEAM) beginLines(matchUp);
-    const { error } = engine.setMatchUpStatus({ ...structuredClone(params), policyDefinitions, matchUpId, drawId });
+    const request = { ...structuredClone(params), policyDefinitions, matchUpId, drawId };
+    const { error } = declaredResults.has(seed) ? engine.setMatchUpStatus(request) : playFixtureResult(request);
     calls.push(call);
     states.push([!!error, standing()]);
   }

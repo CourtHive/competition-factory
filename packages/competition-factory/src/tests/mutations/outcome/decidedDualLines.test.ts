@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +11,6 @@ import { setClock } from '@Tools/clock';
 // constants and types
 import { COMPLETED, DOUBLE_WALKOVER, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/eventConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -107,7 +107,7 @@ describe.each([SINGLE_ELIMINATION, COMPASS])('a line changes under a decided dua
       setState: true,
     });
     expect(generated.success).toBe(true);
-    engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+
     expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
     const matches = () => engine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
     const dual = defined(matches().find((m) => m.tieMatchUps && m.roundNumber === 1 && m.roundPosition === 1));
@@ -156,18 +156,20 @@ describe.each<[string, MatchUpOutcome, MatchUpOutcome]>([
       setState: true,
     });
     expect(generated.success).toBe(true);
-    engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+    attachTeamLineUps(drawId);
     const duals = () =>
       (engine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? []).filter((m) => m.tieMatchUps);
     const dual = defined(duals().find((m) => m.roundNumber === 1 && m.roundPosition === 1));
     const other = defined(duals().find((m) => m.roundNumber === 1 && m.roundPosition === 2));
     const line = defined(dual.tieMatchUps)[0].matchUpId;
     const write = (matchUpId: string, outcome: MatchUpOutcome) => {
-      const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome: structuredClone(outcome) });
+      const result = playFixtureResult({ drawId, matchUpId, outcome: structuredClone(outcome) });
       expect(result.success, JSON.stringify(result.error)).toBe(true);
     };
     write(line, played(1));
-    write(dual.matchUpId, declared);
+    expect(
+      engine.setMatchUpStatus({ drawId, matchUpId: dual.matchUpId, outcome: structuredClone(declared) }).success,
+    ).toBe(true);
     write(other.matchUpId, { winningSide: 1 });
     if (playedOn && declared.winningSide) write(defined(dual.winnerMatchUpId), { winningSide: 1 });
     const standing = () =>

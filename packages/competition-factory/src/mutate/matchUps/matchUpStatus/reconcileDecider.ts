@@ -34,9 +34,8 @@ import { SUCCESS } from '@Constants/resultConstants';
  * decider becomes necessary. If someone wanted to clear the DEAD_RUBBER and play the decider 'just
  * for fun', there's no reason to prevent that."*
  *
- * And of a decider that was played before its final was changed: *"the decider should not have been
- * played … it should be destroyed."* No confirmation and no `force` flag — *"that would
- * overcomplicate the pipeline for an edge case that may never occur."*
+ * A decider that was played before its final was changed is information. The call that would change the
+ * final's winner is refused until the decider is cleared (`playedDecider`), so no result is lost here.
  *
  * ## It acts only when the FINAL's winner changes
  *

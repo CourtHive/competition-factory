@@ -5,7 +5,7 @@ import { indexed, propagatesSingleExit, SINGLE_EXITS } from './planShared';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 
 // constants and types
-import { BYE, DEFAULTED, IN_PROGRESS, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, DEFAULTED, INCOMPLETE, IN_PROGRESS, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { OutcomeRequest, OutcomeView } from '../types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUp } from '@Types/tournamentTypes';
@@ -87,6 +87,22 @@ export function heldByWithdrawnAward(request: OutcomeRequest, view: OutcomeView)
   return enteredFrom(view, indexed(view, match.winnerMatchUpId));
 }
 
+/** A match of two teams on the loser's way, past any BYE, whose entered result an exit entered here would replace. */
+export function enteredWhereCarried(request: OutcomeRequest, view: OutcomeView): string | undefined {
+  if (!view.isTeam || !propagatesSingleExit(request)) return undefined;
+  const seen = new Set<string>();
+  let target = indexed(view, view.targets.loserMatchUpId);
+  while (target?.matchUpStatus === BYE && !seen.has(target.matchUpId)) {
+    seen.add(target.matchUpId);
+    target = indexed(view, target.winnerMatchUpId);
+  }
+  const loser = request.winningSide && view.targets.sideParticipantIds[request.winningSide === 1 ? 2 : 1];
+  const teams = target?.sides?.flatMap((side) => side.participantId ?? []) ?? [];
+  return target && loser && teams.length === 2 && teams.includes(loser) && entered(target)
+    ? target.matchUpId
+    : undefined;
+}
+
 /** The match of two teams, with a line one of them has won, that an exit would now decide over it. */
 function carriedOverPlayedLine({ matchUpId }: OutcomeRequest, view: OutcomeView, after: MatchUp[]) {
   const exits = new Set(after.flatMap((m) => (isAnyExit(m.matchUpStatus) ? [m.matchUpId] : [])));
@@ -98,6 +114,51 @@ function carriedOverPlayedLine({ matchUpId }: OutcomeRequest, view: OutcomeView,
       matchUp.tieMatchUps?.some((line) => line.winningSide) &&
       heldByPlayedLine(matchUp),
   )?.matchUpId;
+}
+
+// An explicitly unfinished Decider belongs to the players too, even before the first point.
+export function enteredDecider(match: HydratedMatchUp) {
+  return !match.tieMatchUps && (match.matchUpStatus === INCOMPLETE || hasEarnedResult(match));
+}
+
+// The player who won this award went on to play. An earlier exchange
+// relabelled both the loss and a place in the rematch. The award itself
+// has to stand for those entered results to remain possible.
+function tradedAward(request: OutcomeRequest, view: OutcomeView, award: MatchUp) {
+  const { swap } = view.targets;
+  if (
+    view.isTeam ||
+    view.line ||
+    !request.flags.allowChangePropagation ||
+    !request.winningSide ||
+    request.winningSide === view.existing.winningSide ||
+    !swap?.relabels ||
+    !award.winningSide
+  )
+    return false;
+  const before = indexed(view, award.matchUpId);
+  if (
+    before?.winningSide !== award.winningSide ||
+    before.matchUpStatus !== award.matchUpStatus ||
+    !swap.relabels.some(
+      (r) =>
+        r.structureId === before.structureId &&
+        before.sides?.some(
+          (s) =>
+            s.sideNumber !== before.winningSide &&
+            s.drawPosition === r.drawPosition &&
+            s.participantId !== r.participantId,
+        ),
+    ) ||
+    !enteredFrom(view, indexed(view, before.winnerMatchUpId))
+  )
+    return false;
+  return swap.pathMatchUpIds.some((id) => {
+    const final = indexed(view, id);
+    if (!final?.winnerMatchUpId || final.winnerMatchUpId !== final.loserMatchUpId) return false;
+    const rematch = indexed(view, final.winnerMatchUpId);
+    return rematch && enteredDecider(rematch) && swap.relabels?.some((r) => r.structureId === rematch.structureId);
+  });
 }
 
 /**
@@ -125,6 +186,7 @@ export function heldByEnteredResult(request: OutcomeRequest, view: OutcomeView, 
       (source.matchUpStatus === WALKOVER || source.matchUpStatus === DEFAULTED);
     const withdraws = !view.line && (request.flags.propagateExitStatus === false || replacesExit);
     if (SINGLE_EXITS.has(status) && !withdraws) return undefined;
+    if (carriedTo.length === 1 && tradedAward(request, view, carriedTo[0])) return;
     return enteredFrom(view, indexed(view, carriedTo[0].matchUpId));
   }
   if (view.line || !request.flags.propagateExitStatus || (status !== WALKOVER && status !== DEFAULTED))

@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -71,7 +72,7 @@ function teamDraw() {
  */
 function lineResultUnderAFedSeat() {
   teamDraw();
-  let result: any = tournamentEngine.setMatchUpStatus({
+  let result: any = playFixtureResult({
     matchUpId: dual('Main', 1, 1).matchUpId,
     outcome: { winningSide: 2 },
     drawId: 'd',
@@ -161,7 +162,7 @@ describe('a line of a dual that becomes a BYE', () => {
     // the same calls, with and without the line's result: the draws differ in nothing but ids and stamps
     const shape = (withLineResult: boolean) => {
       teamDraw();
-      tournamentEngine.setMatchUpStatus({
+      playFixtureResult({
         drawId: 'd',
         matchUpId: dual('Main', 1, 1).matchUpId,
         outcome: { winningSide: 2 },

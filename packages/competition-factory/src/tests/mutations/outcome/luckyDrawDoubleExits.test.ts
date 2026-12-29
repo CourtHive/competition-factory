@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { describe, expect, it, vi } from 'vitest';
@@ -45,7 +46,7 @@ const standing = () =>
   ]);
 const enter = (roundPosition: number, outcome: MatchUpOutcome) =>
   expect(
-    engine.setMatchUpStatus({ matchUpId: first(roundPosition), propagateExitStatus: true, outcome, drawId }).success,
+    playFixtureResult({ matchUpId: first(roundPosition), propagateExitStatus: true, outcome, drawId }).success,
   ).toBe(true);
 
 type Entry = [number, MatchUpOutcome];
