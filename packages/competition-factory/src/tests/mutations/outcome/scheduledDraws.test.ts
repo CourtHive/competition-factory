@@ -1,4 +1,11 @@
 import { attachTeamLineUps, fixtureCalls } from '@Tests/testHarness/outcome/fixtureResult';
+import {
+  reportOfferedActions,
+  takeOfferedResult,
+  offeredSchedule,
+  directResult,
+  history,
+} from '@Tests/testHarness/offeredActions';
 import { SWEEP_DRAW_TYPES, rng } from '@Tests/testHarness/exitPropagation/sweep';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -28,6 +35,10 @@ import {
  * Many matchUps have a schedule, and many have none: ladders, ad hoc play, directors who call matches as courts come
  * free. A result means the same for both. Every draw here is played twice with the same calls, once with nothing
  * scheduled and once with half its matchUps scheduled, and must end the same. No result may change what was scheduled.
+ *
+ * Every result is one its matchUp offers, a team's win is played on its lines, and a schedule is given only where one
+ * is offered. The results no action offers are sent in a smaller run of their own, which asks only that each is
+ * refused with nothing changed or accepted with the draw still consistent.
  */
 
 const drawId = 'draw';
@@ -36,6 +47,9 @@ const DRAW_TYPES = [...SWEEP_DRAW_TYPES, ROUND_ROBIN, ROUND_ROBIN_WITH_PLAYOFF, 
 const EVENT_TYPES = [SINGLES, DOUBLES, TEAM];
 const SEEDS = [1, 2, 3, 4];
 const STEPS = 14;
+// a step proposes again when its proposal is not offered
+const PROPOSALS = 4;
+reportOfferedActions(import.meta.url);
 
 const collection = { matchUpType: SINGLES, collectionId: 'singles', matchUpCount: 3, matchUpValue: 1 };
 const tieFormat = { collectionDefinitions: [collection], winCriteria: { valueGoal: 2 } };
@@ -93,7 +107,10 @@ function scheduleHalf(seed: number) {
     const place = random() < 0.5 ? { courtId, venueId } : {};
     const time = random() < 0.8 ? { scheduledTime } : {};
     const schedule = { scheduledDate, ...time, ...place };
-    const result = tournamentEngine.addMatchUpScheduleItems({ matchUpId, schedule, drawId });
+    // no schedule is offered for a BYE matchUp
+    const offered = offeredSchedule({ matchUpId, drawId });
+    if (!offered) continue;
+    const result = tournamentEngine.addMatchUpScheduleItems({ ...offered.payload, schedule });
     if (result.success) count += 1;
   }
   expect(count).toBeGreaterThan(0);
@@ -130,15 +147,30 @@ function chooseCall(random: () => number) {
   return { propagateExitStatus: random() < 0.6, matchUpId, outcome, drawId };
 }
 
+/** the requests of the next proposal whose first is offered: one, or a team's win line by line */
+function chooseOffered(random: () => number): any[] | undefined {
+  for (let proposal = 0; proposal < PROPOSALS; proposal += 1) {
+    const call = chooseCall(random);
+    if (!call) return undefined;
+    const [first, ...rest] = fixtureCalls(call);
+    const offered = takeOfferedResult(first);
+    if (offered) return [offered.params, ...rest];
+  }
+  return [];
+}
+
 /** every call with what it answered, and the draw it left */
 function play(seed: number, calls?: any[]) {
   const random = rng(seed * 7919);
   const answers: any[] = [];
   const sent: any[] = [];
   for (let step = 0; step < (calls?.length ?? STEPS); step += 1) {
-    const call = calls ? calls[step] : chooseCall(random);
-    if (!call) break;
-    for (const request of calls ? [call] : fixtureCalls(call)) {
+    const requests = calls ? [calls[step]] : chooseOffered(random);
+    if (!requests) break;
+    for (const [index, proposed] of requests.entries()) {
+      // a later line of a team's win is asked for when its turn comes
+      const request = calls || !index ? proposed : takeOfferedResult(proposed)?.params;
+      if (!request) break;
       const before = scheduled();
       const { success, error } = tournamentEngine.setMatchUpStatus(structuredClone(request));
       // A result leaves every schedule as it was, its own matchUp's too.
@@ -177,6 +209,23 @@ describe.each(EVENT_TYPES)('%s', (eventType) => {
       recorded.mockRestore();
     }
   });
+});
+
+// one seed of a few draws, with every result sent as proposed
+describe.each(EVENT_TYPES)('%s: direct calls', (eventType) => {
+  it.each([SINGLE_ELIMINATION, SWEEP_DRAW_TYPES[2], ROUND_ROBIN, AD_HOC])(
+    '%s: refused with nothing changed, or accepted with the draw consistent',
+    (drawType) => {
+      generate({ drawType, eventType, seed: 1 });
+      const log = history(`scheduled direct | ${eventType} | ${drawType}`);
+      const random = rng(7919);
+      for (let step = 0; step < STEPS; step += 1) {
+        const call = chooseCall(random);
+        if (!call) break;
+        if (log.finding(directResult(call, log))) break;
+      }
+    },
+  );
 });
 
 describe('one matchUp', () => {

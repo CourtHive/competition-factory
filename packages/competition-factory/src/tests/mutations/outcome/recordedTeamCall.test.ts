@@ -1,3 +1,4 @@
+import { reportOfferedActions, takeOfferedResult } from '@Tests/testHarness/offeredActions';
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
 import { isAnyExit } from '@Validators/isExit';
 import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
@@ -425,6 +426,7 @@ const WALKS: [string, Record<string, unknown>, number][] = [
 ];
 
 const CLEARED = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
+reportOfferedActions(import.meta.url);
 
 /** the walk's next call, on the draw as it stands */
 function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear?: boolean; exitLineClear?: boolean } {
@@ -479,6 +481,17 @@ function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear
     outcome.matchUpStatus === TO_BE_PLAYED &&
     dual.tieMatchUps.some((line: any) => [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(line.matchUpStatus));
   return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags }, byeClear, exitLineClear };
+}
+
+/** the walk's next call that its matchUp offers, with the outcome the action gave; proposed up to four times */
+function offeredCall(random: () => number) {
+  for (let proposal = 0; proposal < 4; proposal += 1) {
+    const call = nextCall(random);
+    const { matchUpId, outcome, params } = call;
+    const offered = takeOfferedResult({ drawId: 'd', matchUpId, outcome, ...params });
+    if (offered) return { ...call, outcome: offered.params.outcome as Call['outcome'] };
+  }
+  return undefined;
 }
 
 const blank = (value: any): boolean =>
@@ -686,7 +699,8 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
     const steps = 320;
     for (let step = 0; step < steps; step++) {
       tournamentEngine.setState(structuredClone(record));
-      const call = nextCall(random);
+      const call = offeredCall(random);
+      if (!call) continue;
       const exit = duals().find((m: any) => m.matchUpId === call.matchUpId && isAnyExit(m.matchUpStatus));
       const once = play(record, [call]);
       const next = stored();
