@@ -182,7 +182,14 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
   const rewrite = rewritesCarriedExit({
     existingWinningSide: existing.winningSide,
     existingStatus: existing.matchUpStatus,
-    carriedExit: existing.carriedExit,
+    // Clearing a called-off match releases the pause. Its pending receipts
+    // still belong to their feeders and decide the reopened match.
+    carriedExit:
+      existing.carriedExit &&
+      !(
+        (existing.matchUpStatus === ABANDONED || existing.matchUpStatus === CANCELLED) &&
+        isClearOutcome(request, view.matchUpTieId)
+      ),
     matchUpStatus,
     winningSide,
     score,

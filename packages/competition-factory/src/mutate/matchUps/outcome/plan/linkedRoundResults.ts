@@ -3,7 +3,7 @@ import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { indexed, propagatesSingleExit, scoreless } from './planShared';
 import { resolveReceiver, type Claim } from './placementClaims';
-import { isDoubleExit } from '@Validators/isExit';
+import { isExit, isDoubleExit } from '@Validators/isExit';
 import { chooseRoute } from '../route';
 import { planWrite } from '../write';
 
@@ -229,7 +229,7 @@ export function linkedAwardBlocker(request: PlanArgs['request'], view: PlanArgs[
     next.matchUpId === award?.matchUpId &&
     request.winningSide === source?.winningSide &&
     (request.matchUpStatus === source?.matchUpStatus ||
-      (source?.matchUpStatus === WALKOVER && request.matchUpStatus === DEFAULTED)) &&
+      (isExit(source?.matchUpStatus) && isExit(request.matchUpStatus))) &&
     propagatesSingleExit(request) &&
     source.sides?.length === 2 &&
     source.sides.every((s) => s.participantId && next.sides?.some((p) => p.participantId === s.participantId))
@@ -255,7 +255,11 @@ export function linkedAwardBlocker(request: PlanArgs['request'], view: PlanArgs[
   if (!feeds?.some((f) => f.loser && f.feeder.matchUpId === source.matchUpId) || !finalists) return;
   const prior = finalists.find((f) => !f.loser && f.feeder.matchUpId === award.matchUpId);
   if (!prior?.player || !prior.position) return;
-  if (!enteredResult(next, target)) return {};
+  if (!enteredResult(next, target)) {
+    if (interrupted(next.matchUpStatus) && view.correctionKindBlockedBy === award.matchUpId && next.score)
+      return { blockingMatchUpId: award.matchUpId };
+    return {};
+  }
   const route = chooseRoute(request, view);
   const write = route ? planWrite(request, view, route) : undefined;
   const result = decision({ view, request, write }, source);
@@ -278,7 +282,10 @@ function availablePlaces(structure: Structure, inputs: Input[], positions: numbe
   const closed = seats.find((seat) => seat.bye && !seat.byeFromPropagation);
   if (!closed) return places(inputs, positions);
   const other = seats.find((seat) => seat !== closed);
-  if (!other || other.bye) return;
+  if (!other) return;
+  if (other.bye && !other.byeFromPropagation)
+    return inputs.map((input) => ({ ...input, claim: { kind: 'bye' } as Claim }));
+  if (other.bye) return;
   const arrived = inputs.find((input) => other.participantId && input.player === other.participantId);
   const available =
     arrived ??

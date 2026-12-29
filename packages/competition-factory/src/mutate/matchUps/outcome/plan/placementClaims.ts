@@ -183,7 +183,15 @@ function supportedExit(draw: ClaimDraw, receiver: HydratedMatchUp, side: number,
   if (effective !== receiver.matchUpStatus) return false;
   const donorMatch = draw.inContextDrawMatchUps.find((m) => m.matchUpId === mark.sourceMatchUpId);
   const viaWinner =
-    double && (donorMatch?.structureId === receiver.structureId || donorMatch?.winnerMatchUpId === receiver.matchUpId);
+    double &&
+    (donorMatch?.structureId === receiver.structureId ||
+      donorMatch?.winnerMatchUpId === receiver.matchUpId ||
+      draw.inContextDrawMatchUps.some(
+        (m) =>
+          m.matchUpId === donorMatch?.winnerMatchUpId &&
+          m.matchUpStatus === BYE &&
+          m.winnerMatchUpId === receiver.matchUpId,
+      ));
   const origin = exitOriginLanding(draw, receiver, side, viaWinner ? 'winner' : 'loser');
   if (!origin) return false;
   const carrier = receiver.sides?.find((s) => s.sideNumber === side);
@@ -672,12 +680,14 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
   positions.sort((a, b) => a - b);
   const side = receivedSide(draw, feed, positions);
   if (side !== 1 && side !== 2) return undefined;
-  const peer = opposite(
-    draw,
-    feed,
-    side === 1 ? 2 : 1,
-    positions.find((p) => p !== position),
-  );
+  const other = positions.find((p) => p !== position);
+  const status = match.matchUpStatus;
+  // A called-off match takes the seat and the receipt. Neither side has
+  // to resolve against the other until the interruption is cleared.
+  if ((status === ABANDONED || status === CANCELLED) && !match.winningSide && claim.kind !== 'bye') {
+    return { feed, positions, side, peer: occupant(draw, match, other), result: { status } };
+  }
+  const peer = opposite(draw, feed, side === 1 ? 2 : 1, other);
   if (!peer) return undefined;
   // A default entered against the only player already has its points.
   // Seating the other player awards that same result without rewriting it.
@@ -692,12 +702,10 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
     isRecordedHere(match);
   // The opponent a team was waiting for takes the empty seat. The lines decided there stand, and the match goes on.
   const waits = claim.kind === 'entrant' && teamWaits(match);
-  // A new player can arrive directly or through a BYE. A scoreless
-  // cancellation belongs to the old pairing, including its reason.
   const reopens =
     policy.carryReasonPastBye &&
     (claim.kind === 'exit' || ((claim.kind === 'entrant' || claim.kind === 'bye') && policy.firstArrival)) &&
-    (match.matchUpStatus === INCOMPLETE || match.matchUpStatus === ABANDONED || match.matchUpStatus === CANCELLED);
+    status === INCOMPLETE;
   const stored = {
     matchUpStatus: waits || reopens ? TO_BE_PLAYED : match.matchUpStatus,
     // No winner went on from the vacant seat. The two losses now decide the match together.

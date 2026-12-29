@@ -185,6 +185,14 @@ function canAdvanceThrough(receiver: ReturnType<typeof indexed>, original: Outco
   );
 }
 
+function reservationHeld(working: WorkingView, structureId: string, target: MatchUp, next?: MatchUp) {
+  return (
+    next &&
+    ((next.matchUpStatus !== TO_BE_PLAYED && next.matchUpStatus !== BYE) ||
+      holdsAdvance(working, structureId, target, next))
+  );
+}
+
 function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
   const { targetStructureId: structureId, targetDrawPosition: drawPosition, targetMatchUpId: matchUpId } = seat;
   if (!matchUpId) return undefined;
@@ -204,7 +212,7 @@ function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
   if (others.some(occupied)) {
     // A prior carry may have awarded this position. Its withdrawal must be
     // planned before a new reservation can send the player on.
-    if (original.targets.loserMatchUpCarriesSourceExit) return;
+    if (original.targets.loserMatchUpCarriesSourceExit && !original.isTeam) return;
     const [position, extra] = others;
     const receiver = next && working.inContextDrawMatchUps.find((m) => m.matchUpId === next.matchUpId);
     // A newly placed reservation can itself feed another BYE.
@@ -232,7 +240,7 @@ function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
       drawPositions,
       ...(placing ? { advancesThroughBye: true as const } : { withdrawnByePosition: drawPosition }),
     };
-  } else if (next && (next.matchUpStatus !== TO_BE_PLAYED || holdsAdvance(working, structureId, target, next))) return;
+  } else if (reservationHeld(working, structureId, target, next)) return;
   const reservation: OutcomeOp[] = [];
   if (seat.expected === 'BYE') {
     if (target.score || occupied(drawPosition)) return;
@@ -264,7 +272,7 @@ function reservationBesideExit(
   seat: ReservationSeat,
   original: OutcomeView,
 ): OutcomeOp[] | undefined {
-  if (original.line || original.isTeam || (!original.targets.swap && seat.expected !== 'OPEN')) return;
+  if (original.line || original.isTeam) return;
   const { targetStructureId: structureId, targetDrawPosition: position, targetMatchUpId: matchUpId } = seat;
   const view = {
     ...original,
