@@ -153,21 +153,19 @@ it('releases the lineup from the onward winner link too', () => {
         ),
     ),
   ).toEqual([]);
-  // On a line-decided Eliminator the replacement still leaves both winning
-  // lines under the double walkover. Keep this link test on its original result.
-  expect(
-    engine.setMatchUpStatus({
-      drawId,
-      matchUpId: at('Eliminator').matchUpId,
-      outcome: { winningSide: 1 },
-      propagateExitStatus: true,
-      propagateRetirementAsExit: true,
-    }).success,
-  ).toBe(true);
-  expect(drawInvariants(stored())).toEqual([]);
+  put(at('Eliminator'));
+  const played = () => at('Eliminator').tieMatchUps?.filter((m) => m.winningSide);
+  const wins = structuredClone(played());
+  const players = structuredClone(at('Eliminator').sides);
+  expect(wins?.map((m) => m.winningSide)).toEqual([1, 1]);
   expect(line('Qualifier 2', 2)?.length).toBeGreaterThan(0);
   expect(line('Final', 2)?.length).toBeGreaterThan(0);
   put(at('Eliminator'), { matchUpStatus: DOUBLE_WALKOVER });
+  expect(at('Eliminator').matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(at('Eliminator').winningSide).toBeUndefined();
+  expect(at('Eliminator').score?.sets).toBeUndefined();
+  expect(played()).toStrictEqual(wins);
+  expect(at('Eliminator').sides).toStrictEqual(players);
   expect(line('Qualifier 2', 2)).toBeUndefined();
   expect(line('Final', 2)).toBeUndefined();
   expect(drawInvariants(stored())).toEqual([]);
