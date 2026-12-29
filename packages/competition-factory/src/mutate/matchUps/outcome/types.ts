@@ -27,6 +27,7 @@ import type {
 
 /** § 1: the flags, after precedence against the scoring policy has been resolved */
 export type OutcomeFlags = {
+  resetScorecard?: true;
   allowChangePropagation?: boolean;
   propagateExitStatus?: boolean;
   /** Only an explicit choice allowed by policy can change a stored receipt. */
@@ -190,14 +191,14 @@ export type OutcomeView = {
     dualMatchUpId: string;
     dualMatchUpStatus?: MatchUpStatusUnion;
     dualWinningSide?: number;
+    /** The line is recorded under a team decision, without directing either team. */
+    teamDecisionStands?: boolean;
     /** v1's projected winner: the dual's own where `keepsDualDecision` */
     projectedWinningSide?: number;
-    /** the dual, decided by its own exit or call, keeps its winner while its lines project none (`dualKeepsOwnDecision`) */
+    /** an exit or called-off match stands, as does a declared winner until the lines decide */
     keepsDualDecision?: boolean;
     /** the dual's winner is the one its lines projected before this write (`dualKeepsOwnDecision`): row 14 asks of it */
     dualLineDecided?: boolean;
-    /** the tally relabels the dual's own single exit a played result by the same winner (`relabelDualExitByTally`) */
-    relabelsDualExit?: boolean;
     autoCalcDisabled: boolean;
     /** the dual is tallied by its lines' games or sets (`aggregateValue`, a `scoreValue` or a `setValue`), not by lines won */
     talliedByScore?: boolean;
@@ -229,9 +230,16 @@ export type OutcomeView = {
   /** a TEAM dual's own call: the sides `ensureSideLineUps` writes before its result, present where they change */
   dualSides?: unknown[];
   /** Surviving lines of a dual whose automatic award is being withdrawn. */
-  reopenedTally?: (target: HydratedMatchUp) => { score: Score; sides?: unknown[]; tieFormat?: unknown } | undefined;
+  reopenedTally?: (
+    target: HydratedMatchUp,
+  ) => { winningSide?: number; score: Score; sides?: unknown[]; tieFormat?: unknown } | undefined;
   /** On a direct clear the dual drops a copy of its parent's format. */
   clearsInheritedTieFormat?: true;
+  /** A cleared exit counts standing lines in the same call. */
+  releasedExit?: {
+    result: Pick<OutcomeRequest, 'matchUpStatus' | 'winningSide' | 'score'>;
+    line: Pick<NonNullable<OutcomeView['line']>, 'dualMatchUpId' | 'dualRewrite'>;
+  };
   /** a TEAM dual under `enableAutoCalc`: the winner its lines project */
   dualProjection?: {
     projectedWinningSide?: number;

@@ -96,7 +96,7 @@ function expectRefused(error: ErrorType, call: () => any) {
   expect(recorded).not.toHaveBeenCalled();
 }
 
-it('refuses a line that decides a match called a double walkover once its loser has no place left', () => {
+it('accepts a clinching line under a double walkover even when the losing feed is closed', () => {
   generate(FIRST_MATCH_LOSER_CONSOLATION);
   const { matchUpId, tieMatchUps } = at('Main', 1, 4);
   enter(matchUpId, { matchUpStatus: DOUBLE_WALKOVER }, { propagateExitStatus: true });
@@ -106,7 +106,12 @@ it('refuses a line that decides a match called a double walkover once its loser 
   enter(tieMatchUps[0].matchUpId, { winningSide: 1 });
   enter(at('Main', 1, 3).matchUpId, { winningSide: 2 }, { propagateExitStatus: false });
   recorded.mockClear();
-  expectRefused(DRAW_POSITION_OCCUPIED, () => send(tieMatchUps[1].matchUpId, { winningSide: 1 }));
+  const before = structuredClone(at('Consolation', 1, 2));
+  enter(tieMatchUps[1].matchUpId, { winningSide: 1 });
+  expect(at('Main', 1, 4).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(at('Main', 1, 4).tieMatchUps[1].winningSide).toBe(1);
+  expect(at('Consolation', 1, 2)).toStrictEqual(before);
+  expect(recorded).not.toHaveBeenCalled();
 });
 
 it('refuses to carry a walkover over a line two teams have played', () => {

@@ -223,7 +223,7 @@ it.each([1, 2] as const)('changes the team advancing from semifinal %i by correc
   expectRestored(fresh);
 });
 
-it('clearing an empty line keeps the team double walkover until a new line is played', () => {
+it('clearing an empty line keeps the team double walkover until the exit is cleared', () => {
   setClock(frozenInstant);
   prepare(SINGLE_ELIMINATION, true, 4);
   expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
@@ -243,6 +243,8 @@ it('clearing an empty line keeps the team double walkover until a new line is pl
   expect(stored(final).matchUpStatus).toBe(WALKOVER);
   expectRestored(calledOff);
   write(empty, played);
+  expect(stored(source.matchUpId).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  write(source.matchUpId, forms[0]);
   expect(recorder).not.toHaveBeenCalled();
   expect(stored(source.matchUpId).winningSide).toBe(1);
   expect(stored(final).matchUpStatus).toBe(TO_BE_PLAYED);
@@ -254,37 +256,44 @@ it('clearing an empty line keeps the team double walkover until a new line is pl
   expectRestored(reopened);
 });
 
-it.each([5, 6, 7])('a deciding line over a double exit frees the seat beyond its BYE with %i of 8 teams', (teams) => {
-  setClock(frozenInstant);
-  prepare(FIRST_MATCH_LOSER_CONSOLATION, true, 8, teams);
-  const source = defined([1, 2, 3, 4].map(opening).find((m) => m.matchUpStatus !== BYE));
-  const [first, second] = defined(source.tieMatchUps).map((line) => line.matchUpId);
-  const policyDefinitions = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
-  const final = () => {
-    const matches = defined(matchUpsOf(draw().structures?.find((s) => s.structureName === 'Consolation')));
-    return defined(matches.find((m) => m.roundNumber === 3));
-  };
-  write(first, played);
-  const base = structuredClone(storedRecord());
-  write(second, played);
-  const seats = structuredClone(final().drawPositions?.filter(Boolean) ?? []);
-  const fresh = snapshot();
+it.each([5, 6, 7])(
+  'clearing the double exit over a deciding line frees the seat beyond its BYE with %i of 8 teams',
+  (teams) => {
+    setClock(frozenInstant);
+    prepare(FIRST_MATCH_LOSER_CONSOLATION, true, 8, teams);
+    const source = defined([1, 2, 3, 4].map(opening).find((m) => m.matchUpStatus !== BYE));
+    const [first, second] = defined(source.tieMatchUps).map((line) => line.matchUpId);
+    const policyDefinitions = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
+    const final = () => {
+      const matches = defined(matchUpsOf(draw().structures?.find((s) => s.structureName === 'Consolation')));
+      return defined(matches.find((m) => m.roundNumber === 3));
+    };
+    write(first, played);
+    const base = structuredClone(storedRecord());
+    write(second, played);
+    const seats = structuredClone(final().drawPositions?.filter(Boolean) ?? []);
+    const fresh = snapshot();
 
-  expect(engine.setState(base, false).success).toBe(true);
-  const outcome = { matchUpStatus: DOUBLE_WALKOVER };
-  expect(engine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome, policyDefinitions }).success).toBe(
-    true,
-  );
-  expect(final().matchUpStatus).toBe(WALKOVER);
-  const recorder = vi.spyOn(recording, 'recordWholeCall');
-  const line = structuredClone(played);
-  expect(engine.setMatchUpStatus({ drawId, matchUpId: second, outcome: line, policyDefinitions }).success).toBe(true);
-  expect(recorder).not.toHaveBeenCalled();
-  expect(stored(source.matchUpId).winningSide).toBe(1);
-  expect(final().matchUpStatus).toBe(TO_BE_PLAYED);
-  expect(final().drawPositions?.filter(Boolean) ?? []).toStrictEqual(seats);
-  expectRestored(fresh);
-});
+    expect(engine.setState(base, false).success).toBe(true);
+    const outcome = { matchUpStatus: DOUBLE_WALKOVER };
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome, policyDefinitions }).success).toBe(
+      true,
+    );
+    expect(final().matchUpStatus).toBe(WALKOVER);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    const line = structuredClone(played);
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: second, outcome: line, policyDefinitions }).success).toBe(true);
+    expect(stored(source.matchUpId).matchUpStatus).toBe(DOUBLE_WALKOVER);
+    expect(
+      engine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome: forms[0], policyDefinitions }).success,
+    ).toBe(true);
+    expect(recorder).not.toHaveBeenCalled();
+    expect(stored(source.matchUpId).winningSide).toBe(1);
+    expect(final().matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(final().drawPositions?.filter(Boolean) ?? []).toStrictEqual(seats);
+    expectRestored(fresh);
+  },
+);
 
 it('keeps the finishing order when the first of three wins is corrected in place', () => {
   setClock(frozenInstant);
@@ -336,6 +345,7 @@ it('withdraws one of two automatic walkovers without losing the other team’s e
   expect(pending.winningSide).toBeUndefined();
   write(defined(source.tieMatchUps?.[0]).matchUpId, played);
   write(source.matchUpId, { winningSide: 1 });
+  const standing = structuredClone(stored(target));
   write(source.matchUpId, walkover);
   expect(stored(target).matchUpStatus).toBe(DOUBLE_WALKOVER);
   const whole = vi.spyOn(recording, 'recordWholeCall');
@@ -349,10 +359,10 @@ it('withdraws one of two automatic walkovers without losing the other team’s e
   ).toBe(true);
   expect(whole).not.toHaveBeenCalled();
   expect(stored(target).matchUpStatus).toBe(WALKOVER);
-  expect(stored(target).winningSide).toBeUndefined();
-  expect(stored(target).sideExitProvenance).toStrictEqual(pending.sideExitProvenance);
-  expect(stored(target).sides).toStrictEqual(pending.sides);
-  expect(stored(defined(pending.winnerMatchUpId)).matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(stored(target).winningSide).toBe(standing.winningSide);
+  expect(stored(target).sideExitProvenance).toStrictEqual(standing.sideExitProvenance);
+  expect(stored(target).sides).toStrictEqual(standing.sides);
+  expect(stored(defined(standing.winnerMatchUpId)).matchUpStatus).toBe(TO_BE_PLAYED);
 });
 
 describe.each([COMPASS, OLYMPIC, FIRST_ROUND_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP] as const)(
@@ -384,6 +394,7 @@ describe.each([COMPASS, OLYMPIC, FIRST_ROUND_LOSER_CONSOLATION, FEED_IN_CHAMPION
       expect(stored(landing).winningSide).toBeUndefined();
       const whole = vi.spyOn(recording, 'recordWholeCall');
       finish();
+      if (line) write(source.matchUpId, forms[0]);
       expect(whole).not.toHaveBeenCalled();
       expect(stored(landing).matchUpStatus).toBe(TO_BE_PLAYED);
       expect(stored(landing).sideExitProvenance).toBeUndefined();
@@ -526,6 +537,8 @@ describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s
     expect(stored(west).matchUpStatus).toBe(WALKOVER);
     const recorder = vi.spyOn(recording, 'recordWholeCall');
     write(second, played);
+    expect(stored(west).matchUpStatus).toBe(WALKOVER);
+    write(dual, forms[0]);
     expect(recorder).not.toHaveBeenCalled();
     expect(stored(west).matchUpStatus).toBe(IN_PROGRESS);
     expect(stored(west).score?.scoreStringSide1).toBe('1-0');
@@ -601,6 +614,7 @@ describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s
         const west = structuredClone(receiver().sides?.map((side) => side.lineUp));
         const whole = vi.spyOn(recording, 'recordWholeCall');
         finish();
+        if (line) write(dual, forms[0]);
         expect(whole).not.toHaveBeenCalled();
         expect(stored(dual).matchUpStatus).toBe(COMPLETED);
         expect(receiver().matchUpStatus).toBe(TO_BE_PLAYED);
@@ -631,6 +645,14 @@ describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s
           outcome: line ? structuredClone(played) : { winningSide: 1 },
           propagateExitStatus: false,
         });
+        if (line) {
+          expect(result.success).toBe(true);
+          expect(stored(id).winningSide).toBe(1);
+          expect(stored(dual).matchUpStatus).toBe(WALKOVER);
+          expect(stored(final).winningSide).toBeDefined();
+          expect(whole).not.toHaveBeenCalled();
+          return;
+        }
         expect(result.error).toEqual(CANNOT_CHANGE_OUTCOME);
         expect(result.context).toMatchObject({ blockingMatchUpId });
         expect(whole).not.toHaveBeenCalled();

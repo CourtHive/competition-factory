@@ -1,4 +1,4 @@
-import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
+import { attachTeamLineUps, playWholeResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { SWEEP_DRAW_TYPES, rng } from '@Tests/testHarness/exitPropagation/sweep';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { expect, it, vi } from 'vitest';
@@ -141,7 +141,7 @@ function play(eventType: string, seed: number, given?: Call[]) {
     const matchUpId = matchUp?.matchUpId as string;
     if (begins && eventType === TEAM) beginLines(matchUp);
     const request = { ...structuredClone(params), policyDefinitions, matchUpId, drawId };
-    const { error } = declaredResults.has(seed) ? engine.setMatchUpStatus(request) : playFixtureResult(request);
+    const { error } = playWholeResult(request, declaredResults.has(seed));
     calls.push(call);
     states.push([!!error, standing()]);
   }

@@ -9,7 +9,11 @@ import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
 import { FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { CANNOT_CHANGE_WINNING_SIDE, INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import {
+  CANNOT_CHANGE_WINNING_SIDE,
+  INVALID_MATCHUP_STATUS,
+  RESULTS_DOWNSTREAM,
+} from '@Constants/errorConditionConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
   COMPLETED,
@@ -254,7 +258,13 @@ describe('a dual decided by its own call stays directed as its lines are played'
 
     enter(singles, won(1));
     const held = stored(first.matchUpId);
-    expect([held.matchUpStatus, held.winningSide, held.score.scoreStringSide1]).toEqual([COMPLETED, 1, '2-0']);
+    expect([held.matchUpStatus, held.winningSide, held.score.scoreStringSide1]).toEqual([RETIRED, 1, '6-1 2-1']);
+    enter(first.matchUpId, CLEARED);
+    expect(stored(first.matchUpId)).toMatchObject({
+      matchUpStatus: COMPLETED,
+      winningSide: 1,
+      score: { scoreStringSide1: '2-0' },
+    });
     expect(sent()).toEqual(before);
   });
 
@@ -348,7 +358,7 @@ describe('a dual scored by hand keeps its double exit, and the exit it produced,
   });
 });
 
-describe('a line entered again, its own winner unchanged, that hands a played-on dual to the other side is refused', () => {
+describe('a played-on dual keeps its exit when a line is entered again', () => {
   // the dual's lines tally 2-1 to side 1; the dual is then decided for side 2 by its own call, and side 2 sent on
   function decidedAgainstItsLines(playedOn: boolean) {
     generate();
@@ -369,17 +379,21 @@ describe('a line entered again, its own winner unchanged, that hands a played-on
   it.each([
     ['its result entered again', won(2)],
     ['relabelled an exit', { matchUpStatus: WALKOVER, winningSide: 2 }],
-  ])('%s: CANNOT_CHANGE_WINNING_SIDE, and the record is unchanged', (_label, outcome) => {
-    const { singles2 } = decidedAgainstItsLines(true);
+  ])('%s leaves the exit in place and the team clear is refused', (_label, outcome) => {
+    const { first, singles2 } = decidedAgainstItsLines(true);
+    enter(singles2, outcome);
+    expect(stored(first.matchUpId).winningSide).toBe(2);
     const before = record();
-    let result: any = set(singles2, outcome);
-    expect(result.error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
+    const result: any = set(first.matchUpId, CLEARED);
+    expect(result.error).toEqual(RESULTS_DOWNSTREAM);
     expect(record()).toEqual(before);
   });
 
-  it('with the next dual not yet played on, the line hands the dual to side 1, who replaces side 2 there', () => {
+  it('with the next dual not yet played on, clearing the exit hands the dual to side 1, who replaces side 2 there', () => {
     const { first, final, singles2 } = decidedAgainstItsLines(false);
     enter(singles2, won(2));
+    expect(stored(first.matchUpId).winningSide).toBe(2);
+    enter(first.matchUpId, CLEARED);
     expect(stored(first.matchUpId).winningSide).toEqual(1);
     const held = stored(final.matchUpId).drawPositions.filter(Boolean);
     expect(held).toContain(first.drawPositions[0]);
@@ -581,13 +595,14 @@ describe("a losing team's line-up where its loser link seats it, after the dual'
 describe('a team an award sends on into a dual that still sides its position is announced by its line-up', () => {
   afterEach(() => setSubscriptions({ subscriptions: {} }));
 
-  it('a double exit entered again on a dual its line undid: the final names the affected draw and structure', () => {
+  it('a double exit entered again after clearing it over a line: the final names the affected draw and structure', () => {
     generate({ drawSize: 8, participantsCount: 7, tieFormat: resolveTieFormat(LAVER_CUP) }, 40);
     const exited = dual(1, 2);
     const final = dual(3, 1);
     enter(exited.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
     enter(final.matchUpId, CLEARED);
     enter(exited.tieMatchUps[3].matchUpId, won(2));
+    enter(exited.matchUpId, CLEARED);
     expect(stored(final.matchUpId).drawPositions.filter(Boolean)).toEqual([]);
 
     const announced: any[] = [];

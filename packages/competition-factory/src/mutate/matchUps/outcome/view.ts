@@ -1,3 +1,5 @@
+import { tallyAfterTeamClear } from '@Query/matchUp/lineClearBlocked';
+import { teamDecisionStands } from '@Query/matchUps/exitScoreLines';
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
 import { addMatchUpScheduleItems } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -64,7 +66,6 @@ import { overlap } from '@Tools/arrays';
 import {
   getSideExitProvenance,
   carriedExitStatus,
-  exitCarriedFrom,
   isPropagatedExit,
   isRecordedHere,
 } from '@Helpers/drawTopology/sideExitProvenance';
@@ -2041,6 +2042,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     event,
   });
 
+  const releasedExit = resultAfterClear(request, inContextMatchUp, { drawDefinition, matchUpsMap, structure, event });
   let dualProjection: OutcomeView['dualProjection'];
   if (isTeam && request.flags.enableAutoCalc) {
     dualProjection = projectTeamOutcome(
@@ -2097,9 +2099,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       hasSideExitProvenance: Object.values(matchUp.sideExitProvenance ?? {}).some(Boolean),
     },
     impliedWinningSide,
-    propagatedExitStands,
-    clearBlockedBy: resultBlockingClear(targets.blockingMatchUpId, isTeam, request.flags.enableAutoCalc),
-    activeDownstream,
+    ...onwardDependencies(line, propagatedExitStands, activeDownstream, targets.blockingMatchUpId, isTeam, request),
     ...(unreadableLink ? { unreadableLink } : {}),
     resultOppositeABye: resultOppositeABye({
       dualMatchUp: matchUpTieId
@@ -2130,8 +2130,8 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       const { scoreReported, sides, tieFormat } = dualRewrite({ ...context, dualMatchUp: target });
       if (scoreReported || target.disableAutoCalc || target._disableAutoCalc) return;
       const tally = projectTeamOutcome({ ...context, matchUp: target }, {});
-      if (tally.projectedWinningSide || !tally.score?.sets?.length) return;
-      return { score: tally.score, sides, tieFormat };
+      if (!tally.score?.sets?.length || (tally.missingTeams && tally.projectedWinningSide)) return;
+      return { score: tally.score, sides, tieFormat, winningSide: tally.projectedWinningSide };
     },
     swapMeetsActivePosition: swapMeetsActivePosition({
       loserTargetLink: targetData?.targetLinks?.loserTargetLink,
@@ -2193,6 +2193,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       ),
     line,
     dualProjection,
+    releasedExit,
     targets: {
       winnerMatchUpId: targetData?.targetMatchUps?.winnerMatchUp?.matchUpId,
       loserMatchUpId: targetData?.targetMatchUps?.loserMatchUp?.matchUpId,
@@ -2414,38 +2415,30 @@ function lineViewOf({
         structure,
         event,
       });
-      // row 12, v1's own read (`lineProjectionRefusal`): the tally relabels the dual, its loser already directed
-      lineFeed = lineFeedEligibilityChange({
-        inContextDrawMatchUps,
-        projectedWinningSide,
-        autoCalcDisabled,
-        projectedScore,
-        drawDefinition,
-        dualMatchUp,
-        structure,
-      });
+      // A held team decision also keeps the loser's feed eligibility unchanged.
+      const exitStands = !autoCalcDisabled && teamDecisionStands(dualMatchUp.matchUpStatus);
+      if (!exitStands)
+        lineFeed = lineFeedEligibilityChange({
+          inContextDrawMatchUps,
+          projectedWinningSide,
+          autoCalcDisabled,
+          projectedScore,
+          drawDefinition,
+          dualMatchUp,
+          structure,
+        });
       line = {
         projectsByeWinner: !autoCalcDisabled && projectsByeWinner,
         winnerSeatEmpty: lineWinnerSeatEmpty({ dualMatchUp, winningSide: request.winningSide }),
         missesTeam: lineMissesTeam(dualMatchUp),
         withoutTeams: [1, 2].every((winningSide) => lineWinnerSeatEmpty({ dualMatchUp, winningSide })),
-        projectedWinningSide: keepsDualDecision ? dualMatchUp.winningSide : projectedWinningSide,
+        projectedWinningSide: exitStands || keepsDualDecision ? dualMatchUp.winningSide : projectedWinningSide,
         dualMatchUpId: matchUpTieId,
         dualMatchUpStatus: dualMatchUp.matchUpStatus,
         dualWinningSide: dualMatchUp.winningSide,
-        keepsDualDecision,
-        dualLineDecided,
-        // The earlier dual's receipt, independent of this line's flag,
-        // tells us whether the losing team carried the superseded exit.
-        relabelsDualExit:
-          !keepsDualDecision &&
-          !!dualMatchUp.winningSide &&
-          projectedWinningSide === dualMatchUp.winningSide &&
-          isExit(dualMatchUp.matchUpStatus) &&
-          !isDoubleExit(dualMatchUp.matchUpStatus) &&
-          !!inContextDrawMatchUps?.some((candidate) =>
-            exitCarriedFrom({ sourceMatchUpId: matchUpTieId, matchUp: candidate }),
-          ),
+        teamDecisionStands: exitStands,
+        keepsDualDecision: exitStands || keepsDualDecision,
+        dualLineDecided: !exitStands && dualLineDecided,
         projectedScore,
         projectedTieMatchUps,
         projectedStatus: projectedDualStatus({
@@ -2472,7 +2465,52 @@ function lineViewOf({
   return { line, lineFeed };
 }
 
-/** the dual's status as v1's `updateTieMatchUpScore` derives it from its tally and its lines */
+// A line under a held decision moves neither team. Only the team call has onward dependencies.
+function onwardDependencies(
+  line: OutcomeView['line'],
+  propagatedExitStands: boolean,
+  activeDownstream: boolean,
+  blockingMatchUpId: string | undefined,
+  isTeam: boolean,
+  request: OutcomeRequest,
+) {
+  if (line?.teamDecisionStands) return { propagatedExitStands: false, activeDownstream: false };
+  return {
+    propagatedExitStands,
+    activeDownstream,
+    clearBlockedBy: resultBlockingClear(blockingMatchUpId, isTeam, request.flags.enableAutoCalc),
+  };
+}
+
+// The same projection also determines whether the team clear is offered.
+function resultAfterClear(
+  request: OutcomeRequest,
+  dualMatchUp: HydratedMatchUp | undefined,
+  context: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'>,
+): OutcomeView['releasedExit'] {
+  if (
+    !dualMatchUp?.tieMatchUps ||
+    !isClearOutcome(request) ||
+    request.flags.resetScorecard ||
+    request.flags.disableAutoCalc
+  )
+    return;
+  const { structure } = context;
+  const tally = tallyAfterTeamClear({ ...context, matchUp: dualMatchUp });
+  if (!tally?.score) return;
+  const matchUpStatus = projectedDualStatus({
+    dualMatchUp,
+    structure,
+    projectedScore: tally.score,
+    projectedWinningSide: tally.projectedWinningSide,
+    projectedTieMatchUps: dualMatchUp.tieMatchUps,
+  });
+  return {
+    result: { matchUpStatus, winningSide: tally.projectedWinningSide, score: tally.score },
+    line: { dualMatchUpId: dualMatchUp.matchUpId, dualRewrite: dualRewrite({ ...context, dualMatchUp }) },
+  };
+}
+
 function projectedDualStatus({
   projectedTieMatchUps,
   projectedWinningSide,

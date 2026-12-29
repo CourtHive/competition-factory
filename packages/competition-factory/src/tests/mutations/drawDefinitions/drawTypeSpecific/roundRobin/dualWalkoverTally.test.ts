@@ -172,6 +172,27 @@ describe.each([
     }
   });
 
+  it.each([false, true])('leaves later lines out of the default tally with walkover exclusion %s', (exclude) => {
+    const { drawId, readDual, lines, scoreLine, clearLine, decideDual, stored, refreshed } = setUp(generate);
+    const policyDefinitions = {
+      [POLICY_TYPE_ROUND_ROBIN_TALLY]: { excludeMatchUpStatuses: exclude ? [WALKOVER] : [] },
+    };
+    expect(tournamentEngine.attachPolicies({ policyDefinitions }).success).toBe(true);
+    expect(scoreLine(lines[0], 2).success).toBe(true);
+    expect(decideDual(DEFAULTED).success).toBe(true);
+    const before = stored();
+    expect(before[0]).toMatchObject({ tieMatchUpsWon: 0, tieMatchUpsLost: 1 });
+    expect(refreshed()).toEqual(before);
+    expect(scoreLine(lines[1], 1).success).toBe(true);
+    expect(readDual().tieMatchUps[1].winningSide).toBe(1);
+    expect(stored()).toEqual(before);
+    expect(refreshed()).toEqual(before);
+    expect(clearLine(lines[0]).success).toBe(true);
+    expect(stored()[0]).toMatchObject({ tieMatchUpsWon: 0, tieMatchUpsLost: 0, gamesLost: 0, setsLost: 0 });
+    expect(refreshed()).toEqual(stored());
+    expectCheckersClean(drawId);
+  });
+
   it('clearing a line under a dual that keeps its decision re-tallies the dual', () => {
     // a DEFAULTED dual was played until the default: its lines count, so a cleared line changes the tally
     const { drawId, lines, scoreLine, clearLine, decideDual, stored, refreshed } = setUp(generate);

@@ -1,3 +1,5 @@
+import { exitScoreLines, teamDecisionStands } from '@Query/matchUps/exitScoreLines';
+import { TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { applyResultPoints, type ResultPoints } from '@Query/standings/resultPoints';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
@@ -222,6 +224,21 @@ function filterMatchUps({
   });
 }
 
+// Count the same lines in totals and in each participant's record, including a fresh tally after reload.
+function standingLines(match: MatchUp) {
+  const lines = match.tieMatchUps;
+  if (
+    !lines ||
+    !teamDecisionStands(match.matchUpStatus) ||
+    match.disableAutoCalc ||
+    match.tieFormat?.scoreSource === TieScoreSourceEnum.REPORTED
+  )
+    return lines;
+  if (!match.score?.sets?.length) return [];
+  const ids = exitScoreLines(match);
+  return ids ? lines.filter((line) => ids.includes(line.matchUpId)) : lines;
+}
+
 function computeTotals({
   filteredMatchUps,
   excludeMatchUpStatuses,
@@ -232,7 +249,8 @@ function computeTotals({
   matchUpFormat?: string;
 }) {
   const allSetsCount = filteredMatchUps?.flatMap((matchUp) => {
-    const { score, tieMatchUps } = matchUp;
+    const { score } = matchUp;
+    const tieMatchUps = standingLines(matchUp);
     return tieMatchUps && countsLines(matchUp)
       ? tieMatchUps
           .filter(({ matchUpStatus }) => !excludeMatchUpStatuses.includes(matchUpStatus))
@@ -246,7 +264,8 @@ function computeTotals({
       ? 0
       : (score?.sets?.reduce((total, set) => total + (set?.side1Score ?? 0) + (set?.side2Score ?? 0), 0) ?? 0);
   const allGamesCount = filteredMatchUps?.flatMap((matchUp) => {
-    const { score, tieMatchUps, matchUpFormat: format } = matchUp;
+    const { score, matchUpFormat: format } = matchUp;
+    const tieMatchUps = standingLines(matchUp);
     return tieMatchUps && countsLines(matchUp)
       ? tieMatchUps
           .filter(({ matchUpStatus }) => !excludeMatchUpStatuses.includes(matchUpStatus))
@@ -293,7 +312,8 @@ export function getMatchUpContribution({
   perPlayer,
 }: GetMatchUpContributionArgs): { contribution: TallyLedger; perPlayer?: number } {
   const contribution: TallyLedger = ledger ?? Object.create(null); // as participantResults (#242, #244)
-  const { matchUpStatus, tieMatchUps, tieFormat, score, winningSide, sides } = matchUp;
+  const { matchUpStatus, tieFormat, score, winningSide, sides } = matchUp;
+  const tieMatchUps = standingLines(matchUp);
 
   // first-class (NATIVE) with fallback to the legacy `_disableAutoCalc` hydrated alias (LEGACY)
   const disableAutoCalc = matchUp.disableAutoCalc ?? (matchUp as { _disableAutoCalc?: boolean })._disableAutoCalc;
@@ -476,7 +496,7 @@ function processDecidedMatchUp({
   score,
   sides,
 }: DecidedMatchArgs & { matchUp: MatchUp; tieMatchUps?: MatchUp[]; perPlayer?: number }) {
-  if (tieMatchUps?.length && dualWalkover(matchUpStatus)) {
+  if (matchUp.tieMatchUps?.length && (dualWalkover(matchUpStatus) || !tieMatchUps?.length)) {
     perPlayer = 0;
     processOutcome({
       winningParticipantId,

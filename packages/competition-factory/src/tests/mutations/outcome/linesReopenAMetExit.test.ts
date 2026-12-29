@@ -5,7 +5,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
 // constants
-import { DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { TEAM } from '@Constants/eventConstants';
 
@@ -25,7 +25,7 @@ const at = (structureName: string, roundNumber: number, roundPosition: number): 
         !matchUp.matchUpTieId,
     );
 
-it('a line played where two carried walkovers met takes back the award they had sent on', () => {
+it('a line where carried walkovers met leaves the award they sent on', () => {
   const singles = { collectionName: 'Singles', matchUpType: 'SINGLES', matchUpCount: 3, matchUpValue: 1 };
   const tieFormat = { collectionDefinitions: [{ ...singles, collectionId: 'singles' }], winCriteria: { valueGoal: 2 } };
   const drawProfile: any = { drawType: DOUBLE_ELIMINATION, eventType: TEAM, drawSize: 8, tieFormat, drawId };
@@ -50,23 +50,23 @@ it('a line played where two carried walkovers met takes back the award they had 
 
   const recorded = vi.spyOn(recording, 'recordWholeCall');
   enter(met.tieMatchUps[1].matchUpId, { winningSide: 2 });
+  expect(at('Backdraw', 1, met.roundPosition).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(next().matchUpStatus).toBe(WALKOVER);
   expect(recorded).not.toHaveBeenCalled();
-
   const played = at('Backdraw', 1, met.roundPosition);
+  expect(played.tieMatchUps[1].winningSide).toBe(2);
   expect(played.winningSide).toBeUndefined();
-  expect(played.matchUpStatus).not.toEqual(DOUBLE_WALKOVER);
-  expect(played.sideExitProvenance).toBeUndefined();
-  expect(played.score.scoreStringSide1).toEqual('0-1');
-  expect(next().matchUpStatus).toEqual(TO_BE_PLAYED);
-  expect(next().winningSide).toBeUndefined();
-  expect(next().sideExitProvenance).toBeUndefined();
+  expect(played.sideExitProvenance).toStrictEqual(met.sideExitProvenance);
+  expect(played.score).toBeUndefined();
+  expect(next().winningSide).toBeDefined();
+  expect(next().sideExitProvenance).toBeDefined();
   expect(next().sides.map((side: any) => side.participantId)).toContain(participantId);
 });
 
 it.each([
   ['with a reason', { sideStatusCodes: { 1: 'W1' } }],
   ['without one', {}],
-])('lines won by the team a walkover %s was carried for take its opponent back', (_label, reason) => {
+])('lines won by the team a walkover %s was carried for keep the opposing team in place', (_label, reason) => {
   const singles = { collectionName: 'Singles', matchUpType: 'SINGLES', matchUpCount: 3, matchUpValue: 1 };
   const tieFormat = { collectionDefinitions: [{ ...singles, collectionId: 'singles' }], winCriteria: { valueGoal: 2 } };
   const drawProfile: any = { drawType: DOUBLE_ELIMINATION, eventType: TEAM, drawSize: 8, tieFormat, drawId };
@@ -88,11 +88,13 @@ it.each([
 
   const recorded = vi.spyOn(recording, 'recordWholeCall');
   enter(met().tieMatchUps[2].matchUpId, { winningSide }, true);
+  expect(met()).toMatchObject({ matchUpStatus: WALKOVER, winningSide: lost });
   expect(recorded).not.toHaveBeenCalled();
-  expect(met().winningSide).toEqual(winningSide);
-  expect(met().sideStatusCodes).toBeUndefined();
+  expect(met().tieMatchUps[2].winningSide).toEqual(winningSide);
+  if ('sideStatusCodes' in reason) expect(met().sideStatusCodes).toBeDefined();
   const teams = at('Backdraw', 2, 1)
     .sides.concat(at('Backdraw', 2, 2).sides)
     .map((side: any) => side.participantId);
-  expect(teams.filter(Boolean)).toEqual([participantId]);
+  expect(teams).not.toContain(participantId);
+  expect(teams).toContain(met().sides[lost - 1].participantId);
 });

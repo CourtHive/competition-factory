@@ -7,12 +7,12 @@ import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { COMPLETED, DOUBLE_WALKOVER, IN_PROGRESS, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS, FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 
-/** A team's walkover carried straight to a match, or past a BYE to it, gives way to the lines played there alike. */
+/** A team's walkover carried straight to a match, or past a BYE to it, stands through line results in either place. */
 const drawId = 'lines-past-a-walkover';
 const tieFormat = {
   collectionDefinitions: [
@@ -91,30 +91,34 @@ function meeting(drawType: string, entries: Entry[], exited: number) {
 
 describe.each([FIRST_ROUND_LOSER_CONSOLATION, COMPASS])('%s', (drawType) => {
   describe.each(Object.entries(routes))('walkovers carried %s', (_route, { both, one, exited }) => {
-    it('a line played where two of them met puts the match in progress', () => {
+    it('lines won where two exits met leave both receipts in place', () => {
       const recorded = vi.spyOn(recording, 'recordWholeCall');
       const { met, side, play } = meeting(drawType, both, exited);
-      expect(met().matchUpStatus).toBe(DOUBLE_WALKOVER);
-      play(0, side);
-      expect([met().matchUpStatus, met().winningSide]).toEqual([IN_PROGRESS, undefined]);
-
-      // each source can still be corrected to a win of the same team, which moves nobody
-      enter(opening(exited).matchUpId, { winningSide: 1 }, false);
-      expect(met().matchUpStatus).toBe(IN_PROGRESS);
-      play(1, side);
-      expect([met().matchUpStatus, met().winningSide]).toEqual([COMPLETED, side]);
-      expect(recorded.mock.calls.length).toBeLessThanOrEqual(1);
+      const receipts = structuredClone(met().sideExitProvenance);
+      for (const line of [0, 1]) {
+        play(line, side);
+        expect(met().tieMatchUps?.[line].winningSide).toBe(side);
+        expect(met().matchUpStatus).toBe(DOUBLE_WALKOVER);
+        expect(met().winningSide).toBeUndefined();
+        expect(met().sideExitProvenance).toStrictEqual(receipts);
+      }
+      expect(recorded).not.toHaveBeenCalled();
       recorded.mockRestore();
     });
 
-    it('the team carried there wins the match by its lines, and goes on', () => {
+    it('the team with the walkover keeps its place when the other team wins two lines', () => {
       const { met, side, play, team } = meeting(drawType, one, exited);
       expect([met().matchUpStatus, met().winningSide]).toEqual([WALKOVER, 3 - side]);
+      const onward = () =>
+        duals()
+          .find((m) => m.matchUpId === met().winnerMatchUpId)
+          ?.sides?.map((s) => s.participantId);
+      const before = onward();
       play(0, side);
       play(1, side);
-      expect([met().matchUpStatus, met().winningSide]).toEqual([COMPLETED, side]);
-      const next = duals().find((m) => m.matchUpId === met().winnerMatchUpId);
-      if (next) expect(next.sides?.some((s) => s.participantId === team)).toBe(true);
+      expect([met().matchUpStatus, met().winningSide]).toEqual([WALKOVER, 3 - side]);
+      expect(onward()).toEqual(before);
+      if (before) expect(before).not.toContain(team);
     });
   });
 });

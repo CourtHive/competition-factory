@@ -397,7 +397,7 @@ describe('a dual decided by its own call, against or beside its lines, stays dir
     const v1 = alike(prepared);
     expect(v1.result.success).toEqual(true);
     const held = storedMatchUp(v1.record, first.matchUpId);
-    expect([held.matchUpStatus, held.winningSide, held.score.scoreStringSide1]).toEqual([COMPLETED, 1, '2-0']);
+    expect([held.matchUpStatus, held.winningSide, held.score.scoreStringSide1]).toEqual([RETIRED, 1, '6-1 2-1']);
     expect(placed(v1.record)).toEqual(before);
   });
 

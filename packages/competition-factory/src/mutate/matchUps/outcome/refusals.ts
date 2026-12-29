@@ -213,6 +213,7 @@ function refuseClear(request: OutcomeRequest, view: OutcomeView): Refusal | unde
   if (!isClearOutcome(request, view.matchUpTieId)) return undefined;
   const resumesTally = view.isTeam && request.flags.enableAutoCalc;
   const refusal = clearRefusal({
+    remainingWinner: view.releasedExit?.result.winningSide,
     activeDownstream: view.activeDownstream && !resumesTally,
     propagatedExit: view.propagatedExitStands,
     blockingMatchUpId: view.clearBlockedBy,
@@ -477,7 +478,7 @@ function refuseDispatch(request: OutcomeRequest, view: OutcomeView): Refusal | u
     return undefined;
   }
 
-  if (line && isDoubleExit(line.dualMatchUpStatus) && view.activeDownstream)
+  if (line?.autoCalcDisabled && isDoubleExit(line.dualMatchUpStatus) && view.activeDownstream)
     return (
       blockedClear(view) ??
       refuse(13, CANNOT_CHANGE_OUTCOME, {
@@ -704,11 +705,14 @@ function refuseAwaitedOpponent(request: OutcomeRequest, view: OutcomeView): Refu
   return refuse(33, MISSING_ASSIGNMENTS, { info: 'an opponent still has to come from another matchUp' });
 }
 
+// Check the submitted clear and its origin before testing the result that will stand in its place.
+export function refuseSubmittedResult(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  return refuseCall(request, view) ?? refuseStatus(request, view) ?? refuseAgainstExisting(request, view);
+}
+
 export function refuseOutcome(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   return (
-    refuseCall(request, view) ??
-    refuseStatus(request, view) ??
-    refuseAgainstExisting(request, view) ??
+    refuseSubmittedResult(request, view) ??
     refuseScore(request, view) ??
     refuseAgainstDraw(request, view) ??
     refuseSchedule(view) ??

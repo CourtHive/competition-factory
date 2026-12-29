@@ -1,4 +1,5 @@
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { snapshot, frozenInstant } from './clearRecord';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -29,7 +30,7 @@ const passed = () => [1, 2].map((position) => at('Consolation', 1, position)).fi
 
 let recorded: any;
 /** A walkover is carried to the consolation, past a BYE, and decides the match there for side 1. */
-beforeEach(() => {
+function start(propagateExitStatus: boolean) {
   const singles = { collectionName: 'Singles', matchUpType: 'SINGLES', matchUpCount: 3, matchUpValue: 1 };
   const tieFormat = { collectionDefinitions: [{ ...singles, collectionId: 'singles' }], winCriteria: { valueGoal: 2 } };
   const drawProfile = { drawType: FIRST_MATCH_LOSER_CONSOLATION, participantsCount: 6, eventType: TEAM, drawSize: 8 };
@@ -37,27 +38,45 @@ beforeEach(() => {
   mocksEngine.generateTournamentRecord({ nonRandom: 103000879, setState: true, drawProfiles });
   const policyDefinitions = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
   tournamentEngine.attachPolicies({ policyDefinitions });
-  recorded = vi.spyOn(recording, 'recordWholeCall');
   const carried = { propagateExitStatus: true };
-  enter(at('Main', 1, 2).matchUpId, { matchUpStatus: WALKOVER, winningSide: 2 }, carried);
+  enter(at('Main', 1, 2).matchUpId, { matchUpStatus: WALKOVER, winningSide: 2 }, { propagateExitStatus });
   enter(at('Main', 2, 1).matchUpId, { matchUpStatus: RETIRED, winningSide: 1 }, carried);
+}
+beforeEach(() => {
+  vi.setSystemTime(new Date(frozenInstant));
+  recorded = vi.spyOn(recording, 'recordWholeCall');
+  start(true);
   expect(met()).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
   expect(passed().some((matchUp) => matchUp.sideExitProvenance)).toEqual(true);
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
-it.each([1, 2])('lines won by side %s take the walkover back, also from the BYE it had passed', (side) => {
-  for (const line of [0, 1]) enter(met().tieMatchUps[line].matchUpId, { winningSide: side });
+it.each([1, 2])('lines won by side %s keep the walkover and its receipts past the BYE', (side) => {
+  const receipts = () => [met(), ...passed()].map((m) => m.sideExitProvenance);
+  const before = structuredClone(receipts());
+  for (const line of [0, 1]) {
+    enter(met().tieMatchUps[line].matchUpId, { winningSide: side });
+    expect(met().tieMatchUps[line].winningSide).toBe(side);
+    expect(met()).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+    expect(receipts()).toStrictEqual(before);
+  }
+  enter(at('Main', 1, 2).matchUpId, { matchUpStatus: WALKOVER, winningSide: 2 }, { propagateExitStatus: false });
   expect(met()).toMatchObject({ matchUpStatus: COMPLETED, winningSide: side });
   expect(met().sideExitProvenance).toBeUndefined();
-  expect(passed().filter((matchUp) => matchUp.sideExitProvenance)).toEqual([]);
+  expect(met().tieMatchUps.map((m: any) => m.winningSide)).toEqual([side, side, undefined]);
+  const settled = snapshot().record;
+  start(false);
+  for (const line of [0, 1]) enter(met().tieMatchUps[line].matchUpId, { winningSide: side });
+  expect(settled).toStrictEqual(snapshot().record);
   expect(recorded).not.toHaveBeenCalled();
 });
 
 it('a winner named over those lines is stored as it was named', () => {
   for (const line of [0, 1]) enter(met().tieMatchUps[line].matchUpId, { winningSide: 1 });
+  enter(at('Main', 1, 2).matchUpId, { matchUpStatus: WALKOVER, winningSide: 2 }, { propagateExitStatus: false });
   enter(met().matchUpId, { winningSide: 2 });
   expect(met()).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
   expect(met().sideExitProvenance).toBeUndefined();

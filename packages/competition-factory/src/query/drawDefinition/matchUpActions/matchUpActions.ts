@@ -1,4 +1,4 @@
-import { lineClearBlocked } from '@Query/matchUp/lineClearBlocked';
+import { lineClearBlocked, tallyAfterTeamClear } from '@Query/matchUp/lineClearBlocked';
 import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -589,7 +589,9 @@ function heldClear({
 }): ClearRefusal | undefined {
   const { activeDownstream, blockingMatchUpId, targetData: clearTarget } = clearTargets;
   const lineHeld = isLine && !!activeDownstream && lineClearBlocked({ ...params, targetData: clearTarget });
+  const team = !isLine && activeDownstream && params.matchUp.winningSide && clearTarget?.matchUp;
   return clearRefusal({
+    remainingWinner: team ? tallyAfterTeamClear({ ...params, matchUp: team })?.projectedWinningSide : undefined,
     propagatedExit:
       !isLine && !!hasPropagatedExitDownstream({ matchUpsMap: params.matchUpsMap, activeDownstream, targetData }),
     matchUp: (isLine && clearTarget?.matchUp) || params.matchUp,

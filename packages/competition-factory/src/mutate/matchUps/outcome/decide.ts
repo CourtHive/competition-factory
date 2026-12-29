@@ -28,6 +28,7 @@ import {
   blockedCorrection,
   carriedFeederRefusal,
   refuseOutcome,
+  refuseSubmittedResult,
   heldTeams,
   refuse,
   refuseClosedTeamFeed,
@@ -52,7 +53,6 @@ import { freshByeCarry, planDirection } from './direction';
 import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { lineValidToScore, recordsLineAlone } from './plan/teamPlan';
@@ -202,11 +202,7 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
     if (refused) return { refused };
   }
   const dual = dualCallFor(route, args, view);
-  // The line has no loser link of its own. Check the projected dual before
-  // planning either write, including a call that would otherwise record.
-  if (view.line?.relabelsDualExit && dual?.view.correctionKindBlockedBy)
-    return { refused: toResult(blockedCorrection(dual.request, dual.view), args) };
-  const heldLine = lineRefusal(effective, view, route, dual);
+  const heldLine = lineRefusal(effective, view, route);
   if (heldLine) return { refused: toResult(heldLine, args) };
   let refusedBeforeRecording: ResultType | undefined;
   const allowed = planOutcome({
@@ -276,7 +272,7 @@ function unresolvedFeed(args: BuildViewArgs, view: OutcomeView, route: Route | u
   if (!winner || !args.matchUpsMap) return;
   if ((view.isTeam || view.line) && loser?.matchUpStatus === BYE) {
     const held = enteredFrom(view, loser);
-    if (held && view.line && isDoubleExit(view.line.dualMatchUpStatus) && isDoubleExit(request.matchUpStatus))
+    if (held && view.releasedExit && isDoubleExit(existing.matchUpStatus))
       return { error: RESULTS_DOWNSTREAM, context: { blockingMatchUpId: held } };
     if (
       held &&
@@ -572,7 +568,7 @@ function conflictingArrival(
     if (decider)
       return toResult({ ...heldTeams(effective, view, decider.matchUpId), info: resultToSave(args, decider) }, args);
   }
-  if (route === 'winner' && duplicateLoss(view, direction?.loser))
+  if ((route === 'winner' || view.releasedExit) && duplicateLoss(view, direction?.loser))
     return { error: EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT };
   return carriedFeederRefusal(effective, view, route, direction?.loser);
 }
@@ -604,7 +600,7 @@ function resultToSave({ tournamentRecord }: BuildViewArgs, matchUp: HydratedMatc
 function duplicateLoss(view: OutcomeView, loser?: { arrives?: boolean; participantId?: string }) {
   const { targets, existing } = view;
   if (
-    view.isTeam ||
+    (view.isTeam && !view.releasedExit) ||
     view.line ||
     !existing.winningSide ||
     !loser?.arrives ||
@@ -655,11 +651,14 @@ function planStep(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanA
 function plannedAsPlayers(
   args: BuildViewArgs,
   request: OutcomeRequest,
-  { isTeam }: OutcomeView,
+  { isTeam, releasedExit }: OutcomeView,
 ): PlanArgs['asPlayers'] {
   return () => {
     if (!args.drawDefinition || !isTeam) return undefined;
-    const next = playerArgs(args, request, args.drawDefinition);
+    // A played win moves the same teams whatever the line tally. Restore that tally on the team result.
+    const played =
+      releasedExit && request.winningSide ? { ...request, score: undefined, matchUpStatus: undefined } : request;
+    const next = playerArgs(args, played, args.drawDefinition);
     const { outcome } = planSubmitted(next, buildOutcomeView(next));
     if (!outcome?.ops) return outcome;
     // more is still added to this plan, and the clean-up at its end follows from the whole
@@ -831,6 +830,13 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   refusedOnCopy?: ResultType;
 } {
   let view = buildOutcomeView(args);
+  if (view.releasedExit) {
+    const blocked = refuseSubmittedResult(args.request, view);
+    if (blocked) return { refused: toResult(blocked, args) };
+    const { releasedExit } = view;
+    args = { ...args, request: { ...args.request, ...releasedExit.result } };
+    view = { ...buildOutcomeView(args), releasedExit };
+  }
   if (changesCarriedExit(args.request, view)) {
     const flags = { ...args.request.flags, propagateExitStatus: true };
     args = { ...args, request: { ...args.request, flags } };
@@ -890,27 +896,14 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
   const line = view.line;
   // With automatic scoring off, no line decides or reopens its dual.
   if (line?.autoCalcDisabled || recordsLineAlone(view)) return undefined;
-  // A clear takes away the line's points. The other lines cannot overrule
-  // a double exit that was entered on the team match itself.
-  if (isDoubleExit(line?.dualMatchUpStatus) && (route === CLEAR_SCORE || route === REMOVE_DIRECTED)) return;
-  // Removing a line can also reveal a different winner under the remaining tally.
-  const replacing = line?.projectedWinningSide && (line.dualWinningSide || isDoubleExit(line.dualMatchUpStatus));
-  const decided = !!line?.projectedWinningSide || !isDoubleExit(line?.dualMatchUpStatus);
+  const replacing = line?.projectedWinningSide && line.dualWinningSide;
   // The last line can end level and still complete a dual that its total decides.
   // So can a line that both sides leave, where the match was opened again with its other lines played.
   const undecided = route === REMOVE_DIRECTED || route === APPLY_VALUES || route === ONLY_SCORE;
   const levels = !!line?.projectedWinningSide && !replacing && undecided;
   if (levels) return decidedDualCall(args, view);
-  // Lines played in a match entered as a walkover replace it, also where the winner has played on.
-  const replays = !!line?.relabelsDualExit && (route === APPLY_VALUES || route === ONLY_SCORE);
-  if ((route === 'winner' && decided) || replays || (replacing && (route === REMOVE_DIRECTED || route === CLEAR_SCORE)))
+  if (route === 'winner' || (replacing && (route === REMOVE_DIRECTED || route === CLEAR_SCORE)))
     return decidedDualCall(args, view);
-  // The double exit a line already has changes nothing when it is entered again.
-  const { matchUpStatus } = args.request;
-  const unchanged = isDoubleExit(matchUpStatus) && matchUpStatus === view.existing.matchUpStatus;
-  const entered = !unchanged && matchUpStatus !== TO_BE_PLAYED && route !== REMOVE_DIRECTED && route !== CLEAR_SCORE;
-  if (line && entered && !line.projectedWinningSide && isDoubleExit(line.dualMatchUpStatus))
-    return reopenedDualCall(args, view, line.dualMatchUpId);
   // A line removed, left unfinished or given a double exit can take back the decision the lines had made.
   const takesBack = route === REMOVE_DIRECTED || route === ONLY_SCORE || route === APPLY_VALUES;
   if (route === 'line-score' || (takesBack && line?.dualLineDecided)) return undecidedDualCall(args, view);
@@ -982,19 +975,14 @@ function heldTeamMatchRefusal(args: BuildViewArgs, view: OutcomeView): ResultTyp
   return refusal?.error === RESULTS_DOWNSTREAM ? toResult(refusal, args) : undefined;
 }
 
-/**
- * What refuses a line's call before it is planned. A line played in a match that ended in a double exit reopens it first:
- * where a later result holds the match, it holds its lines too, while a double exit that was only carried there gives way
- * to the line. And a line cannot be won with nobody named for it, where the policy requires participants.
- */
-function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route, dual?: DualCall): Refusal | undefined {
-  const { line } = view;
-  if (!line || line.autoCalcDisabled) return undefined;
-  if (dual && isDoubleExit(line.dualMatchUpStatus) && isClearOutcome(dual.request)) {
-    const refusal = refuseOutcome(dual.request, dual.view);
-    if (refusal?.error === RESULTS_DOWNSTREAM) return refusal;
-  }
-  return route === 'winner' && !lineValidToScore(view, request) ? refuse(33, MISSING_ASSIGNMENTS) : undefined;
+// A line needs participants even when its result cannot change the team decision.
+function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route): Refusal | undefined {
+  if (!view.line) return;
+  // A manual score still checks the participants when removing a line. Keep the original refusal before any write.
+  const needsPlayers = view.line.autoCalcDisabled
+    ? route === REMOVE_DIRECTED && isExit(view.line.dualMatchUpStatus)
+    : route === 'winner';
+  return needsPlayers && !lineValidToScore(view, request) ? refuse(33, MISSING_ASSIGNMENTS) : undefined;
 }
 
 /** A walkover is not carried over a result entered for the team it was given against. */
@@ -1042,37 +1030,13 @@ function refusedDual(dual?: DualCall): ResultType | undefined {
  * view of the dual taken on the line's own index (no hydration), the dual's request is its projected winner, COMPLETED,
  * with its projected score. Routed, written and directed by the same functions a singles result is.
  */
-/** The double exit a dual held, cleared because one of its lines has been played. */
-function reopenedDualCall(args: BuildViewArgs, view: OutcomeView, matchUpId: string): DualCall {
-  const request: OutcomeRequest = {
-    flags: lineFlags(args.request),
-    matchUpStatus: TO_BE_PLAYED,
-    matchUpId,
-  };
-  const dualView = buildOutcomeView({
-    ...args,
-    request,
-    inContextDrawMatchUps: view.inContextDrawMatchUps,
-    structural: view.structural,
-  });
-  const route = chooseRoute(request, dualView);
-  return {
-    write: route ? planWrite(request, dualView, route) : undefined,
-    rebuild: rebuildView({ ...args, request }, dualView, request),
-    asPlayers: plannedAsPlayers(args, request, dualView),
-    view: dualView,
-    request,
-    route,
-  };
-}
-
 function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   const line = view.line;
   const winningSide = line?.projectedWinningSide;
   if (
     !line ||
     line.autoCalcDisabled ||
-    (line.dualWinningSide === winningSide && !line.relabelsDualExit) ||
+    line.dualWinningSide === winningSide ||
     (winningSide !== 1 && winningSide !== 2)
   )
     return undefined;

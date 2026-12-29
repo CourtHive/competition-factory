@@ -15,6 +15,7 @@ import { getCapturedStamps } from '@Global/state/globalState';
 import { plannedProvenanceRefusal } from './provenanceWrite';
 import { isDrawPosition } from '@Validators/isDrawPosition';
 import { omitDerivedScore } from './noScoreSubmitted';
+import { writeExitScoreLines } from './exitScoreLines';
 import { isAnyExit } from '@Validators/isExit';
 import { cloneData } from '@Tools/cloneState';
 import { nowIso } from '@Tools/clock';
@@ -116,6 +117,7 @@ export type OutcomeOp =
       connectedStructures?: true;
       /** The line returns the existing manual score on routes that report the dual. */
       manualDualId?: string;
+      exitScoreLines?: string[] | null;
       /** The dual's score is reported rather than switched off: every line's call returns it. */
       reportsDualScore?: true;
       /** A relabel first withdraws the existing carry, clearing provenance, codes and winner before re-entry. */
@@ -745,6 +747,7 @@ function dropBlankExitScore(matchUp: MatchUp) {
 
 function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
   const { phase, bindResultInputs } = context;
+  writeExitScoreLines(matchUp, op);
   if (op.dualTally?.keepsDecision) return keepDualDecision(matchUp, context);
   const dualBefore = dualResultBefore(matchUp, op, context);
   const ordinary = phase === 'ordinary-result';

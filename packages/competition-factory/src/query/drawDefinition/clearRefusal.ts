@@ -16,11 +16,13 @@ export type ClearRefusal = { context?: { blockingMatchUpId: string }; error: Err
  * on depends on it.
  */
 export function clearRefusal({
+  remainingWinner,
   blockingMatchUpId,
   activeDownstream,
   propagatedExit,
   matchUp,
 }: {
+  remainingWinner?: number;
   matchUp: Pick<MatchUp, 'matchUpStatus' | 'winningSide'>;
   /** the answer of the walk made for a clear (`getTargetsDownstream`, `clearing`) */
   activeDownstream?: boolean;
@@ -28,6 +30,7 @@ export function clearRefusal({
   /** `hasPropagatedExitDownstream` */
   propagatedExit?: boolean;
 }): ClearRefusal | undefined {
+  if (remainingWinner && remainingWinner === matchUp.winningSide) return;
   const decided = !!matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus);
   if (!decided || (!activeDownstream && !propagatedExit)) return undefined;
   if (blockingMatchUpId) return { error: RESULTS_DOWNSTREAM, context: { blockingMatchUpId } };

@@ -1,3 +1,4 @@
+import { teamDecisionStands } from '@Query/matchUps/exitScoreLines';
 import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { getOrderedDrawPositions } from '@Query/matchUps/getOrderedDrawPositions';
@@ -178,8 +179,8 @@ function checkTie(item: Item, drawDefinition: DrawDefinition, event: Event, repo
         report(item, 'line-side-number', String(side.sideNumber), side.sideNumber, line);
     }
   }
-  // A directly reported dual and a walkover can have no deciding lines.
-  if (!match.tieMatchUps.some((line) => line.winningSide)) return;
+  // Points played under a team exit do not decide the team match.
+  if (teamDecisionStands(match.matchUpStatus) || !match.tieMatchUps.some((line) => line.winningSide)) return;
   const expected = lineScore({ matchUp: match, drawDefinition, structure, event });
   if (expected.error) report(item, 'tie-format', String(expected.error));
   if (!expected.winningSide) return;

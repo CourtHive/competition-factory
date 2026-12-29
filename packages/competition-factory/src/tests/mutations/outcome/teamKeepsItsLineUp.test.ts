@@ -72,7 +72,7 @@ it.each(
   expect(lost).toEqual([]);
 });
 
-it('the deciding line withdraws the walkover but keeps the players at both places beyond the first bye', () => {
+it('clearing the walkover counts the lines and keeps the players at both places beyond the first bye', () => {
   function play(withWalkover: boolean) {
     start(DOUBLE_ELIMINATION, true);
     if (withWalkover) enter(3, { matchUpStatus: WALKOVER, winningSide: 1 }, true);
@@ -115,10 +115,18 @@ it('the deciding line withdraws the walkover but keeps the players at both place
     setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
     const record = vi.spyOn(recording, 'recordWholeCall');
     try {
-      expect(win(second.matchUpId)).toMatchObject({
-        success: true,
-        tieMatchUpResult: { success: true, winningSide: 1, score: { scoreStringSide1: '2-0' } },
-      });
+      expect(win(second.matchUpId)).toMatchObject({ success: true });
+      if (withWalkover) {
+        expect(source.matchUpStatus).toBe(WALKOVER);
+        expect(source).not.toHaveProperty('score');
+        for (const target of targets) {
+          expect(target.sides?.[1].lineUp).toHaveLength(3);
+          expect(target.sideExitProvenance).toBeDefined();
+        }
+        notified.mockClear();
+        enter(3, { matchUpStatus: TO_BE_PLAYED }, false);
+      }
+      expect(source).toMatchObject({ winningSide: 1, score: { scoreStringSide1: '2-0' } });
       expect(record).not.toHaveBeenCalled();
     } finally {
       record.mockRestore();

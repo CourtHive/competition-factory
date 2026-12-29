@@ -87,12 +87,14 @@ describe.each([
   const onward = () => at(name, 3, 1);
   const siblingLine = () => at(name, 2, 3 - fed).tieMatchUps![0].matchUpId;
 
-  it('withdraws the dual’s walkover and its award when a line overturns the result', () => {
+  it('withdraws the dual’s walkover and its award when clearing it reveals the opposite result', () => {
     prepare(drawType);
     expect(carried().matchUpStatus).toBe(WALKOVER);
     expect(onward().drawPositions).toEqual([award]);
 
     win(source().tieMatchUps![0].matchUpId);
+    expect(source().matchUpStatus).toBe(WALKOVER);
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: source().matchUpId, outcome: clear }).success).toBe(true);
     expect(source()).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1 });
     expect(carried().matchUpStatus).toBe(TO_BE_PLAYED);
     expect(carried().winningSide).toBeUndefined();
@@ -114,6 +116,8 @@ describe.each([
   function damaged(third = true) {
     prepare(drawType);
     win(source().tieMatchUps![0].matchUpId);
+    expect(source().matchUpStatus).toBe(WALKOVER);
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: source().matchUpId, outcome: clear }).success).toBe(true);
     win(at('Main', 2, 2).matchUpId);
     if (third) win(siblingLine());
     // An older correction left both positions from one feeder in the next round.

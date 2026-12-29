@@ -54,7 +54,7 @@ const rows: [string, Entry[], Entry, Expected][] = [
     { status: COMPLETED, winner: 2, tally: '0-2', advances: 2 },
   ],
   [
-    'a deciding line replaces a walkover given to the dual',
+    'a deciding line counts after clearing the walkover',
     [
       [undefined, { matchUpStatus: WALKOVER, winningSide: 1 }],
       [0, played(2)],
@@ -63,13 +63,13 @@ const rows: [string, Entry[], Entry, Expected][] = [
     { status: COMPLETED, winner: 2, tally: '0-2', advances: 2 },
   ],
   [
-    'a line played after a double walkover reopens the dual',
+    'a line counts after the double walkover is cleared',
     [[undefined, doubleExit]],
     [0, played(2)],
     { status: IN_PROGRESS, tally: '0-1' },
   ],
   [
-    'an unfinished line after a double walkover reopens the dual',
+    'an unfinished line counts after the double walkover is cleared',
     [
       [0, played(1)],
       [undefined, doubleExit],
@@ -120,6 +120,11 @@ describe.each([SINGLE_ELIMINATION, COMPASS])('a line changes under a decided dua
     before.forEach(write);
     const recorder = vi.spyOn(recording, 'recordWholeCall');
     write(last);
+    const exit = before.find(([index, outcome]) => index === undefined && outcome.matchUpStatus);
+    if (exit) {
+      expect(stored(dual.matchUpId).matchUpStatus).toBe(exit[1].matchUpStatus);
+      write([undefined, { matchUpStatus: TO_BE_PLAYED }]);
+    }
     expect(recorder).not.toHaveBeenCalled();
 
     const after = stored(dual.matchUpId);

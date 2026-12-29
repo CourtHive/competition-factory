@@ -8,7 +8,7 @@ import { expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { COMPLETED, DEFAULTED, DOUBLE_WALKOVER, IN_PROGRESS, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
@@ -85,30 +85,33 @@ it.each(
       { drawType, status, carriers: 2 },
     ]),
   ),
-)('$drawType: lines two teams play take back the $status carried by $carriers of them', (each) => {
+)('$drawType: lines stand beneath the $status carried by $carriers teams', (each) => {
   const { drawType, status, carriers } = each;
-  const played = (carries: boolean) => {
-    draw(drawType);
-    for (const position of [1, 2])
-      enter(main(1, position).matchUpId, { matchUpStatus: status, winningSide: 1 }, carries && position <= carriers);
-    const losers = [1, 2].map((position) => defined(main(1, position).sides?.[1].participantId));
-    const meeting = defined(
-      all().find(
-        (m) => m.tieMatchUps && losers.every((loser) => m.sides?.some((side) => side.participantId === loser)),
-      ),
-    );
-    const recorded = vi.spyOn(recording, 'recordWholeCall');
-    // an exit that gave the match a winner stands until its lines decide it
-    const lines = defined(meeting.tieMatchUps).slice(0, carriers === 1 ? 2 : 1);
-    for (const line of lines) enter(line.matchUpId, won, true);
-    expect(recorded).not.toHaveBeenCalled();
-    recorded.mockRestore();
-    expect(all().find((m) => m.matchUpId === meeting.matchUpId)?.matchUpStatus).toBe(
-      carriers === 1 ? COMPLETED : IN_PROGRESS,
-    );
-    return standing();
-  };
-  expect(played(true)).toEqual(played(false));
+  draw(drawType);
+  for (const position of [1, 2])
+    enter(main(1, position).matchUpId, { matchUpStatus: status, winningSide: 1 }, position <= carriers);
+  const losers = [1, 2].map((position) => defined(main(1, position).sides?.[1].participantId));
+  const meeting = defined(
+    all().find((m) => m.tieMatchUps && losers.every((loser) => m.sides?.some((side) => side.participantId === loser))),
+  );
+  const lines = defined(meeting.tieMatchUps).slice(0, carriers === 1 ? 2 : 1);
+  const others = () => standing().filter(([id]) => !lines.some((line) => line.matchUpId === id));
+  const before = structuredClone(others());
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  for (const line of lines) {
+    enter(line.matchUpId, won, true);
+    expect(others()).toStrictEqual(before);
+    expect(all().find((m) => m.matchUpId === line.matchUpId)?.winningSide).toBe(1);
+  }
+  const result = engine.setMatchUpStatus({
+    drawId,
+    matchUpId: meeting.matchUpId,
+    outcome: { matchUpStatus: TO_BE_PLAYED },
+  });
+  expect(result.error).toEqual(CANNOT_CHANGE_OUTCOME);
+  expect(others()).toStrictEqual(before);
+  expect(recorded).not.toHaveBeenCalled();
+  recorded.mockRestore();
 });
 
 it.each(DRAW_TYPES.flatMap((drawType) => ([WALKOVER, DOUBLE_WALKOVER] as const).map((line) => ({ drawType, line }))))(

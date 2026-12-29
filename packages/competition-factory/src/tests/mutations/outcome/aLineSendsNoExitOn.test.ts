@@ -44,7 +44,7 @@ const enter = (...args: Parameters<typeof call>) => expect(call(...args).success
 describe.each([SINGLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP] as const)('%s', (drawType) => {
   // a line sends no exit on, whatever its status, so clearing its match leaves nothing else to do
   it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const)(
-    'a match is cleared with a line that is a %s',
+    'clearing the team walkover leaves a line that is a %s',
     (matchUpStatus) => {
       generateDraw(drawType);
       const match = () => dual('MAIN', 1);
@@ -63,7 +63,7 @@ describe.each([SINGLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPI
       // the winner leaves the next match too
       expect(next().sides?.filter((side) => side.participantId)).toHaveLength(0);
       expect(match().winningSide).toBeUndefined();
-      expect(match().tieMatchUps?.[1].matchUpStatus).toBe(TO_BE_PLAYED);
+      expect(match().tieMatchUps?.[1].matchUpStatus).toBe(matchUpStatus);
     },
   );
 });
