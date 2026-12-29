@@ -1,3 +1,4 @@
+import { enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import { getTournamentRecord, setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -91,7 +92,7 @@ describe('REMOVE_PARTICIPANT on a scored matchUp', () => {
 
   it.each([1, 2])('LEAGUE_DOUBLE_ROUND_ROBIN: a winner alone stands; side %s is not offered and is refused', (side) => {
     const { drawId, matchUpId } = league();
-    const scored: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome: { winningSide: 2 } });
+    const scored: any = enterManualWinner({ drawId, matchUpId, outcome: { winningSide: 2 } });
     expect(scored.success).toEqual(true);
 
     expect(removalOffer(drawId, matchUpId, side)).toBeUndefined();

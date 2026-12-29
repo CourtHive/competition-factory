@@ -1,3 +1,4 @@
+import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -114,7 +115,8 @@ describe.each([SINGLE_ELIMINATION, COMPASS])('a line changes under a decided dua
     const teams = defined(dual.sides).map((side) => side.participantId);
     const write = ([line, outcome]: Entry) => {
       const matchUpId = line === undefined ? dual.matchUpId : defined(dual.tieMatchUps)[line].matchUpId;
-      const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome: structuredClone(outcome) });
+      const submit = line === undefined ? previouslyDeclaredWinner : engine.setMatchUpStatus;
+      const result = submit({ drawId, matchUpId, outcome: structuredClone(outcome) });
       expect(result.success, JSON.stringify(result.error)).toBe(true);
     };
     before.forEach(write);
@@ -173,7 +175,7 @@ describe.each<[string, MatchUpOutcome, MatchUpOutcome]>([
     };
     write(line, played(1));
     expect(
-      engine.setMatchUpStatus({ drawId, matchUpId: dual.matchUpId, outcome: structuredClone(declared) }).success,
+      previouslyDeclaredWinner({ drawId, matchUpId: dual.matchUpId, outcome: structuredClone(declared) }).success,
     ).toBe(true);
     write(other.matchUpId, { winningSide: 1 });
     if (playedOn && declared.winningSide) write(defined(dual.winnerMatchUpId), { winningSide: 1 });

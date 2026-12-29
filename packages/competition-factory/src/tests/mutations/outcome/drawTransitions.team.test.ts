@@ -1,3 +1,4 @@
+import { enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { drawInvariants, type DrawViolation } from '@Tests/testHarness/outcome/drawInvariants';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -127,7 +128,7 @@ function expectDefinedSides(violations: DrawViolation[]) {
 it('scoring a dual without default lineups', () => {
   fresh(COMPASS, 8, false);
   const before = structuredClone(raw());
-  expect(engine.setMatchUpStatus({ drawId, matchUpId: at(east).matchUpId, outcome: one }).success).toBe(true);
+  expect(enterManualWinner({ drawId, matchUpId: at(east).matchUpId, outcome: one }).success).toBe(true);
   expectDefinedSides(drawInvariants(raw(), before));
   expect(at(east).sides?.map((side) => side.sideNumber)).toEqual([1, 2]);
 });

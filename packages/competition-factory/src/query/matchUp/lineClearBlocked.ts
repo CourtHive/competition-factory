@@ -64,21 +64,25 @@ export function lineClearBlocked({
   });
 }
 
-type TeamContext = {
-  matchUp: HydratedMatchUp;
+type TeamContext<T extends MatchUp = HydratedMatchUp> = {
+  matchUp: T;
   drawDefinition: DrawDefinition;
   structure?: Structure;
   event?: Event;
   matchUpsMap?: MatchUpsMap;
 };
 
-function holdsTeamResult(context: TeamContext) {
+// The team result and the actions offered for it use the same scoring source.
+export function winnerFromLines(context: TeamContext<MatchUp & { _disableAutoCalc?: boolean }>) {
   const { matchUp } = context;
   return (
-    teamDecisionStands(matchUp.matchUpStatus) &&
     !(matchUp.disableAutoCalc ?? matchUp._disableAutoCalc) &&
     resolveTieScoreSource(context) !== TieScoreSourceEnum.REPORTED
   );
+}
+
+function holdsTeamResult(context: TeamContext) {
+  return teamDecisionStands(context.matchUp.matchUpStatus) && winnerFromLines(context);
 }
 
 // Both a clear and its action use the tally that will stand after the team decision goes.

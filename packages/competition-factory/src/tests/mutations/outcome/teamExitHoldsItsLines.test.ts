@@ -1,10 +1,13 @@
+import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
+import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
+import { CLEAR_SCORE, SCORE } from '@Constants/matchUpActionConstants';
 import { setSubscriptions } from '@Global/state/globalState';
 import { drawId, stored, snapshot, frozenInstant } from './clearRecord';
 import { defined } from '@Tests/helpers/defined';
@@ -26,7 +29,7 @@ import {
   IN_PROGRESS,
 } from '@Constants/matchUpStatusConstants';
 import { SINGLE_ELIMINATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { MODIFY_MATCHUP } from '@Constants/topicConstants';
+import { MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION } from '@Constants/topicConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 
@@ -291,6 +294,7 @@ it.each([...exits, { winningSide: 1 } as MatchUpOutcome, undefined])(
           matchUpId: target.matchUpId,
           outcome,
           propagateExitStatus: true,
+          ...(target === dual && outcome.winningSide && !outcome.matchUpStatus && { disableAutoCalc: true }),
           ...(noted && { notes }),
         });
         expect(result.success).toBe(true);
@@ -433,3 +437,115 @@ it.each([true, false])('reports the loss of a held score when a counted line sti
     { matchUpId: dual.matchUpId },
   ]);
 });
+
+it.each([0, 1, 2])('the winner comes from the lines after %i wins', (n) => {
+  const { dual, lines, send } = start();
+  for (const line of lines.slice(0, n)) send(line, { winningSide: 1 });
+  const actions = (matchUpId: string) =>
+    engine.matchUpActions({ drawId, matchUpId }).validActions?.map((action) => action.type);
+  const before = structuredClone(storedRecord());
+  const writes = vi.spyOn(legacy, 'setMatchUpState').mockClear();
+  const copies = vi.spyOn(recording, 'recordWholeCall').mockClear();
+  const notified = vi.fn();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified, [MODIFY_DRAW_DEFINITION]: notified } });
+  for (const outcome of [{ winningSide: 1 }, { matchUpStatus: COMPLETED, winningSide: 2 }]) {
+    const result = engine.setMatchUpStatus({
+      drawId,
+      matchUpId: dual.matchUpId,
+      outcome,
+      notes: 'Proposed',
+      schedule: { startTime: '10:00' },
+    });
+    expect(result).toMatchObject({
+      error: INVALID_MATCHUP_STATUS,
+      info: 'Automatic scoring takes the team winner from its lines. Disable automatic scoring to enter a winner by hand.',
+    });
+    expect(storedRecord()).toStrictEqual(before);
+    expect(notified).not.toHaveBeenCalled();
+  }
+  expect(writes).not.toHaveBeenCalled();
+  expect(copies).not.toHaveBeenCalled();
+  expect(actions(dual.matchUpId)).not.toContain(SCORE);
+  expect(actions(lines[0].matchUpId)).toContain(SCORE);
+  if (n === 0) {
+    expect(
+      engine.setMatchUpStatus({ drawId, matchUpId: dual.matchUpId, disableAutoCalc: true, outcome: { winningSide: 2 } })
+        .success,
+    ).toBe(true);
+    expect(actions(dual.matchUpId)).toContain(SCORE);
+    send(dual, { winningSide: 1 });
+  }
+});
+
+it('leaves a repeated team note untouched, then announces the changed note', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(frozenInstant));
+  const { dual } = start();
+  const submit = (notes: string) =>
+    engine.setMatchUpStatus({
+      drawId,
+      matchUpId: dual.matchUpId,
+      propagateExitStatus: true,
+      outcome: { matchUpStatus: DOUBLE_DEFAULT },
+      notes,
+    });
+  expect(submit('Confirmed').success).toBe(true);
+  const before = structuredClone(storedRecord());
+  const stamp = dual.updatedAt;
+  const notified = vi.fn();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+  vi.setSystemTime(new Date(Date.parse(frozenInstant) + 10000));
+  expect(submit('Confirmed').success).toBe(true);
+  expect(dual.updatedAt).toBe(stamp);
+  expect(storedRecord()).toStrictEqual(before);
+  expect(notified).not.toHaveBeenCalled();
+  expect(submit('Revised').success).toBe(true);
+  expect(dual.updatedAt).not.toBe(stamp);
+  expect(dual.notes).toBe('Revised');
+  expect(notified.mock.calls.flatMap(([batch]) => batch).map(({ matchUp }) => matchUp.matchUpId)).toStrictEqual([
+    dual.matchUpId,
+  ]);
+});
+
+it.each([true, false])(
+  'cancelling a held team result agrees with cancelling the standing lines, aggregate=%s',
+  (aggregate) => {
+    const format = aggregate
+      ? {
+          collectionDefinitions: [
+            {
+              collectionId: 'singles',
+              collectionName: 'Singles',
+              matchUpType: 'SINGLES',
+              matchUpFormat: 'SET3-S:6/TB7',
+              matchUpCount: 3,
+              collectionValue: 1,
+              winCriteria: { aggregateValue: true },
+            },
+          ],
+          winCriteria: { valueGoal: 1 },
+        }
+      : tieFormat;
+    function cancel(held: boolean) {
+      const { dual, lines, send, matches } = start(ROUND_ROBIN, format);
+      send(lines[0], { winningSide: 1 });
+      if (held) send(dual, { matchUpStatus: DEFAULTED, winningSide: 2 });
+      send(lines[1], { winningSide: 2 });
+      if (held) {
+        expect(dual.score?.scoreStringSide1).toBe(aggregate ? '0-0' : '1-0');
+        expect(exitScoreLines(dual)).toStrictEqual([lines[0].matchUpId]);
+      }
+      const result = send(dual, { matchUpStatus: CANCELLED });
+      expect(dual.matchUpStatus).toBe(CANCELLED);
+      expect(dual.score?.scoreStringSide1).toBe('');
+      expect(exitScoreLines(dual)).toBeUndefined();
+      expect(lines.slice(0, 2).map((m) => m.winningSide)).toStrictEqual([1, 2]);
+      const group = defined(
+        structuresOf(defined(defined(defined(storedRecord().events)[0].drawDefinitions)[0].structures)[0]),
+      )[0];
+      return { matches: matches(), positions: structuredClone(positionAssignmentsOf(group)), success: result.success };
+    }
+    const direct = cancel(false);
+    expect(cancel(true)).toStrictEqual(direct);
+  },
+);

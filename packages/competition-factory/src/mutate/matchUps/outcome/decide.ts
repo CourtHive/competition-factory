@@ -31,6 +31,7 @@ import {
   carriedFeederRefusal,
   refuseOutcome,
   refuseSubmittedResult,
+  refuseTeamWinner,
   heldTeams,
   refuse,
   refuseClosedTeamFeed,
@@ -853,11 +854,14 @@ export function decideOutcomeV2(args: BuildViewArgs): {
     args = { ...args, request: { ...args.request, flags } };
     view = buildOutcomeView(args);
   }
-  const refusal: Refusal | undefined = refuseOutcome(args.request, view);
+  const refusal: Refusal | undefined = refuseOutcome(args.request, view) ?? refuseTeamWinner(submitted, args, view);
   let replacement: ReturnType<typeof planCall> | undefined;
   if (refusal?.row === 22) replacement = replacePastBye(args, view);
   else if (!refusal) replacement = clearWhereByeWon(args, view);
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
+  // The caller adds the outer frame. Keep the inner frame of a schedule
+  // write failure, without running the result writer on a copy.
+  if (fields?.failure) return { refused: { ...fields.failure, stack: ['setMatchUpStatus'] } };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const decision = replacement ?? planCall(args, view);
   if (decision.refused) return { refused: decision.refused };

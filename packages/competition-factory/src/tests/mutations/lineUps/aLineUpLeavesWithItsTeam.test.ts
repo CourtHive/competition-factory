@@ -1,3 +1,4 @@
+import { enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -163,7 +164,7 @@ it.each([
   // only the winner's line-up in the next dual, even on a fresh draw.
   const decide = (winningSide: number) => {
     if (teams === 2) {
-      expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome: { winningSide } }).success).toEqual(true);
+      expect(enterManualWinner({ drawId, matchUpId, outcome: { winningSide } }).success).toEqual(true);
     } else {
       setResult(matchUpId, { winningSide });
     }

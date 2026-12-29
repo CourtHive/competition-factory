@@ -1,3 +1,5 @@
+import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import type { ResultType, MatchUpsMap } from '@Types/factoryTypes';
 import { addMatchUpScheduleItems } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { cloneData } from '@Tools/cloneState';
@@ -17,16 +19,23 @@ type ScheduleArgs = Pick<PlanArgs, 'request' | 'view' | 'tournamentRecord' | 'dr
 
 // Separate the submitted fields before choosing a refusal, direction or plan.
 // A schedule on its own is the operation: it keeps an unplayed line's players.
-// An unresolved schedule still needs the scheduling module's validation.
-export function separateResultFields(args: ScheduleArgs) {
+// An attached schedule can fail independently, before any write.
+export function separateResultFields(args: ScheduleArgs & { matchUpsMap?: MatchUpsMap }) {
   const { request } = args;
   const { schedule, notes } = request.carries ?? {};
   const id = request.matchUpId;
   if (!id) return;
   const attached = request.winningSide || request.matchUpStatus || request.score;
-  const scheduled = schedule && attached ? scheduleOps(args, id) : [];
-  const carries = schedule && !scheduled.length ? { schedule } : undefined;
-  return { request: { ...request, carries }, scheduled, notes, id };
+  const carries = schedule && !attached ? { schedule } : undefined;
+  const plan = schedule && attached ? scheduledFor(args) : undefined;
+  const current = notes && args.matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === id)?.notes;
+  return {
+    request: { ...request, carries },
+    scheduled: scheduleWrites(plan, id),
+    notes: notes === current ? undefined : notes,
+    failure: plan?.failure,
+    id,
+  };
 }
 
 export function withResultFields(
@@ -53,42 +62,50 @@ export function withResultFields(
 }
 
 export function scheduleReason(args: PlanArgs): boolean {
-  return !!args.request.carries?.schedule && !scheduledFor(args);
+  return !!args.request.carries?.schedule && !scheduledFor(args).write;
 }
 
 /** the schedule the plan writes, once per request: the reason and the ops both read it */
 type ScheduleWrite = { schedule: MatchUpSchedule; timeItems?: MatchUp['timeItems'] };
-const scheduled = new WeakMap<OutcomeRequest, ScheduleWrite | undefined>();
+type SchedulePlan = { write?: ScheduleWrite; failure?: ResultType };
+const scheduled = new WeakMap<OutcomeRequest, SchedulePlan>();
+
+function scheduledFor(args: ScheduleArgs): SchedulePlan {
+  const cached = scheduled.get(args.request);
+  if (cached) return cached;
+  const plan = planSchedule(args);
+  scheduled.set(args.request, plan);
+  return plan;
+}
 
 /** The view validated the linked draw. Use the scheduling module on
  * the one match to collect its schedule and ordered time items. */
-function scheduledFor({ tournamentRecord, drawDefinition, request, view }: ScheduleArgs): ScheduleWrite | undefined {
-  if (scheduled.has(request)) return scheduled.get(request);
+function planSchedule({ tournamentRecord, drawDefinition, request, view }: ScheduleArgs): SchedulePlan {
   const schedule = request.carries?.schedule;
   const matchUpId = request.matchUpId;
-  let written: ScheduleWrite | undefined;
-  if (schedule && drawDefinition && tournamentRecord && matchUpId) {
-    const args = { tournamentRecord, matchUpId, schedule, disableNotice: true };
-    // A line's schedule belongs to the line. Keep the dual as its
-    // container while resolving the nested schedule.
-    const dual = view.line?.dualMatchUpId;
-    const structure = view.scheduleRefusal ? undefined : holdingStructure(drawDefinition.structures, dual ?? matchUpId);
-    const stored = matchUpsOf(structure)?.find((matchUp) => matchUp.matchUpId === (dual ?? matchUpId));
-    if (structure && stored) {
-      const copy = cloneData(stored);
-      const scratch = { ...drawDefinition, structures: [{ ...structure, matchUps: [copy] } as Structure] };
-      const result = addMatchUpScheduleItems({ ...args, drawDefinition: scratch });
-      const target = dual ? copy.tieMatchUps?.find((line) => line.matchUpId === matchUpId) : copy;
-      if (!result.error && target) {
-        // play times and court allocations are stored as time items, beside the schedule
-        const held = dual ? stored.tieMatchUps?.find((line) => line.matchUpId === matchUpId) : stored;
-        const timed = target.timeItems?.length !== held?.timeItems?.length;
-        written = { schedule: target.schedule ?? {}, ...(timed && { timeItems: target.timeItems }) };
-      }
-    }
-  }
-  scheduled.set(request, written);
-  return written;
+  if (!schedule || !matchUpId || !drawDefinition || view.scheduleRefusal) return {};
+  if (!tournamentRecord) return { failure: { error: MISSING_TOURNAMENT_RECORD } };
+  // Keep the parent match around a line while the scheduling module resolves it.
+  const dual = view.line?.dualMatchUpId;
+  const structure = holdingStructure(drawDefinition.structures, dual ?? matchUpId);
+  const stored = matchUpsOf(structure)?.find((m) => m.matchUpId === (dual ?? matchUpId));
+  if (!structure || !stored) return {};
+  const copy = cloneData(stored);
+  const scratch = { ...drawDefinition, structures: [{ ...structure, matchUps: [copy] } as Structure] };
+  const result = addMatchUpScheduleItems({
+    tournamentRecord,
+    matchUpId,
+    schedule,
+    disableNotice: true,
+    drawDefinition: scratch,
+  });
+  if (result.error) return { failure: result };
+  const target = dual ? copy.tieMatchUps?.find((m) => m.matchUpId === matchUpId) : copy;
+  if (!target) return {};
+  // Play times and court allocations are stored as time items beside the schedule.
+  const held = dual ? stored.tieMatchUps?.find((m) => m.matchUpId === matchUpId) : stored;
+  const timed = target.timeItems?.length !== held?.timeItems?.length;
+  return { write: { schedule: target.schedule ?? {}, ...(timed && { timeItems: target.timeItems }) } };
 }
 
 /** the structure whose own matchUps hold the matchUp: a round robin's group, not its container */
@@ -106,6 +123,9 @@ export const schedulesUnplayed = ({ request, view }: PlanArgs): boolean =>
   !!request.carries?.schedule && !view.existing.winningSide;
 
 export function scheduleOps(args: ScheduleArgs, matchUpId: string): OutcomeOp[] {
-  const schedule = args.request.carries?.schedule && scheduledFor(args);
-  return schedule ? [{ op: 'setMatchUpSchedule', matchUpId, ...schedule }] : [];
+  return args.request.carries?.schedule ? scheduleWrites(scheduledFor(args), matchUpId) : [];
+}
+
+function scheduleWrites(plan: SchedulePlan | undefined, matchUpId: string): OutcomeOp[] {
+  return plan?.write ? [{ op: 'setMatchUpSchedule', matchUpId, ...plan.write }] : [];
 }

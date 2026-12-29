@@ -1,6 +1,10 @@
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import * as scheduling from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, afterEach } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -10,6 +14,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import {
   INVALID_END_TIME,
+  MISSING_TOURNAMENT_RECORD,
   INVALID_RESUME_TIME,
   INVALID_STOP_TIME,
   INVALID_VALUES,
@@ -96,4 +101,57 @@ describe('a schedule its own write refuses is refused before the outcome, alike 
     const { matchUp } = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId });
     expect([matchUp.winningSide, matchUp.schedule.startTime, matchUp.schedule.endTime]).toEqual([1, '10:00', '11:30']);
   });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+it('reports a missing tournament for an attached schedule without recording the result', () => {
+  const { drawDefinition, matchUpId } = scheduledWinner();
+  const copied = vi.spyOn(recording, 'recordWholeCall').mockClear();
+  const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+  const before = structuredClone(drawDefinition);
+  const call = { drawDefinition, matchUpId, outcome: { winningSide: 1 } };
+  const refused = setMatchUpStatus({ ...call, schedule: { startTime: '10:00' } });
+  expect(refused).toMatchObject({ error: MISSING_TOURNAMENT_RECORD, stack: ['setMatchUpStatus', 'setMatchUpStatus'] });
+  expect(drawDefinition).toStrictEqual(before);
+  expect(old).not.toHaveBeenCalled();
+  expect(copied).not.toHaveBeenCalled();
+  expect(setMatchUpStatus(call).success).toBe(true);
+});
+
+function scheduledWinner() {
+  mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawId: 'd', drawSize: 4 }], nonRandom: 7, setState: true });
+  const tournamentRecord = tournamentEngine.getTournament().tournamentRecord!;
+  const event = tournamentRecord.events![0];
+  const drawDefinition = event.drawDefinitions![0];
+  const matchUpId = drawDefinition.structures![0].matchUps![0].matchUpId;
+  return { drawDefinition, event, tournamentRecord, matchUpId };
+}
+
+it('returns a schedule write error unchanged before committing the result', () => {
+  const args = scheduledWinner();
+  const before = structuredClone(args.tournamentRecord);
+  const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+  const copied = vi.spyOn(recording, 'recordWholeCall').mockClear();
+  const actual = scheduling.addMatchUpScheduleItems;
+  const blocked = vi
+    .spyOn(scheduling, 'addMatchUpScheduleItems')
+    .mockImplementation((params) =>
+      params.validateOnly ? actual(params) : { error: INVALID_VALUES, info: 'Cannot schedule' },
+    );
+  try {
+    const refused = setMatchUpStatus({ ...args, outcome: { winningSide: 1 }, schedule: { startTime: '10:00' } });
+    expect(refused).toMatchObject({
+      error: INVALID_VALUES,
+      info: 'Cannot schedule',
+      stack: ['setMatchUpStatus', 'setMatchUpStatus'],
+    });
+    expect(args.tournamentRecord).toStrictEqual(before);
+    expect(old).not.toHaveBeenCalled();
+    expect(copied).not.toHaveBeenCalled();
+  } finally {
+    blocked.mockRestore();
+  }
 });

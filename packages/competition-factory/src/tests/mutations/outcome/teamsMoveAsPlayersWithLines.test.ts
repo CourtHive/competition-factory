@@ -68,7 +68,7 @@ type Call = { begins?: boolean; target: string; outcome: MatchUpOutcome; propaga
 // Keep the original single-call histories where a series of line results
 // still changes the acceptance or the standing draw beside a carried exit.
 // These seeds run the same comparisons and assertions as the other histories.
-const declaredResults = new Set([5, 121, 174, 203, 281, 305, 324, 330, 354, 440, 549, 560]);
+const declaredResults = new Set([5, 560]);
 
 function draw(eventType: string, seed: number) {
   const random = rng(seed * 7919);
@@ -141,7 +141,9 @@ function play(eventType: string, seed: number, given?: Call[]) {
     const matchUpId = matchUp?.matchUpId as string;
     if (begins && eventType === TEAM) beginLines(matchUp);
     const request = { ...structuredClone(params), policyDefinitions, matchUpId, drawId };
-    const { error } = playWholeResult(request, declaredResults.has(seed));
+    const declared = declaredResults.has(seed);
+    const manual = declared && eventType === TEAM && request.outcome.winningSide && !request.outcome.matchUpStatus;
+    const { error } = playWholeResult(manual ? { ...request, disableAutoCalc: true } : request, declared);
     calls.push(call);
     states.push([!!error, standing()]);
   }

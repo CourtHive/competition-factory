@@ -1,4 +1,6 @@
-import { lineClearBlocked, tallyAfterTeamClear } from '@Query/matchUp/lineClearBlocked';
+import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
+import { TEAM } from '@Constants/matchUpTypes';
+import { lineClearBlocked, tallyAfterTeamClear, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
 import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { exitCarriedFrom, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -349,6 +351,10 @@ function checkIsByeMatchUp({
   );
 }
 
+function automaticTeam(context: Parameters<typeof winnerFromLines>[0]) {
+  return isMatchUpEventType(TEAM)(context.matchUp.matchUpType) && winnerFromLines(context);
+}
+
 function addStandardActions({
   event,
   validActions,
@@ -457,7 +463,7 @@ function addStandardActions({
 
   if (isInComplete && readyToScore) validActions.push({ type: STATUS });
 
-  if (scoringActive && readyToScore && !carriedExit) {
+  if (scoringActive && readyToScore && !carriedExit && !automaticTeam({ matchUp, structure, drawDefinition, event })) {
     validActions.push({
       info: 'set outcome and winningSide',
       method: SCORE_METHOD,

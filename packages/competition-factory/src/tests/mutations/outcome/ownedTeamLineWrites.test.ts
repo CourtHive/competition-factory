@@ -1,3 +1,4 @@
+import { enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { expectStoredResult } from '@Tests/testHarness/outcome/directionFixtures';
@@ -235,7 +236,7 @@ function prepare(
     const outcome =
       (dualExit === 'winner' && { winningSide: 1 }) ||
       (dualExit === 'DOUBLE_WALKOVER' ? { matchUpStatus: dualExit } : { matchUpStatus: dualExit, winningSide: 1 });
-    expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
+    expect(enterManualWinner({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
   }
   if (playoffPositioned) positionPlayoff(!!playoffPlayed);
   if (autoCalcOff) {
@@ -330,7 +331,8 @@ function play({ step, stray, setupAfter }: Scenario, prepared: any, realClock = 
 
   v1Writes.count = 0;
   if (!realClock) setClock('2026-10-25T00:01:00.000Z');
-  const { stack: _stack, ...result } = tournamentEngine.setMatchUpStatus({
+  const submit = step.dual && !step.flags?.enableAutoCalc ? enterManualWinner : tournamentEngine.setMatchUpStatus;
+  const { stack: _stack, ...result } = submit({
     outcome: stepOutcome(step),
     ...step.flags,
     drawId: 'd',

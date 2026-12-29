@@ -1,3 +1,4 @@
+import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat as namedTieFormat } from '@courthive/competition-catalogue';
 import { getTournamentRecords } from '@Global/state/globalState';
@@ -33,7 +34,7 @@ for (const prior of [
     const [semi, other] = matches();
     const [fresh, ...singles] = semi.tieMatchUps!;
     const award = (matchUpId: string, matchUpStatus: MatchUpStatusUnion, winningSide?: number) =>
-      engine.setMatchUpStatus({
+      previouslyDeclaredWinner({
         drawId,
         matchUpId,
         outcome: { matchUpStatus, winningSide },

@@ -1,3 +1,6 @@
+import { isDecidedOutsideScore } from '@Scoring/analysis/decidedResult';
+import { winnerFromLines } from '@Query/matchUp/lineClearBlocked';
+import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
@@ -29,7 +32,7 @@ import { feederConflict } from './provenanceWrite';
 
 // constants and types
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
-import type { DirectionPlan, OutcomeRequest, OutcomeView, Refusal, Route } from './types';
+import type { BuildViewArgs, DirectionPlan, OutcomeRequest, OutcomeView, Refusal, Route } from './types';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -60,6 +63,7 @@ import {
   AWAITING_RESULT,
   BYE,
   CANCELLED,
+  COMPLETED,
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
@@ -703,6 +707,31 @@ function refuseAwaitedOpponent(request: OutcomeRequest, view: OutcomeView): Refu
   const awaited = awaitedSides(view, request.matchUpId, allowed);
   if (!awaited.length || allowed(awaited)) return undefined;
   return refuse(33, MISSING_ASSIGNMENTS, { info: 'an opponent still has to come from another matchUp' });
+}
+
+// Check only the submitted winner. A line, an exit or a clear can also
+// produce a team winner during planning, without naming one by hand.
+export function refuseTeamWinner(
+  request: OutcomeRequest,
+  { drawDefinition, event, matchUpsMap }: BuildViewArgs,
+  view: OutcomeView,
+): Refusal | undefined {
+  const { winningSide, matchUpStatus, matchUpId, score, flags } = request;
+  if (
+    !view.isTeam ||
+    !winningSide ||
+    !matchUpId ||
+    !drawDefinition ||
+    flags.disableAutoCalc ||
+    (matchUpStatus && matchUpStatus !== COMPLETED) ||
+    isDecidedOutsideScore(score)
+  )
+    return;
+  const { matchUp, structure } = findDrawMatchUp({ matchUpId, drawDefinition, matchUpsMap, event, inContext: false });
+  if (!matchUp || !winnerFromLines({ matchUp, drawDefinition, structure, event })) return;
+  return refuse(6, INVALID_MATCHUP_STATUS, {
+    info: 'Automatic scoring takes the team winner from its lines. Disable automatic scoring to enter a winner by hand.',
+  });
 }
 
 // Check the submitted clear and its origin before testing the result that will stand in its place.

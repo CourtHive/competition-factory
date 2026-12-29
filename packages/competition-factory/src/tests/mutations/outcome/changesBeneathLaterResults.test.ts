@@ -1,3 +1,4 @@
+import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { defined } from '@Tests/helpers/defined';
@@ -97,7 +98,7 @@ it('a line can change its team match beneath a later default only where that is 
   // the lines say one team and the result entered by hand the other
   expect(enter(line(0), won(1)).success).toBe(true);
   expect(
-    engine.setMatchUpStatus({ drawId, matchUpId: at('East', 1, 1).matchUpId, outcome: { winningSide: 2 } }).success,
+    previouslyDeclaredWinner({ drawId, matchUpId: at('East', 1, 1).matchUpId, outcome: { winningSide: 2 } }).success,
   ).toBe(true);
   expect(enter(at('East', 1, 2).matchUpId, { winningSide: 1 }).success).toBe(true);
   expect(enter(at('West', 1, 1).matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 }).success).toBe(true);
