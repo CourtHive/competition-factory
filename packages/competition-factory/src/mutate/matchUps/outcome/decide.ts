@@ -23,6 +23,8 @@ import {
 } from './provenanceWrite';
 import { priorExitArrivals } from './plan/directionOps';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
+import { separateResultFields, withResultFields } from './plan/schedulePlan';
+import { notedDoubleExit } from './plan/notedDoubleExit';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
 import {
   blockedCorrection,
@@ -788,8 +790,7 @@ function replacePastBye(args: BuildViewArgs, view: OutcomeView): ReturnType<type
     !request.winningSide ||
     !view.existing.winningSide ||
     request.winningSide === view.existing.winningSide ||
-    // The replacement step applies any notes and schedule to the new result.
-    !bareResultRequest({ ...request, carries: undefined })
+    !bareResultRequest(request)
   )
     return;
   const bye = indexed(view, view.targets.loserMatchUpId);
@@ -831,6 +832,12 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   refusedOnCopy?: ResultType;
 } {
   let view = buildOutcomeView(args, { submitted: true });
+  const submitted = args.request;
+  const fields =
+    submitted.carries && (submitted.carries.schedule || submitted.carries.notes !== undefined)
+      ? separateResultFields({ ...args, view })
+      : undefined;
+  if (fields) args = { ...args, request: fields.request };
   if (view.releasedExit) {
     const blocked = refuseSubmittedResult(args.request, view);
     if (blocked) return { refused: toResult(blocked, args) };
@@ -855,14 +862,23 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
   if (refusedOnCopy) return { refusedOnCopy };
   if (!outcome.ops || !OWNED_SHAPES.has(outcome.shape)) return {};
-  const { ops, shape } = outcome;
+  const { shape } = outcome;
+  let ops = outcome.ops;
+  if (fields && !outcome.recordedResult) {
+    const forwarded =
+      route === DOUBLE_EXIT_ROUTE && fields.notes
+        ? notedDoubleExit({ view, request: submitted, settles: carrySettles(args, view) }, ops)
+        : undefined;
+    ops = forwarded ?? withResultFields(fields, ops);
+  }
   const native = !outcome.recordedResult && ops.length > 0;
   const write = () => {
     const applied = applyOwnedPlan({ args, ops, shape, route });
     if (native && !applied.error && view.draw.perMatchUpCompetition) refreshCompetition(args);
     return applied;
   };
-  const applied: ResultType = phases ? applyTemporalPhases(args, phases, shape) : applyWithClock(write, native);
+  const timed = phases && ops !== outcome.ops ? compileTemporalPhases({ args, view, route, ops }) : phases;
+  const applied: ResultType = timed ? applyTemporalPhases(args, timed, shape) : applyWithClock(write, native);
   // a call recorded whole returns what v1 returned for it
   if (applied.error || !outcome.recordedResult) return { owned: applied };
   return { owned: outcome.recordedResult, recorded: true };

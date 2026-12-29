@@ -173,7 +173,13 @@ export function calledOffPointsOps(view: OutcomeView, drawDefinition: DrawDefini
   if (!recount && !clean && !!previous === !!ids) return [];
   const score =
     recount && remaining.length
-      ? line.scoreAtExit?.(projectedTieMatchUps.filter((m) => remaining.includes(m.matchUpId)))
+      ? line.scoreAtExit?.(
+          projectedTieMatchUps.map((m) =>
+            remaining.includes(m.matchUpId)
+              ? m
+              : { ...m, winningSide: undefined, score: undefined, matchUpStatus: TO_BE_PLAYED },
+          ),
+        )
       : undefined;
   return [
     {

@@ -243,7 +243,9 @@ export function applyOwnedPlan({
   );
   // a line given a finishing number by another line's write is announced as v1's `modifyMatchUpScore` announces it
   const resulted = new Set(
-    ops.flatMap((op) => (op.op === 'setMatchUpResult' || op.op === 'setOrderOfFinish' ? [op.matchUpId] : [])),
+    ops.flatMap((op) =>
+      op.op === 'setMatchUpResult' || op.op === 'setMatchUpNotes' || op.op === 'setOrderOfFinish' ? [op.matchUpId] : [],
+    ),
   );
   const byes = new Set(ops.flatMap((op) => (op.op === 'setMatchUpBye' ? [op.matchUpId] : [])));
   // a swap's relabel in a later round: v1's `exchangePathPositions` announces each matchUp as `swapWinnerLoser`
@@ -565,6 +567,7 @@ function positionBoundaryContext(op: ArrivalOp): string {
 function noticeMatchUpId(op: OutcomeOp): string | undefined {
   if (op.op === 'clearPosition') return op.releasedWinnerMatchUpId;
   return op.op === 'setMatchUpResult' ||
+    op.op === 'setMatchUpNotes' ||
     op.op === 'setMatchUpDrawPositions' ||
     op.op === 'setMatchUpBye' ||
     op.op === 'mergeSideExitProvenance' ||

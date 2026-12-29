@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // constants
 import { CONSOLATION, FEED_IN_CHAMPIONSHIP, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_OUTCOME, CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -347,6 +347,13 @@ describe('a deciding line under a default keeps the award on its loser link', ()
           m.sides?.some((side: any) => side.participantId === loser),
       );
     const { matchUpId: carriedId } = carried();
+    function expectHeldScorecard() {
+      const before = structuredClone(storedRecord());
+      const reset = tournamentEngine.resetScorecard({ drawId: 'd', matchUpId: carriedId });
+      expect(reset.error?.code).toBe(CANNOT_CHANGE_OUTCOME.code);
+      expect(storedRecord()).toStrictEqual(before);
+    }
+    if (state === 'awarded') expectHeldScorecard();
     // the seat opposite the carrier is still to be fed: the carried default waits there, pending, with no winner
     expect(find(carriedId).sides.filter((side: any) => side.participantId).length).toEqual(1);
     expect([find(carriedId).matchUpStatus, find(carriedId).winningSide]).toEqual([DEFAULTED, undefined]);
@@ -369,6 +376,7 @@ describe('a deciding line under a default keeps the award on its loser link', ()
     if (state !== 'pending') {
       expect(set(main(1, 2).matchUpId, { winningSide: 1 }).success).toBe(true);
       expect(find(carriedId).winningSide).toBeTruthy();
+      if (state === 'awarded') expectHeldScorecard();
       expect(advance().drawPositions.filter(Boolean)).toHaveLength(reserved.length + 1);
     }
     if (state === 'played on') {
@@ -397,6 +405,7 @@ describe('a deciding line under a default keeps the award on its loser link', ()
       receiver.tieMatchUps.find((m: any) => m.matchUpType === 'DOUBLES'),
     ]) {
       expect(set(line.matchUpId, { winningSide: otherSide }).success).toBe(true);
+      if (state === 'awarded') expectHeldScorecard();
     }
     const beforeClear = structuredClone(storedRecord());
     const actions = tournamentEngine.matchUpActions({ drawId: 'd', matchUpId: dual.matchUpId });
@@ -407,7 +416,7 @@ describe('a deciding line under a default keeps the award on its loser link', ()
       outcome: { matchUpStatus: TO_BE_PLAYED },
       propagateExitStatus: true,
     });
-    expect.soft(!!offered).toBe(!!release.success);
+    expect(!!offered).toBe(!!release.success);
     if (state === 'played on') {
       expect(release.error?.code).toBe('ERR_UNCHANGED_CANNOT_CHANGE_OUTCOME');
       expect(release.context).toMatchObject({ blockingMatchUpId: carriedId });

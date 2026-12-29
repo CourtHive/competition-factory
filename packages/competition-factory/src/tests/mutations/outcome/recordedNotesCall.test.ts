@@ -1,6 +1,5 @@
 import { objectGraph, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { findTarget, R1, won } from '@Tests/testHarness/outcome/directionFixtures';
-import * as notesPlan from '@Mutate/matchUps/outcome/plan/notedDoubleExit';
 import * as scheduled from '@Mutate/matchUps/outcome/plan/schedulePlan';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -88,9 +87,8 @@ const notesOf = (record: string) =>
 describe('string notes are planned on the matches the score writer reaches', () => {
   it.each(ROWS)('%s', (_label, build) => {
     const prepared = prepareCall(build);
-    // Withhold the note plan only for the control play. The second
-    // play must match its record, return, object graph and notices.
-    vi.spyOn(notesPlan, 'notedDoubleExit').mockReturnValueOnce(undefined);
+    // Force recording only for the control. Notes are attached after planning,
+    // so the forwarding proof runs only on the second, native play.
     vi.spyOn(scheduled, 'notesReason').mockReturnValueOnce(true);
     recorder.recorded = 0;
     const v1 = expectRecordedWhole(prepared, 'notes', recorder);

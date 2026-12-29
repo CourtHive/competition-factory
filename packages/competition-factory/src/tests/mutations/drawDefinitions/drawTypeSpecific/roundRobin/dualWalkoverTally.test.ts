@@ -7,7 +7,15 @@ import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { COMPLETED, DEFAULTED, IN_PROGRESS, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  CANCELLED,
+  COMPLETED,
+  DEFAULTED,
+  IN_PROGRESS,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -239,6 +247,35 @@ describe.each([
       expect(refreshed()).toEqual(stored());
       expectCheckersClean(drawId);
     }
+  });
+
+  it('keeps the score and the counted lines together on cancellation', () => {
+    const { drawId, readDual, lines, scoreLine, decideDual, stored, refreshed } = setUp(generate);
+    expect(scoreLine(lines[0], 1).success).toBe(true);
+    expect(decideDual(DEFAULTED).success).toBe(true);
+    expect(scoreLine(lines[1], 2).success).toBe(true);
+    expect(exitScoreLines(readDual())).toStrictEqual([lines[0].matchUpId]);
+    const earlier = structuredClone(readDual().score);
+    const cancelled = tournamentEngine.setMatchUpStatus({
+      drawId,
+      matchUpId: readDual().matchUpId,
+      outcome: { matchUpStatus: CANCELLED },
+    });
+    expect(cancelled.success).toBe(true);
+    const held = structuredClone(readDual().score);
+    // A positive aggregate survives the cancellation. A scoreless team has no points to carry.
+    const counted = earlier?.sets?.[0]?.side1Score > 0;
+    if (counted) expect(held).toStrictEqual(earlier);
+    else expect(held?.sets).toBeUndefined();
+    const ids = counted ? [lines[0].matchUpId] : undefined;
+    expect(exitScoreLines(readDual())).toStrictEqual(ids);
+    expect(stored()).toStrictEqual(refreshed());
+    const tally = stored();
+    expect(scoreLine(lines[1], 1).success).toBe(true);
+    expect(readDual().score).toStrictEqual(held);
+    expect(exitScoreLines(readDual())).toStrictEqual(ids);
+    expect(stored()).toStrictEqual(tally);
+    expect(refreshed()).toStrictEqual(tally);
   });
 
   it('counts a corrected earlier line with its current result', () => {

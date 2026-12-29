@@ -1,3 +1,4 @@
+import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -36,10 +37,10 @@ const tieFormat = {
   ],
   winCriteria: { valueGoal: 2 },
 };
-function start(drawType: string = SINGLE_ELIMINATION) {
+function start(drawType: string = SINGLE_ELIMINATION, format: object = tieFormat) {
   expect(
     mocks.generateTournamentRecord({
-      drawProfiles: [{ drawSize: 4, drawType, drawId, tieFormat, eventType: TEAM } as any],
+      drawProfiles: [{ drawSize: 4, drawType, drawId, tieFormat: format, eventType: TEAM } as any],
       nonRandom: 1,
       setState: true,
     }).success,
@@ -358,4 +359,77 @@ it('a new team decision takes account of the lines standing at that decision', (
   fresh.send(fresh.lines[1], { winningSide: 2 });
   fresh.send(fresh.dual, { matchUpStatus: RETIRED, winningSide: 1 });
   expect(result).toStrictEqual(fresh.dual.score);
+});
+
+it('keeps a three-line aggregate open when a counted line is corrected', () => {
+  const format = {
+    collectionDefinitions: [
+      {
+        collectionId: 'singles',
+        collectionName: 'Singles',
+        matchUpType: 'SINGLES',
+        matchUpFormat: 'SET3-S:6/TB7',
+        matchUpCount: 3,
+        collectionValue: 1,
+        winCriteria: { aggregateValue: true },
+      },
+    ],
+    winCriteria: { valueGoal: 1 },
+  };
+  const { lines, dual, send } = start(SINGLE_ELIMINATION, format);
+  send(lines[0], { winningSide: 1 });
+  send(lines[1], { winningSide: 1 });
+  send(dual, { matchUpStatus: DEFAULTED, winningSide: 2 });
+  const held = structuredClone(dual.score);
+  expect(held?.scoreStringSide1).toBe('0-0');
+  const correction = generateOutcomeFromScoreString({ scoreString: '6-1 6-2', winningSide: 1 }).outcome;
+  send(lines[0], correction);
+  expect(dual.score).toStrictEqual(held);
+  send(lines[2], { winningSide: 1 });
+  send(lines[1], correction);
+  expect(dual.score).toStrictEqual(held);
+  expect(drawInvariants(storedRecord())).toStrictEqual([]);
+  const fresh = start(SINGLE_ELIMINATION, format);
+  fresh.send(fresh.lines[0], correction);
+  fresh.send(fresh.lines[1], correction);
+  fresh.send(fresh.dual, { matchUpStatus: DEFAULTED, winningSide: 2 });
+  expect(fresh.dual.score).toStrictEqual(held);
+});
+
+it('announces and dates the new note when a double default is repeated', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(frozenInstant));
+  const { dual, send } = start();
+  const outcome: MatchUpOutcome = { matchUpStatus: DOUBLE_DEFAULT };
+  send(dual, outcome);
+  const before = dual.updatedAt;
+  vi.setSystemTime(new Date(Date.parse(frozenInstant) + 10000));
+  const notified = vi.fn();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+  const result = engine.setMatchUpStatus({
+    drawId,
+    matchUpId: dual.matchUpId,
+    propagateExitStatus: true,
+    outcome,
+    notes: 'Confirmed',
+  });
+  expect(result.success).toBe(true);
+  expect(dual.notes).toBe('Confirmed');
+  expect(notified.mock.calls.flatMap(([batch]) => batch).map(({ matchUp }) => matchUp.matchUpId)).toContain(
+    dual.matchUpId,
+  );
+  expect(dual.updatedAt).not.toStrictEqual(before);
+});
+
+it.each([true, false])('reports the loss of a held score when a counted line still stands, later line=%s', (later) => {
+  const { dual, lines, send } = start();
+  send(lines[0], { winningSide: 1 });
+  send(dual, { matchUpStatus: DEFAULTED, winningSide: 1 });
+  if (later) send(lines[1], { winningSide: 2 });
+  expect(dual.score?.scoreStringSide1).toBe('1-0');
+  const before = later ? undefined : structuredClone(storedRecord());
+  delete dual.score;
+  expect(drawInvariants(storedRecord(), before).filter((v) => v.rule === 'tie-score')).toMatchObject([
+    { matchUpId: dual.matchUpId },
+  ]);
 });

@@ -1,6 +1,7 @@
 import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
+import { exitScoreLines, teamDecisionStands } from '@Query/matchUps/exitScoreLines';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { callStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { takeAdmittedCarry, withPendingCarry, withdrawsEarlierCarry, type CarrySource } from './plan/pendingCarry';
@@ -12,7 +13,7 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { relabelFeed, relabelsDoubleExit, relabelledAward, retainedReservation } from './plan/relabelDoubleExit';
 import { linkedByeOps } from './plan/reservationSettle';
-import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed, withResultFields } from './plan/schedulePlan';
+import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { linkedRoundResults, releaseUnearnedSeats } from './plan/linkedRoundResults';
@@ -51,7 +52,6 @@ import { replacementAfterExit } from './plan/replacedExit';
 import { firstLossAfterSwap, openSwap, swappedFeed } from './plan/swappedFeed';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { plansSourceReceipt } from './plan/sourceReceipt';
-import { notedDoubleExit } from './plan/notedDoubleExit';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { clearedMeeting } from './plan/clearedMeeting';
@@ -1701,8 +1701,7 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
 export function planOutcome(args: PlanArgs): OutcomePlan {
   takeAdmittedCarry(); // nothing an earlier call's plan left is this call's
   if (args.view.newExitScore) args = { ...args, request: { ...args.request, score: args.view.newExitScore } };
-  const noted = args.route === DOUBLE_EXIT ? notedDoubleExit(args, planResult) : undefined;
-  const plan = noted ?? withResultFields(args, planResult);
+  const plan = planResult(args);
   if (!recordsLineAlone(args.view)) reportClearedLine(args, plan.ops);
   return plan;
 }
@@ -2978,7 +2977,16 @@ function withPointsPlayed({ request, view, write }: PlanArgs, ops: OutcomeOp[]):
   const walkover = write.matchUpStatus === WALKOVER || write.matchUpStatus === DOUBLE_WALKOVER;
   if (!walkover && (!scoreHasValue || isDoubleExit(write.matchUpStatus) || write.resetsScore || write.omitsScore))
     return ops;
-  const points = walkover ? { resetsScore: true as const } : { resetsScore: undefined, score };
+  // The temporary clear also removed the list of lines behind these points.
+  // Restore it only when the same score is carried into a held decision.
+  const team =
+    view.isTeam && teamDecisionStands(view.existing.matchUpStatus) && teamDecisionStands(write.matchUpStatus)
+      ? indexed(view, request.matchUpId)
+      : undefined;
+  const ids = team && exitScoreLines(team);
+  const points = walkover
+    ? { resetsScore: true as const }
+    : { resetsScore: undefined, score, ...(ids && { exitScoreLines: ids }) };
   return ops.map((op) =>
     op.op === 'setMatchUpResult' && op.matchUpId === request.matchUpId ? { ...op, ...points } : op,
   );
