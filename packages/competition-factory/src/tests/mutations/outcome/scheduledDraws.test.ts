@@ -1,3 +1,4 @@
+import { attachTeamLineUps, fixtureCalls } from '@Tests/testHarness/outcome/fixtureResult';
 import { SWEEP_DRAW_TYPES, rng } from '@Tests/testHarness/exitPropagation/sweep';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -13,7 +14,6 @@ import {
   ROUND_ROBIN_WITH_PLAYOFF,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import {
   DEFAULTED,
@@ -78,8 +78,7 @@ function generate({ drawType, eventType, seed }: { drawType: string; eventType: 
     venueProfiles,
   });
   expect(result.error).toBeUndefined();
-  const policyDefinitions = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
-  if (eventType === TEAM) tournamentEngine.attachPolicies({ policyDefinitions });
+  if (eventType === TEAM) attachTeamLineUps(drawId);
 }
 
 function scheduleHalf(seed: number) {
@@ -136,15 +135,18 @@ function play(seed: number, calls?: any[]) {
   const random = rng(seed * 7919);
   const answers: any[] = [];
   const sent: any[] = [];
-  for (let step = 0; step < STEPS; step += 1) {
+  for (let step = 0; step < (calls?.length ?? STEPS); step += 1) {
     const call = calls ? calls[step] : chooseCall(random);
     if (!call) break;
-    const before = scheduled();
-    const { success, error } = tournamentEngine.setMatchUpStatus(structuredClone(call));
-    // a result leaves every schedule as it was, its own matchUp's too
-    expect(scheduled()).toEqual(before);
-    answers.push([success ?? false, error?.code, played()]);
-    sent.push(call);
+    for (const request of calls ? [call] : fixtureCalls(call)) {
+      const before = scheduled();
+      const { success, error } = tournamentEngine.setMatchUpStatus(structuredClone(request));
+      // A result leaves every schedule as it was, its own matchUp's too.
+      expect(scheduled()).toEqual(before);
+      answers.push([success ?? false, error?.code, played()]);
+      sent.push(request);
+      if (error) break;
+    }
   }
   return { answers, sent };
 }

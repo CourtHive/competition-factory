@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { getProvider, getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -136,7 +137,7 @@ function write(drawId: string, matchUpId: string, outcome: object, params = {}) 
   counter.calls = 0;
   counter.active = true;
   try {
-    const result = tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome, ...params });
+    const result = playFixtureResult({ drawId, matchUpId, outcome, ...params });
     expect(result).toMatchObject({ success: true });
     const { stack: _stack, ...returned } = result;
     return returned;
@@ -644,7 +645,9 @@ it(
       tieFormat: resolveTieFormat(DOMINANT_DUO),
     });
     const dual = matchUps.find((m) => m.tieMatchUps?.length)!;
-    write(drawId, dual.matchUpId, { winningSide: 1 });
+    expect(
+      tournamentEngine.setMatchUpStatus({ drawId, matchUpId: dual.matchUpId, outcome: { winningSide: 1 } }).success,
+    ).toBe(true);
     const line = dual.tieMatchUps![0];
     expect(Object.hasOwn(line, 'winningSide')).toBe(false);
     writeKeepingDual(drawId, dual, line.matchUpId, { matchUpStatus: DOUBLE_DEFAULT });

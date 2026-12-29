@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { DEFAULTED, RETIRED, WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -62,7 +63,7 @@ function fixture(status: typeof WALKOVER | typeof RETIRED | typeof DEFAULTED, wi
     outcome: { winningSide?: number; matchUpStatus?: string },
     propagateExitStatus = false,
   ) => {
-    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus }).success).toBe(true);
+    expect(playFixtureResult({ drawId, matchUpId, outcome, propagateExitStatus }).success).toBe(true);
   };
   apply(source.matchUpId, retired(2));
   apply(source.tieMatchUps![2].matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 }, true);

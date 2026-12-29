@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -113,7 +114,11 @@ it.each([
       );
       const dual = matchUpsOf(source)!.find((m) => m.roundNumber === 1 && m.roundPosition === roundPosition)!;
       const params = { drawId, matchUpId: dual.matchUpId, propagateExitStatus: true, allowChangePropagation: true };
-      expect(engine.setMatchUpStatus({ ...params, outcome: { winningSide } }).success).toBe(true);
+      // With lines, the withheld writer leaves a blank score on a double
+      // walkover where the current writer and a fresh draw have no score.
+      const win = { ...params, outcome: { winningSide } };
+      const result = matchUpStatus === DOUBLE_WALKOVER ? engine.setMatchUpStatus(win) : playFixtureResult(win);
+      expect(result.success).toBe(true);
       checkLineUps();
       return { ...params, outcome: { matchUpStatus } };
     });
@@ -173,7 +178,7 @@ it('keeps both advances when releasing a lineup past a BYE', () => {
       position: number,
       outcome: { winningSide?: number; matchUpStatus?: MatchUpStatusUnion },
     ) => {
-      expect(engine.setMatchUpStatus({ ...at(round, position), outcome }).success).toBe(true);
+      expect(playFixtureResult({ ...at(round, position), outcome }).success).toBe(true);
       checkLineUps();
     };
     apply(1, 3, { winningSide: 1 });

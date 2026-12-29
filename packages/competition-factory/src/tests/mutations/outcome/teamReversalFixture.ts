@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -68,9 +69,9 @@ function fixture(played: boolean) {
         outcome: { matchUpStatus: 'WALKOVER', winningSide: 1 },
       }).success,
     ).toBe(true);
-    expect(
-      engine.setMatchUpStatus({ drawId, matchUpId: dual(1, 4).matchUpId, outcome: { winningSide: 2 } }).success,
-    ).toBe(true);
+    expect(playFixtureResult({ drawId, matchUpId: dual(1, 4).matchUpId, outcome: { winningSide: 2 } }).success).toBe(
+      true,
+    );
     if (played) {
       expect(
         engine.setMatchUpStatus({

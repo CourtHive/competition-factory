@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -80,7 +81,7 @@ function plantLine(stored: any) {
 }
 
 const set = (matchUpId: string, outcome: any) => {
-  let result: any = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome });
+  let result: any = playFixtureResult({ drawId: 'd', matchUpId, outcome });
   expect(result.error).toBeUndefined();
 };
 

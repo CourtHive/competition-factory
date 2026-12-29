@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 
@@ -47,7 +48,7 @@ const { DOMINANT_DUO } = tieFormatConstants;
 const matchUps = () => tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps as any[];
 const find = (matchUpId: string) => matchUps().find((m) => m.matchUpId === matchUpId);
 const set = (matchUpId: string, outcome: any, extra: Record<string, unknown> = {}) =>
-  tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome, ...extra });
+  playFixtureResult({ drawId: 'd', matchUpId, outcome, ...extra });
 const standing = () =>
   matchUps().map(({ matchUpId, matchUpStatus, winningSide, drawPositions, sideExitProvenance }) => ({
     sideExitProvenance,
@@ -173,7 +174,7 @@ describe('a dual decided by its own exit or call keeps its winner while its line
     const lines = matchUps().filter((m) => m.matchUpTieId === dual.matchUpId && m.matchUpFormat.startsWith('SET3'));
     const outcome = lineOutcome(lines[0], 1);
     expect(set(lines[0].matchUpId, outcome).success).toBe(true);
-    expect(set(dual.matchUpId, outcome).success).toBe(true);
+    expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: dual.matchUpId, outcome }).success).toBe(true);
     const draw = storedRecord().events![0].drawDefinitions![0];
     const held = matchUpsOf(draw.structures![0])!.find((m) => m.matchUpId === dual.matchUpId)!;
     expect(held.sides).toHaveLength(2);
@@ -189,7 +190,9 @@ describe('a dual decided by its own exit or call keeps its winner while its line
 
   it('preserves a one-seat default recorded against the declared winner', () => {
     const { A, final, lines, begin } = setup();
-    expect(set(A.matchUpId, { winningSide: 1 }).success).toBe(true);
+    expect(
+      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
+    ).toBe(true);
     expect(set(final.matchUpId, { matchUpStatus: DEFAULTED, winningSide: 2 }).success).toBe(true);
     expect(set(lines[1].matchUpId, lineOutcome(lines[1], 2)).success).toBe(true);
     begin();
@@ -203,7 +206,9 @@ describe('a dual decided by its own exit or call keeps its winner while its line
   it('a line of a dual decided by its own call, its winner played on', () => {
     const { A, final, lines, decideRest, begin } = setup();
     expect(set(lines[0].matchUpId, lineOutcome(lines[0], 1)).success).toEqual(true);
-    expect(set(A.matchUpId, { winningSide: 1 }).success).toEqual(true);
+    expect(
+      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
+    ).toEqual(true);
     decideRest();
     begin();
     let result: any = set(lines[1].matchUpId, lineOutcome(lines[1], 2));
@@ -214,7 +219,9 @@ describe('a dual decided by its own exit or call keeps its winner while its line
   // generated repro B of the 2026-11-19 closeout: the line's own exit used to take team 1 out of the decided final
   it('a line DEFAULTED on a dual decided by its own call', () => {
     const { A, final, lines, decideRest, begin } = setup();
-    expect(set(A.matchUpId, { winningSide: 1 }).success).toEqual(true);
+    expect(
+      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
+    ).toEqual(true);
     decideRest();
     begin();
     let result: any = set(lines[0].matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 });
@@ -226,7 +233,9 @@ describe('a dual decided by its own exit or call keeps its winner while its line
   it('a line re-entered RETIRED on a dual decided by its own call', () => {
     const { A, final, lines, decideRest, begin } = setup();
     expect(set(lines[0].matchUpId, lineOutcome(lines[0], 1)).success).toEqual(true);
-    expect(set(A.matchUpId, { winningSide: 1 }).success).toEqual(true);
+    expect(
+      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
+    ).toEqual(true);
     decideRest();
     begin();
     let result: any = set(lines[0].matchUpId, lineOutcome(lines[0], 1, RETIRED));

@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -14,7 +15,6 @@ import {
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 
@@ -45,7 +45,7 @@ const dual = (structureName: string, roundNumber: number, roundPosition: number)
       ),
   );
 const enter = (matchUpId: string, outcome: MatchUpOutcome) =>
-  expect(engine.setMatchUpStatus({ matchUpId, outcome, drawId }).success).toBe(true);
+  expect(playFixtureResult({ matchUpId, outcome, drawId }).success).toBe(true);
 
 it.each([
   { status: DOUBLE_WALKOVER, score: undefined },
@@ -58,7 +58,7 @@ it.each([
     nonRandom: 1,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  attachTeamLineUps(drawId);
   const { outcome } = mocks.generateOutcomeFromScoreString({
     matchUpFormat: FORMAT_STANDARD,
     scoreString: '6-1 6-1',

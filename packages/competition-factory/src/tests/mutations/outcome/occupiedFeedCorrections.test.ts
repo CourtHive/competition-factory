@@ -1,3 +1,4 @@
+import { attachTeamLineUps, fixtureCalls } from '@Tests/testHarness/outcome/fixtureResult';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -98,8 +99,7 @@ function open(
       nonRandom: 1,
     }).success,
   ).toBe(true);
-  if (eventType === TEAM)
-    engine.attachPolicies({ policyDefinitions: { scoring: { requireParticipantsForScoring: false } } });
+  if (eventType === TEAM) attachTeamLineUps(drawId);
   return structuredClone(storedRecord());
 }
 
@@ -114,15 +114,19 @@ function submit(
   propagateExitStatus?: boolean,
   extra: Record<string, unknown> = {},
 ) {
-  const prepared = structuredClone(storedRecord());
-  const writer = vi.spyOn(stateWriter, 'setMatchUpState').mockClear();
-  const recorder = vi.spyOn(recording, 'recordWholeCall').mockClear();
-  const actual = playCall({ prepared, params: { drawId, matchUpId, outcome, propagateExitStatus, ...extra } });
+  const calls = fixtureCalls({ drawId, matchUpId, outcome, propagateExitStatus, ...extra });
+  for (const params of calls) {
+    const prepared = structuredClone(storedRecord());
+    const writer = vi.spyOn(stateWriter, 'setMatchUpState').mockClear();
+    const recorder = vi.spyOn(recording, 'recordWholeCall').mockClear();
+    const actual = playCall({ prepared, params });
 
-  assertResultNotices({ ...actual, recordBefore: JSON.stringify(prepared) });
-  expect(writer.mock.calls.length).toBe(0);
-  expect(recorder.mock.calls.length).toBe(0);
-  return actual;
+    assertResultNotices({ ...actual, recordBefore: JSON.stringify(prepared) });
+    expect(writer.mock.calls.length).toBe(0);
+    expect(recorder.mock.calls.length).toBe(0);
+    if (actual.result.error || params === calls.at(-1)) return actual;
+  }
+  throw new Error('Missing fixture call');
 }
 
 function enter(...args: Parameters<typeof submit>) {

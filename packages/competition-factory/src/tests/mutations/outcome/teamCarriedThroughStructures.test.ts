@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { describe, expect, it, vi } from 'vitest';
@@ -36,8 +37,7 @@ describe.each([ADAPTIVE, COMPASS, OLYMPIC, PLAYOFF])('%s', (drawType) => {
       );
     const enter = (roundPosition: number, outcome: MatchUpOutcome, propagateExitStatus: boolean) =>
       expect(
-        engine.setMatchUpStatus({ matchUpId: match(roundPosition).matchUpId, propagateExitStatus, outcome, drawId })
-          .success,
+        playFixtureResult({ matchUpId: match(roundPosition).matchUpId, propagateExitStatus, outcome, drawId }).success,
       ).toBe(true);
 
     enter(2, { winningSide: 1 }, false);

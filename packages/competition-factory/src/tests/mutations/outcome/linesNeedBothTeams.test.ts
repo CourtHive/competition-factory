@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { canonicalJson } from '@Tools/canonicalJson';
@@ -40,7 +41,7 @@ const dual = (roundNumber: number, roundPosition: number) =>
   );
 const line = (roundNumber: number, roundPosition: number) =>
   defined(dual(roundNumber, roundPosition).tieMatchUps?.[0]).matchUpId;
-const enter = (matchUpId: string, outcome: MatchUpOutcome) => engine.setMatchUpStatus({ matchUpId, outcome, drawId });
+const enter = (matchUpId: string, outcome: MatchUpOutcome) => playFixtureResult({ matchUpId, outcome, drawId });
 
 const games = mocks.generateOutcomeFromScoreString({ scoreString: '6-1', winningSide: undefined }).outcome;
 const played: [string, MatchUpOutcome][] = [

@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 
@@ -48,7 +49,7 @@ const at = (key: string) => {
   );
 };
 const set = (key: string, outcome: any) =>
-  tournamentEngine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId: at(key).matchUpId, outcome });
+  playFixtureResult({ drawId: DRAW_ID, matchUpId: at(key).matchUpId, outcome });
 const participants = (key: string) => at(key).sides.map((side: any) => side.participantId ?? null);
 const record = () => JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
 const inconsistencies = () =>
@@ -59,6 +60,7 @@ function setup(team: boolean) {
   const drawProfile: any = { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, drawId: DRAW_ID };
   if (team) Object.assign(drawProfile, { tieFormat: resolveTieFormat(DOMINANT_DUO), eventType: TEAM_EVENT });
   mocksEngine.generateTournamentRecord({ drawProfiles: [drawProfile], nonRandom: 1, setState: true });
+  if (team) attachTeamLineUps(DRAW_ID);
 }
 
 const TEAM_CASES = [true, false] as const;

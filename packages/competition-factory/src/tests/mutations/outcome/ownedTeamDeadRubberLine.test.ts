@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -68,9 +69,7 @@ function prepare() {
       .sort((a: any, b: any) => order(a) - order(b))[0];
     if (!next) break;
     const outcome = { winningSide: 1 };
-    expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: next.matchUpId, outcome }).success).toEqual(
-      true,
-    );
+    expect(playFixtureResult({ drawId: 'd', matchUpId: next.matchUpId, outcome }).success).toEqual(true);
   }
   const decider = duals().find((matchUp: any) => matchUp.structureName === 'Decider');
   return { record: structuredClone(tournamentEngine.getTournament().tournamentRecord), decider };

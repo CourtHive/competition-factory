@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -39,6 +40,7 @@ function makeDual(profile: (typeof profiles)[number], shape: Seats) {
     nonRandom: 1,
     setState: true,
   });
+  attachTeamLineUps(drawId);
   const arrivals = {
     empty: 0,
     'one-team': 1,
@@ -50,9 +52,7 @@ function makeDual(profile: (typeof profiles)[number], shape: Seats) {
   const matches = engine.getEvent({ drawId }).drawDefinition!.structures[0].matchUps!;
   if (!adHoc) {
     for (const semi of matches.filter((m) => m.roundNumber === 1).slice(0, arrivals[shape])) {
-      expect(engine.setMatchUpStatus({ drawId, matchUpId: semi.matchUpId, outcome: { winningSide: 1 } }).success).toBe(
-        true,
-      );
+      expect(playFixtureResult({ drawId, matchUpId: semi.matchUpId, outcome: { winningSide: 1 } }).success).toBe(true);
     }
   }
   const record = structuredClone(engine.getTournament().tournamentRecord!);

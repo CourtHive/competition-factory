@@ -1,3 +1,4 @@
+import { attachTeamLineUps, fixtureCalls } from '@Tests/testHarness/outcome/fixtureResult';
 import { createWorkingView } from '@Mutate/matchUps/outcome/overlay';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -145,6 +146,7 @@ for (const [name, eventType, drawType] of [
       nonRandom: 7123,
       setState: true,
     });
+    if (eventType === TEAM) attachTeamLineUps('d');
     const record = tournamentEngine.getTournament().tournamentRecord;
     const draw = record.events[0].drawDefinitions[0];
     const hydrated = tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps;
@@ -152,6 +154,10 @@ for (const [name, eventType, drawType] of [
       (m: any) => m.matchUpType === eventType && m.roundNumber === 1 && m.sides?.every((s: any) => s.participantId),
     );
     expect(source).toBeDefined();
+    // Exercise the cleanup on the call which actually decides the match.
+    const calls = fixtureCalls({ drawId: 'd', matchUpId: source.matchUpId, outcome: { winningSide: 1 } });
+    const params = calls.pop()!;
+    for (const call of calls) expect(tournamentEngine.setMatchUpStatus(call).success).toBe(true);
     const map = getMatchUpsMap({ drawDefinition: draw });
     const foreign = map.drawMatchUps.filter(
       (m) =>
@@ -169,7 +175,7 @@ for (const [name, eventType, drawType] of [
     const own = map.drawMatchUps.find((matchUp) => matchUp.matchUpId === source.matchUpId)!;
     own.schedule = { scoredTime: name === 'singles' ? '' : '2026-10-24T11:00:00.000Z' };
     const prepared = structuredClone(record);
-    const params = { drawId: 'd', matchUpId: source.matchUpId, outcome: { winningSide: 1 } };
+
     const reference = replay(prepared, params);
     expect(reference.result.success).toBe(true);
     const referenceDraw = JSON.parse(reference.record).events[0].drawDefinitions[0];

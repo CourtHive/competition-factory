@@ -1,3 +1,4 @@
+import { attachTeamLineUps, fixtureCalls, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -5828,8 +5829,9 @@ export function play(
       setState: true,
     });
     if (policyDefinitions) tournamentEngine.attachPolicies({ policyDefinitions });
+    if (drawProfile.eventType === 'TEAM' && (!prepared || setup.length)) attachTeamLineUps('d');
     for (const { target, outcome, params } of setup) {
-      const result = tournamentEngine.setMatchUpStatus({
+      const result = playFixtureResult({
         drawId: 'd',
         matchUpId: findTarget(target),
         outcome,
@@ -5858,8 +5860,7 @@ export function play(
     const results = steps.map(({ outcome, params }, i) => {
       if (!realClock) setClock(`2026-10-25T00:0${i + 1}:00.000Z`);
       const matchUpId = matchUpIds[i];
-      const firstNotice = notices.length;
-      const before = checkSteps && i ? canonicalJson(tournamentEngine.getTournament().tournamentRecord) : recordBefore;
+      let before = checkSteps && i ? canonicalJson(tournamentEngine.getTournament().tournamentRecord) : recordBefore;
       const expected = checkSteps && structuredClone(outcome);
       if (expected && (expected.matchUpStatus === WALKOVER || expected.matchUpStatus === DEFAULTED)) {
         const { matchUp } = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId, inContext: true });
@@ -5875,13 +5876,25 @@ export function play(
         const previous = storedMatch(before, matchUpId);
         if (previous.score?.sets?.length) expected.score = previous.score;
       }
-      const result = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome, ...params });
-      if (expected) {
+      const request = { drawId: 'd', matchUpId, outcome, ...params };
+      // The single-call refusal and saved rewrite cases must exercise their exact request.
+      if (!expected) return tournamentEngine.setMatchUpStatus(request);
+      const calls = fixtureCalls(request);
+      let result;
+      for (const call of calls) {
+        const firstNotice = notices.length;
+        result = tournamentEngine.setMatchUpStatus(call);
         expect(result.success, JSON.stringify(result.error)).toBe(true);
         const record = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
-        expectStoredResult(record, matchUpId, expected);
+        if (call.matchUpId !== matchUpId) expectStoredResult(record, call.matchUpId, call.outcome);
         assertResultNotices({ recordBefore: before, record, notices: notices.slice(firstNotice) });
+        before = record;
       }
+      if (calls[0].matchUpId !== matchUpId) {
+        const tally = storedMatch(before, matchUpId).score?.sets?.[0];
+        expect(tally?.winningSide).toEqual(expected.winningSide);
+        expectStoredResult(before, matchUpId, { ...expected, score: undefined });
+      } else expectStoredResult(before, matchUpId, expected);
       return result;
     });
     return {
@@ -6319,7 +6332,7 @@ export function prepareUnreachedWinner(
       true,
     );
   expect(
-    tournamentEngine.setMatchUpStatus({
+    playFixtureResult({
       drawId: 'd',
       matchUpId: findTarget(R1(sourcePosition, sourceStructure)),
       outcome: team ? { winningSide: 1 } : won(1),
@@ -6558,13 +6571,18 @@ export function prepareTeamAwardNotice(recipe: TeamAwardNoticeCase) {
     nonRandom: recipe.nonRandom,
     setState: true,
   });
-  if (recipe.lineUps)
+  if (
+    recipe.lineUps ||
+    recipe.entered === 'bare' ||
+    recipe.entered === COMPLETED ||
+    recipe.setup.some((step) => step.outcome.winningSide && !step.outcome.matchUpStatus)
+  )
     expect(generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: 'd' }).success).toEqual(
       true,
     );
   for (const step of recipe.setup)
     expect(
-      tournamentEngine.setMatchUpStatus({
+      playFixtureResult({
         drawId: 'd',
         matchUpId: findTarget(step.target),
         outcome: step.outcome,
@@ -6588,9 +6606,7 @@ export function prepareTeamAwardNotice(recipe: TeamAwardNoticeCase) {
   const outcome = recipe.entered === 'bare' ? { winningSide: 1 } : { matchUpStatus: recipe.entered, winningSide: 1 };
   const params = { propagateExitStatus: recipe.entered !== WALKOVER };
   if (recipe.occupied)
-    expect(
-      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: findTarget(target), outcome, ...params }).success,
-    ).toEqual(true);
+    expect(playFixtureResult({ drawId: 'd', matchUpId: findTarget(target), outcome, ...params }).success).toEqual(true);
   const scenario: Scenario = {
     drawProfile: recipe.drawProfile,
     nonRandom: recipe.nonRandom,
@@ -6810,7 +6826,7 @@ export function prepareHeldCarryCorrection(
       candidate.sides?.filter((side: Side) => side.participantId).length === 2,
   ))
     expect(
-      tournamentEngine.setMatchUpStatus({
+      playFixtureResult({
         drawId: 'd',
         matchUpId: matchUp.matchUpId,
         outcome: played,
@@ -6818,9 +6834,9 @@ export function prepareHeldCarryCorrection(
       }).success,
     ).toEqual(true);
   expect(
-    tournamentEngine.setMatchUpStatus({
+    playFixtureResult({
       drawId: 'd',
-      matchUpId: source?.winnerMatchUpId,
+      matchUpId: source!.winnerMatchUpId!,
       outcome: played,
       propagateExitStatus: false,
     }).success,
@@ -6837,9 +6853,9 @@ export function prepareHeldCarryCorrection(
   ).toEqual(true);
   if (correction.history)
     expect(
-      tournamentEngine.setMatchUpStatus({
+      playFixtureResult({
         drawId: 'd',
-        matchUpId: source?.matchUpId,
+        matchUpId: source!.matchUpId,
         outcome: correction.history === 'retired' ? { matchUpStatus: RETIRED, winningSide: 1 } : played,
         propagateExitStatus: correction.history === 'retired',
         propagateRetirementAsExit: correction.history === 'retired',
@@ -7008,7 +7024,7 @@ export function prepareNamedByeAdvance(
       (entry: HydratedMatchUp) => entry.structureId === first.structureId && entry.roundNumber === first.roundNumber,
     ))
       expect(
-        tournamentEngine.setMatchUpStatus({
+        playFixtureResult({
           drawId: 'd',
           matchUpId: matchUp.matchUpId,
           outcome: eventType === 'TEAM' ? { winningSide: 1 } : won(1),
@@ -7238,7 +7254,7 @@ export function prepareC26Landing(recipe: C26SeatRecipe, stage: (typeof C26_LAND
   const prepared = prepareC26Seat(recipe);
   if (stage === 'retained-completed')
     expect(
-      tournamentEngine.setMatchUpStatus({
+      playFixtureResult({
         drawId: 'd',
         matchUpId: prepared.origin.matchUpId,
         outcome: { matchUpStatus: COMPLETED, winningSide: recipe.carrierSide },
@@ -7257,7 +7273,7 @@ export function prepareC26Landing(recipe: C26SeatRecipe, stage: (typeof C26_LAND
     const next = ready()[0];
     if (!next) break;
     expect(
-      tournamentEngine.setMatchUpStatus({
+      playFixtureResult({
         drawId: 'd',
         matchUpId: next.matchUpId,
         outcome: { winningSide: 1 },

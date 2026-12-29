@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { drawInvariants, type DrawViolation } from '@Tests/testHarness/outcome/drawInvariants';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -83,7 +84,7 @@ const double = { matchUpStatus: DOUBLE_WALKOVER };
 
 function put(match: MatchUp, outcome: typeof one | typeof clear | typeof walkover | typeof double = one) {
   const before = structuredClone(raw());
-  const result = engine.setMatchUpStatus({
+  const result = playFixtureResult({
     drawId,
     matchUpId: match.matchUpId,
     outcome,
@@ -110,24 +111,6 @@ function remove(address: Address) {
   return drawInvariants(raw(), before);
 }
 
-// Keep setup and acceptance assertions outside it.fails. A changed fixture or a refused call
-// must fail the suite. When this violation disappears, the unexpected pass forces removal of the marker.
-function witness(
-  title: string,
-  rule: string,
-  build: () => { target: Address; violations: DrawViolation[]; path?: string },
-) {
-  describe(title, () => {
-    let hits: DrawViolation[];
-    beforeAll(() => {
-      const { target, violations, path } = build();
-      const id = at(target).matchUpId;
-      hits = violations.filter((v) => v.matchUpId === id && v.rule === rule && (!path || v.detail.endsWith(path)));
-    });
-    it.fails(rule, () => expect(hits).toEqual([]));
-  });
-}
-
 const east: Address = ['East', 1, 1];
 const west: Address = ['West', 1, 1];
 const eliminator: Address = ['Eliminator', 1, 1];
@@ -143,7 +126,9 @@ function expectDefinedSides(violations: DrawViolation[]) {
 
 it('scoring a dual without default lineups', () => {
   fresh(COMPASS, 8, false);
-  expectDefinedSides(put(at(east)));
+  const before = structuredClone(raw());
+  expect(engine.setMatchUpStatus({ drawId, matchUpId: at(east).matchUpId, outcome: one }).success).toBe(true);
+  expectDefinedSides(drawInvariants(raw(), before));
   expect(at(east).sides?.map((side) => side.sideNumber)).toEqual([1, 2]);
 });
 it('a propagated exit opposite an empty seat', () => {
@@ -235,9 +220,9 @@ function reachFinal(count = 3) {
   enter(['Main', 1, 2]);
   enter(main);
 }
-witness('changing a lineup while the Backdraw winner is still unknown', 'side-number', () => {
+it('changing a lineup while the Backdraw winner is still unknown', () => {
   reachFinal();
-  return { target: final, violations: remove(final) };
+  expect(remove(final).filter((v) => v.matchUpId === at(final).matchUpId && v.rule === 'side-number')).toEqual([]);
 });
 it('changing the only lineup in the Backdraw final', () => {
   reachFinal(4);

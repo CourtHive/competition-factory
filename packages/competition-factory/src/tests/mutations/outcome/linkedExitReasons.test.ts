@@ -1,3 +1,4 @@
+import { attachTeamLineUps, fixtureCalls } from '@Tests/testHarness/outcome/fixtureResult';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { defined } from '@Tests/helpers/defined';
 import { won } from '@Tests/testHarness/outcome/directionFixtures';
@@ -61,6 +62,7 @@ function open(eventType: typeof SINGLES | typeof DOUBLES | typeof TEAM) {
       nonRandom: 1,
     }).success,
   ).toBe(true);
+  if (eventType === TEAM) attachTeamLineUps(drawId);
   return structuredClone(storedRecord());
 }
 
@@ -69,17 +71,25 @@ const match = (name: string) => stored(defined(matchUpsOf(round(name)))[0].match
 const assignments = (name: string) => defined(positionAssignmentsOf(round(name)));
 const seats = (name: string) => assignments(name).map((s) => s.participantId);
 function enter(name: string, outcome: MatchUpOutcome, propagateExitStatus = true, extra: Record<string, unknown> = {}) {
-  const prepared = structuredClone(storedRecord());
-  const recorder = vi.spyOn(recording, 'recordWholeCall').mockClear();
-  const writer = vi.spyOn(stateWriter, 'setMatchUpState').mockClear();
-  const actual = playCall({
-    prepared,
-    params: { drawId, matchUpId: match(name).matchUpId, outcome, propagateExitStatus, ...extra },
-  });
-  expect(actual.result.success, JSON.stringify(actual.result)).toBe(true);
-  assertResultNotices({ ...actual, recordBefore: JSON.stringify(prepared) });
-  expect(recorder.mock.calls.length).toBe(0);
-  expect(writer.mock.calls.length).toBe(0);
+  for (const params of fixtureCalls({
+    drawId,
+    matchUpId: match(name).matchUpId,
+    outcome,
+    propagateExitStatus,
+    ...extra,
+  })) {
+    const prepared = structuredClone(storedRecord());
+    const recorder = vi.spyOn(recording, 'recordWholeCall').mockClear();
+    const writer = vi.spyOn(stateWriter, 'setMatchUpState').mockClear();
+    const actual = playCall({
+      prepared,
+      params,
+    });
+    expect(actual.result.success, JSON.stringify(actual.result)).toBe(true);
+    assertResultNotices({ ...actual, recordBefore: JSON.stringify(prepared) });
+    expect(recorder.mock.calls.length).toBe(0);
+    expect(writer.mock.calls.length).toBe(0);
+  }
 }
 
 it.each([SINGLES, DOUBLES, TEAM] as const)('%s carries the reason with the losing player in both orders', (kind) => {

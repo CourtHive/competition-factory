@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,7 +9,6 @@ import engine from '@Engines/syncEngine';
 // constants and types
 import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 
@@ -28,7 +28,7 @@ const opening = (roundPosition: number) =>
     ),
   ).matchUpId;
 const enter = (roundPosition: number, outcome: MatchUpOutcome, propagateExitStatus?: boolean) =>
-  expect(engine.setMatchUpStatus({ matchUpId: opening(roundPosition), outcome, drawId, propagateExitStatus })).toEqual(
+  expect(playFixtureResult({ matchUpId: opening(roundPosition), outcome, drawId, propagateExitStatus })).toEqual(
     expect.objectContaining({ success: true }),
   );
 const standing = () =>
@@ -71,7 +71,7 @@ describe.each([FEED_IN_CHAMPIONSHIP, COMPASS] as const)('%s', (drawType) => {
         nonRandom: 1,
         setState: true,
       });
-      engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+
       generateAndAttachLineUps(engine, { useDefaultEventRanking: true, drawId } as any);
       for (const other of others) enter(...other);
       enter(1, outcome, carry);

@@ -1,3 +1,5 @@
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -6,7 +8,6 @@ import engine from '@Engines/syncEngine';
 // constants and types
 import { DEFAULTED, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/eventConstants';
@@ -31,7 +32,7 @@ const players = () =>
     ?.lineUp?.map((player) => player.participantId);
 
 function enter(matchUpId: string, outcome: MatchUpOutcome) {
-  const result = engine.setMatchUpStatus({ propagateExitStatus: true, matchUpId, outcome, drawId });
+  const result = playFixtureResult({ propagateExitStatus: true, matchUpId, outcome, drawId });
   expect(result.success, JSON.stringify(result.error)).toBe(true);
 }
 

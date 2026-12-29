@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -42,7 +43,7 @@ function fixture(setup: Setup) {
     const structures = () => getRecord().events![0].drawDefinitions![0].structures!;
     const previous = matchUpsOf(structures()[0])!.find((m) => m.roundNumber === 1 && m.roundPosition === 3)!;
     expect(
-      engine.setMatchUpStatus({
+      playFixtureResult({
         drawId,
         matchUpId: previous.matchUpId,
         propagateExitStatus: true,
@@ -83,7 +84,9 @@ it.each<Setup>(['produced default', 'ordinary feeder', 'no landing sides', 'no d
       )!;
       const whole = vi.spyOn(recording, 'recordWholeCall');
       const params = { drawId, matchUpId, propagateExitStatus: true, outcome: { winningSide: 2 } };
-      expect(engine.setMatchUpStatus(params).success).toBe(true);
+      expect((setup === 'no draw line-ups' ? engine.setMatchUpStatus(params) : playFixtureResult(params)).success).toBe(
+        true,
+      );
       const draw = getRecord().events![0].drawDefinitions![0];
       const next = matchUpsOf(draw.structures![1])!.find((m) => m.matchUpId === recipientId)!;
       const members = next.sides?.find((side) => side.sideNumber === 2)?.lineUp?.length ?? 0;

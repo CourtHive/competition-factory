@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { deleteNotices, getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
@@ -189,9 +190,9 @@ it.each(['direct', 'queue-off', 'queue-on'] as const)(
       generate(4, 4);
       for (const position of [1, 2]) {
         const semi = at(stored(), 1, position);
-        expect(
-          engine.setMatchUpStatus({ drawId, matchUpId: semi.matchUpId, outcome: { winningSide: 1 } }).success,
-        ).toBe(true);
+        expect(playFixtureResult({ drawId, matchUpId: semi.matchUpId, outcome: { winningSide: 1 } }).success).toBe(
+          true,
+        );
       }
       return relabel(at(stored(), 1, 1).matchUpId);
     });

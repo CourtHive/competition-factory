@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecord, setSubscriptions } from '@Global/state/globalState';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
@@ -41,7 +42,7 @@ function at(name: string, round: number, position: number) {
 }
 
 function win(matchUpId: string) {
-  expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: { winningSide: 1 } }).success).toBe(true);
+  expect(playFixtureResult({ drawId, matchUpId, outcome: { winningSide: 1 } }).success).toBe(true);
 }
 
 function prepare(drawType: string) {

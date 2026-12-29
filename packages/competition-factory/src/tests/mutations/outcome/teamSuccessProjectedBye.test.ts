@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 
@@ -124,7 +125,7 @@ describe('a line of a TEAM dual opposite a BYE takes no result', () => {
       const { dual, adjacent } = generate();
       const teamPosition = dual.drawPositions![0];
       const outcome = exitFirst ? { matchUpStatus: 'DOUBLE_WALKOVER' } : { winningSide: 1 };
-      expect(engine.setMatchUpStatus({ drawId, matchUpId: adjacent.matchUpId, outcome }).success).toBe(true);
+      expect(playFixtureResult({ drawId, matchUpId: adjacent.matchUpId, outcome }).success).toBe(true);
       const line = dual.tieMatchUps![1].matchUpId;
       const refused = engine.setMatchUpStatus({ drawId, matchUpId: line, outcome: { winningSide: 1 } });
       expect(refused.error?.code).toBe(INVALID_MATCHUP_STATUS.code);

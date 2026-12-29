@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -6,7 +7,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 // constants
 import { DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { TEAM } from '@Constants/eventConstants';
 
 const drawId = 'draw';
@@ -30,11 +30,9 @@ it('a line played where two carried walkovers met takes back the award they had 
   const tieFormat = { collectionDefinitions: [{ ...singles, collectionId: 'singles' }], winCriteria: { valueGoal: 2 } };
   const drawProfile: any = { drawType: DOUBLE_ELIMINATION, eventType: TEAM, drawSize: 8, tieFormat, drawId };
   mocksEngine.generateTournamentRecord({ drawProfiles: [drawProfile], nonRandom: 1, setState: true });
-  tournamentEngine.attachPolicies({
-    policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } },
-  });
+  attachTeamLineUps(drawId);
   const enter = (matchUpId: string, outcome: any) => {
-    const result = tournamentEngine.setMatchUpStatus({ propagateExitStatus: true, matchUpId, outcome, drawId });
+    const result = playFixtureResult({ propagateExitStatus: true, matchUpId, outcome, drawId });
     expect(result.error).toBeUndefined();
   };
   for (const position of [1, 2])
@@ -73,12 +71,9 @@ it.each([
   const tieFormat = { collectionDefinitions: [{ ...singles, collectionId: 'singles' }], winCriteria: { valueGoal: 2 } };
   const drawProfile: any = { drawType: DOUBLE_ELIMINATION, eventType: TEAM, drawSize: 8, tieFormat, drawId };
   mocksEngine.generateTournamentRecord({ drawProfiles: [drawProfile], nonRandom: 1, setState: true });
-  const scoring = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
-  tournamentEngine.attachPolicies({ policyDefinitions: scoring });
+  attachTeamLineUps(drawId);
   const enter = (matchUpId: string, outcome: any, propagateExitStatus?: boolean) =>
-    expect(
-      tournamentEngine.setMatchUpStatus({ propagateExitStatus, matchUpId, outcome, drawId }).error,
-    ).toBeUndefined();
+    expect(playFixtureResult({ propagateExitStatus, matchUpId, outcome, drawId }).error).toBeUndefined();
 
   enter(at('Main', 1, 4).matchUpId, { winningSide: 1 });
   enter(at('Main', 1, 3).matchUpId, { matchUpStatus: WALKOVER, winningSide: 2, ...reason }, true);
