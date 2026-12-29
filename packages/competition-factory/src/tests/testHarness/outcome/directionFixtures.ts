@@ -17,7 +17,15 @@ import { setClock } from '@Tools/clock';
 import { expect } from 'vitest';
 
 // constants and types
-import type { DrawDefinition, Tournament, Structure, Event, Side, MatchUpStatusUnion } from '@Types/tournamentTypes';
+import type {
+  DrawDefinition,
+  Tournament,
+  Structure,
+  Event,
+  Side,
+  Score,
+  MatchUpStatusUnion,
+} from '@Types/tournamentTypes';
 
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { LINEUPS } from '@Constants/extensionConstants';
@@ -122,7 +130,12 @@ export type Target = {
 };
 
 // `params`: further setMatchUpStatus arguments (a swap's `allowChangePropagation`)
-export type Step = { target: Target; outcome: Record<string, unknown>; params?: Record<string, unknown> };
+export type Step = {
+  target: Target;
+  outcome: Record<string, unknown>;
+  params?: Record<string, unknown>;
+  expectedScore?: Score;
+};
 
 // `setup` prepares the standing results before the measured steps.
 // `policyDefinitions`: attached to the tournament before the setup
@@ -5857,11 +5870,12 @@ export function play(
     const recordBefore = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
 
     v1Writes.count = 0;
-    const results = steps.map(({ outcome, params }, i) => {
+    const results = steps.map(({ outcome, params, expectedScore }, i) => {
       if (!realClock) setClock(`2026-10-25T00:0${i + 1}:00.000Z`);
       const matchUpId = matchUpIds[i];
       let before = checkSteps && i ? canonicalJson(tournamentEngine.getTournament().tournamentRecord) : recordBefore;
       const expected = checkSteps && structuredClone(outcome);
+      if (expected && expectedScore) expected.score = expectedScore;
       if (expected && (expected.matchUpStatus === WALKOVER || expected.matchUpStatus === DEFAULTED)) {
         const { matchUp } = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId, inContext: true });
         // The exit stands pending if only the losing player has arrived.
@@ -6841,6 +6855,18 @@ export function prepareHeldCarryCorrection(
       propagateExitStatus: false,
     }).success,
   ).toEqual(true);
+  // The walkover hides the points. Its replacement takes the score the lines earned.
+  let expectedScore: Score | undefined;
+  if (
+    profile.eventType === 'TEAM' &&
+    correction.previous === WALKOVER &&
+    (correction.entered === DEFAULTED || correction.entered === RETIRED)
+  ) {
+    expectedScore = structuredClone(
+      storedMatch(tournamentEngine.getTournament().tournamentRecord, source!.matchUpId).score,
+    );
+    expect(expectedScore?.sets?.length).toBeTruthy();
+  }
   expect(
     tournamentEngine.setMatchUpStatus({
       drawId: 'd',
@@ -6872,6 +6898,7 @@ export function prepareHeldCarryCorrection(
       {
         target: { structureName: source?.structureName, roundNumber: 1, roundPosition: source?.roundPosition },
         outcome,
+        expectedScore,
         params: {
           propagateExitStatus: correction.carry !== false,
           propagateRetirementAsExit: !!correction.retirement,

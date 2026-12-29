@@ -51,6 +51,7 @@ export function groupTally(
     matchUpWrite: MatchUpWrite;
     keepsDecision?: boolean;
     recountsLines?: boolean;
+    disableAutoCalc?: true | null;
     score?: Score;
     matchUpFormat?: string;
     tieMatchUps?: HydratedMatchUp['tieMatchUps'];
@@ -63,6 +64,8 @@ export function groupTally(
           matchUpStatus: call.matchUpWrite.matchUpStatus as MatchUpStatusUnion,
           winningSide: call.matchUpWrite.winningSide as 1 | 2 | undefined,
           score: call.recountsLines ? call.score : (call.score ?? matchUp.score),
+          // Switching to manual scoring changes which lines contribute on this very call.
+          ...(call.disableAutoCalc !== undefined && { disableAutoCalc: !!call.disableAutoCalc }),
           ...(call.matchUpFormat ? { matchUpFormat: call.matchUpFormat } : {}),
           ...(call.tieMatchUps ? { tieMatchUps: call.tieMatchUps } : {}),
         }

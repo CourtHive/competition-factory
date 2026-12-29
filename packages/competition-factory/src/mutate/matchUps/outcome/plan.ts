@@ -4252,14 +4252,29 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
   const points = calledOffPointsOps(view, drawDefinition, matchUpId);
   result.push(...points);
   const held = points[0];
-  if (view.group && held?.op === 'setMatchUpResult' && held.initializesScore) {
+  if (view.group) {
+    // A saved group may still include lines played under a held decision.
+    // Refresh even on a repeat. An uncounted line leaves the team's contribution
+    // as it was, while manual scoring counts the line without changing the team.
+    const recount = held?.op === 'setMatchUpResult' && held.initializesScore;
+    const tieMatchUps =
+      view.line.autoCalcDisabled || recount
+        ? writtenLine(
+            view.line.projectedTieMatchUps,
+            matchUpId,
+            writtenScore(request, write),
+            view.existing.score as Score | undefined,
+          )
+        : undefined;
     const tally = groupTally(view.group, {
       matchUpId: dualMatchUpId,
-      matchUpWrite: { matchUpStatus: held.matchUpStatus, winningSide: held.winningSide } as MatchUpWrite,
-      score: held.score,
-      keepsDecision: true,
-      recountsLines: true,
-      tieMatchUps: view.line.projectedTieMatchUps,
+      matchUpWrite: {
+        matchUpStatus: view.line.dualMatchUpStatus,
+        winningSide: view.line.dualWinningSide,
+      } as MatchUpWrite,
+      // A manual tally has the same raw tie fields as a fresh team result.
+      ...(recount && { keepsDecision: true, recountsLines: true, score: held.score }),
+      tieMatchUps,
     });
     if (!tally) return { abstain: 'tallied' };
     result.push(...tally);
@@ -4739,7 +4754,9 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     : {
         matchUpId,
         matchUpWrite: write,
-        score,
+        disableAutoCalc: autoCalcWrite(request, view),
+        // A clear can leave a completed draw. Tally the score releasedTeamResult stores.
+        score: view.releasedExit?.result.score ?? score,
         matchUpFormat: request.matchUpFormat,
         // a dual its own call clears is tallied with its lines cleared
         tieMatchUps: clearedTallyLines(view, matchUpId, ops),

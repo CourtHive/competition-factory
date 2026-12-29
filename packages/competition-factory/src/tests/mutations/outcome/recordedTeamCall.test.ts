@@ -1,9 +1,10 @@
+import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
 import { isAnyExit } from '@Validators/isExit';
 import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import * as decision from '@Mutate/matchUps/outcome/decide';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -609,6 +610,67 @@ it('withdraws the pending default only on the team clear', () => {
   expect(byCollection(released.record)).toStrictEqual(byCollection(replay.record));
 });
 
+// Read every group after each call, including the groups the call did not touch.
+// Check the tally again with uncounted lines replaced by unplayed places.
+function checkStandings(record: Tournament, step: number) {
+  const groups = record.events?.[0].drawDefinitions?.[0].structures?.flatMap(
+    (container) =>
+      structuresOf(container)?.map((group) => ({
+        group,
+        matchUpFormat: group.matchUpFormat ?? container.matchUpFormat,
+      })) ?? [],
+  );
+  if (!groups?.length) return;
+  const matches = duals();
+  const counts = (tally: any) =>
+    [
+      tally?.matchUpsWon,
+      tally?.matchUpsLost,
+      tally?.matchUpsDrawn,
+      tally?.tieSinglesWon,
+      tally?.tieSinglesLost,
+      tally?.tieDoublesWon,
+      tally?.tieDoublesLost,
+      tally?.tieMatchUpsWon,
+      tally?.tieMatchUpsLost,
+      tally?.setsWon,
+      tally?.setsLost,
+      tally?.gamesWon,
+      tally?.gamesLost,
+      tally?.walkovers,
+      tally?.defaults,
+    ].map((n) => n ?? 0);
+  for (const { group, matchUpFormat } of groups) {
+    const teams = matches.filter((team: any) => matchUpsOf(group)?.some((m) => m.matchUpId === team.matchUpId));
+    if (!teams.length) continue;
+    const seats = positionAssignmentsOf(group) ?? [];
+    expect(seats.length).toBeGreaterThan(0);
+    const tally = (matchUps: any[]) => {
+      const result = tournamentEngine.getParticipantResults({ matchUps, matchUpFormat });
+      expect(result.error).toBeUndefined();
+      return seats.map(({ participantId }) => counts(participantId && result.participantResults[participantId]));
+    };
+    const standing = teams.map((team: any) => {
+      if (!isAnyExit(team.matchUpStatus) || team.disableAutoCalc || team._disableAutoCalc) return team;
+      const ids = exitScoreLines(team);
+      const played = team.matchUpStatus !== WALKOVER && team.score?.sets?.length;
+      const tieMatchUps = team.tieMatchUps.map((line: MatchUp) =>
+        played && (!ids || ids.includes(line.matchUpId))
+          ? line
+          : { ...line, matchUpStatus: TO_BE_PLAYED, score: undefined, winningSide: undefined },
+      );
+      return { ...team, tieMatchUps, _exitScoreLines: undefined, extensions: undefined };
+    });
+    const context = `step ${step}, group ${group.structureId}`;
+    const fresh = tally(teams);
+    expect(
+      seats.map((seat) => counts(seat.tally)),
+      context,
+    ).toEqual(fresh);
+    expect(tally(standing), context).toEqual(fresh);
+  }
+}
+
 // Each walk is played three times per step: about 4s alone, and 16-31s under CI's coverage instrumentation, where
 // the default 30s limit timed one out with nothing wrong. The walk's length is what it tests; its limit is set to fit.
 const WALK_TIMEOUT = 120_000;
@@ -628,6 +690,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       const exit = duals().find((m: any) => m.matchUpId === call.matchUpId && isAnyExit(m.matchUpStatus));
       const once = play(record, [call]);
       const next = stored();
+      checkStandings(next, step);
       const v2 = play(record, [call]);
       const prior = record;
       record = next;

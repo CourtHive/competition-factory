@@ -1,4 +1,5 @@
 import { exitScoreLines, teamDecisionStands } from '@Query/matchUps/exitScoreLines';
+import { DUAL_TALLY_FORMAT } from './dualTallyFormat';
 import { TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { applyResultPoints, type ResultPoints } from '@Query/standings/resultPoints';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
@@ -13,7 +14,7 @@ import { ensureInt } from '@Tools/ensureInt';
 import { isExit } from '@Validators/isExit';
 
 // constants and types
-import { completedMatchUpStatuses, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { completedMatchUpStatuses, COMPLETED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUp, MatchUpStatusUnion, Score, Set as SetType, Side, TallyResult } from '@Types/tournamentTypes';
 import { INVALID_MATCHUP, INVALID_VALUES, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 import type { RoundRobinTallyPolicy } from '@Types/roundRobinTallyPolicy';
@@ -318,6 +319,9 @@ export function getMatchUpContribution({
   const contribution: TallyLedger = ledger ?? Object.create(null); // as participantResults (#242, #244)
   const { matchUpStatus, tieFormat, score, winningSide, sides } = matchUp;
   const tieMatchUps = standingLines(matchUp);
+  // A group refresh has no format for the team aggregate. A level result
+  // uses the same scoring contract here as when the group was first tallied.
+  if (tieMatchUps?.length && matchUpStatus === COMPLETED && !winningSide) matchUpFormat ??= DUAL_TALLY_FORMAT;
 
   // first-class (NATIVE) with fallback to the legacy `_disableAutoCalc` hydrated alias (LEGACY)
   const disableAutoCalc = manualScoring(matchUp);

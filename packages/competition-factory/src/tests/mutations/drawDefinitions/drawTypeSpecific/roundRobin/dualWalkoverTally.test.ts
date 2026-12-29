@@ -1,3 +1,4 @@
+import { setSubscriptions } from '@Global/state/globalState';
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
 import { getStructureInconsistencies } from '@Query/drawDefinition/getStructureInconsistencies';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -7,10 +8,12 @@ import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
+import { MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
 import {
   CANCELLED,
   COMPLETED,
   DEFAULTED,
+  DOUBLE_WALKOVER,
   IN_PROGRESS,
   RETIRED,
   TO_BE_PLAYED,
@@ -247,6 +250,118 @@ describe.each([
       expect(refreshed()).toEqual(stored());
       expectCheckersClean(drawId);
     }
+  });
+
+  it('refreshes an older stored tally on clearing an unplayed line under a walkover', () => {
+    const { readDual, lines, scoreLine, clearLine, decideDual, stored, refreshed } = setUp(generate);
+    const assignments = (record: any) =>
+      record.events[0].drawDefinitions[0].structures
+        .flatMap((structure: any) => structure.structures ?? [structure])
+        .flatMap((group: any) => group.positionAssignments);
+    expect(scoreLine(lines[0], 2).success).toBe(true);
+    const earlier = assignments(structuredClone(tournamentEngine.getTournament().tournamentRecord));
+    expect(decideDual(WALKOVER).success).toBe(true);
+    const expected = refreshed();
+    // Load a record whose standings still include the line played before the walkover.
+    const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+    for (const seat of assignments(record)) {
+      const old = earlier.find((row: any) => row.participantId === seat.participantId);
+      if (old?.tally) seat.tally = old.tally;
+    }
+    expect(tournamentEngine.setState(record).success).toBe(true);
+    expect(stored()[0].tieMatchUpsLost).toBe(1);
+    const held = readDual();
+    const notices: any[] = [];
+    setSubscriptions({ subscriptions: { [MODIFY_POSITION_ASSIGNMENTS]: (items: any[]) => notices.push(...items) } });
+    try {
+      expect(clearLine(lines[1]).success).toBe(true);
+      expect(stored()).toStrictEqual(expected);
+      expect(refreshed()).toStrictEqual(expected);
+      expect(notices).toHaveLength(1);
+      expect(readDual().matchUpStatus).toBe(WALKOVER);
+      expect(readDual().score).toStrictEqual(held.score);
+      expect(readDual().tieMatchUps[0].score).toStrictEqual(held.tieMatchUps[0].score);
+      expect(clearLine(lines[1]).success).toBe(true);
+      expect(notices).toHaveLength(1);
+    } finally {
+      setSubscriptions({ subscriptions: {} });
+    }
+  });
+
+  it.each([WALKOVER, DOUBLE_WALKOVER])(
+    'holds no points under %s, then counts the standing lines on a change or clear',
+    (status) => {
+      let result: ReturnType<typeof mocksEngine.generateOutcome>['outcome'];
+      const run = (action: 'default' | 'clear' | 'fresh') => {
+        const { drawId, readDual, lines, decideDual, stored, refreshed } = setUp(generate);
+        result ??= mocksEngine.generateOutcome({
+          matchUpFormat: lines[0].matchUpFormat,
+          matchUpStatusProfile: {},
+          winningSide: 2,
+        }).outcome;
+        expect(
+          tournamentEngine.setMatchUpStatus({
+            drawId,
+            matchUpId: lines[0].matchUpId,
+            outcome: structuredClone(result),
+          }).success,
+        ).toBe(true);
+        const played = stored();
+        const score = structuredClone(readDual().score);
+        const lineScore = structuredClone(readDual().tieMatchUps[0].score);
+        if (action !== 'fresh') {
+          const matchUpId = readDual().matchUpId;
+          const outcome = { matchUpStatus: status, ...(status === WALKOVER && { winningSide: 1 }) };
+          expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toBe(true);
+          expect(readDual().score?.sets).toBeUndefined();
+          expect(exitScoreLines(readDual())).toBeUndefined();
+          expect(stored()[0]).toMatchObject({
+            tieMatchUpsWon: 0,
+            tieMatchUpsLost: 0,
+            setsWon: 0,
+            setsLost: 0,
+            gamesWon: 0,
+            gamesLost: 0,
+          });
+          expect(stored()).toStrictEqual(refreshed());
+          if (action === 'clear') {
+            expect(
+              tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED } })
+                .success,
+            ).toBe(true);
+            expect(readDual().score).toStrictEqual(score);
+            expect(stored()).toStrictEqual(played);
+          }
+        }
+        if (action !== 'clear') {
+          expect(decideDual(DEFAULTED).success).toBe(true);
+          expect(readDual().matchUpStatus).toBe(DEFAULTED);
+          expect(readDual().score).toStrictEqual(score);
+          expect(stored()[0].tieMatchUpsLost).toBe(1);
+        }
+        expect(readDual().tieMatchUps[0].score).toStrictEqual(lineScore);
+        expect(stored()).toStrictEqual(refreshed());
+        return stored();
+      };
+      run('clear');
+      expect(run('default')).toEqual(run('fresh'));
+    },
+  );
+
+  it('counts later lines when the same default is entered with manual scoring', () => {
+    const { drawId, readDual, lines, scoreLine, decideDual, stored, refreshed } = setUp(generate);
+    expect(decideDual(DEFAULTED).success).toBe(true);
+    expect(scoreLine(lines[0], 2).success).toBe(true);
+    expect(stored()[0].tieMatchUpsLost).toBe(0);
+    expect(stored()).toStrictEqual(refreshed());
+    const matchUpId = readDual().matchUpId;
+    const outcome = { matchUpStatus: DEFAULTED, winningSide: 1 };
+    expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome, disableAutoCalc: true }).success).toBe(true);
+    expect(stored()[0].tieMatchUpsLost).toBe(1);
+    expect(stored()).toStrictEqual(refreshed());
+    expect(scoreLine(lines[0], 1).success).toBe(true);
+    expect(stored()[0].tieMatchUpsWon).toBe(1);
+    expect(stored()).toStrictEqual(refreshed());
   });
 
   it('keeps the score and the counted lines together on cancellation', () => {

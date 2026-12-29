@@ -174,7 +174,10 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   const planned = autoCalculated(args.request, view);
   const route = chooseRoute(planned, view);
   if (route === 'winner') view = afterNobodySentOn(view);
-  const plan = route ? planWrite(planned, view, route) : undefined;
+  // A replacement exit takes the lines that stand now. The writer must see
+  // those points before it decides whether an unscored exit omits the score.
+  const scored = view.newExitScore ? { ...planned, score: view.newExitScore } : planned;
+  const plan = route ? planWrite(scored, view, route) : undefined;
   // A swap naming just the other winner keeps the original walkover or default.
   // Read its path through the BYE as for an explicit exit, including the links beyond it.
   const inherited =
@@ -1105,9 +1108,21 @@ function toResult(refusal: Refusal, args: BuildViewArgs): ResultType {
 /** Fold the complete program, append final cleanup, and return the authoritative executable plan and view. */
 /** the settle has-work predicates on a working view the call's ops leave, as `finalizePlan` reads them */
 /** A line that sends nobody on: what else the draw may owe was owed before, and is not this call's to settle. */
-function writesLineAlone({ line }: OutcomeView, { matchUpId }: OutcomeRequest, ops: OutcomeOp[]) {
+function writesLineAlone({ line, group }: OutcomeView, { matchUpId }: OutcomeRequest, ops: OutcomeOp[]) {
   const own = new Set([matchUpId, line?.dualMatchUpId]);
-  return !!line && ops.every((op) => 'entity' in op || ('matchUpId' in op && own.has(op.matchUpId)));
+  // Refreshing the group's standings for a held or manual team score
+  // moves no team. It must not reopen the double exit above the line.
+  return (
+    !!line &&
+    ops.every(
+      (op) =>
+        'entity' in op ||
+        ('matchUpId' in op && own.has(op.matchUpId)) ||
+        (op.op === 'setParticipantResults' &&
+          op.structureId === group?.structureId &&
+          (line.teamDecisionStands || line.autoCalcDisabled)),
+    )
+  );
 }
 
 function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingView, ops: OutcomeOp[]): SettleSite[] {
