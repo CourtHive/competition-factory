@@ -98,10 +98,11 @@ function fromEntry<Facts>(entry: Entry<Facts>): Saved<Facts> {
   return { results, record, notices, facts };
 }
 
-export function savedExpectations<Facts = Record<string, never>>(name: string) {
+// A selective save replays only the named entries. All other cases still check their saved results.
+export function savedExpectations<Facts = Record<string, never>>(name: string, only?: ReadonlySet<string>) {
   const file = path.join(SAVED_DIR, `${name}.json`);
   const entries: Record<string, Entry<Facts> | 0> =
-    !SAVING && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+    (!SAVING || only) && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   // `0` is a scenario the reference run gave no expectation for: it is saved too, so a scenario the file has never
   // seen is told apart from one it was saved without
   const stored: Record<string, Saved<Facts> | undefined> = Object.fromEntries(
@@ -121,14 +122,17 @@ export function savedExpectations<Facts = Record<string, never>>(name: string) {
      * from it means the scenario has no expectation, and that is kept as well. A label the file does not hold at all
      * is an error: the scenarios changed, and the expectations have to be saved again.
      */
-    expectation(label: string, reference: () => { observed: Observed; facts: Facts } | undefined) {
+    expectation(
+      label: string,
+      reference: (previous?: Saved<Facts>) => { observed: Observed; facts: Facts } | undefined,
+    ) {
       if (asked.has(label)) throw new Error(`saved expectations (${name}): label asked twice: ${label}`);
       asked.add(label);
-      if (!SAVING) {
+      if (!SAVING || (only && !only.has(label))) {
         if (!(label in stored)) throw new Error(`saved expectations (${name}): nothing saved for: ${label}`);
         return stored[label];
       }
-      const played = reference();
+      const played = reference(stored[label]);
       written[label] = played && { ...digests(played.observed), facts: played.facts };
       return written[label];
     },
@@ -141,9 +145,14 @@ export function savedExpectations<Facts = Record<string, never>>(name: string) {
       if (zone === undefined) delete process.env.TZ;
       else process.env.TZ = zone;
       if (SAVING) {
+        // Do not publish a partial refresh if a selected case failed or never ran.
+        for (const label of only ?? []) {
+          if (!Object.hasOwn(stored, label) || !Object.hasOwn(written, label))
+            throw new Error(`saved expectations (${name}): incomplete refresh of ${label}`);
+        }
         mkdirSync(SAVED_DIR, { recursive: true });
         // one entry a line, in label order, so a diff names the scenarios that moved
-        const lines = Object.entries(written)
+        const lines = Object.entries({ ...stored, ...written })
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([label, saved]) => `${JSON.stringify(label)}: ${saved ? JSON.stringify(toEntry(saved)) : 0}`);
         writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
@@ -153,6 +162,6 @@ export function savedExpectations<Facts = Record<string, never>>(name: string) {
       if (unread.length)
         throw new Error(`saved expectations (${name}): ${unread.length} never asked, first: ${unread[0]}`);
     },
-    size: () => Object.keys(SAVING ? written : stored).length,
+    size: () => Object.keys(SAVING && !only ? written : stored).length,
   };
 }

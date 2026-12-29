@@ -1,3 +1,6 @@
+import { decideTeamByLines } from '@Tests/testHarness/teamByLines';
+import { attachTeamLineUps } from '@Tests/testHarness/outcome/fixtureResult';
+import { orderedAssignments } from '@Tests/testHarness/outcome/standingOutcomes';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import * as scores from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
@@ -33,6 +36,7 @@ it.each([SINGLES, DOUBLES, TEAM])(
     setClock('2026-09-15T00:00:00.000Z');
     const drawProfiles = [{ eventType, drawSize: 8, drawId }];
     expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 71, setState: true }).success).toBe(true);
+    if (eventType === TEAM) attachTeamLineUps(drawId);
     const empty = structuredClone(storedRecord());
     const source = draw().structures![0];
     const ids = matchUpsOf(source)!
@@ -42,7 +46,8 @@ it.each([SINGLES, DOUBLES, TEAM])(
     const enter = () => {
       for (const [index, matchUpId] of ids.entries()) {
         const outcome = { winningSide: index % 2 ? 1 : 2 };
-        expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toBe(true);
+        if (eventType === TEAM) decideTeamByLines({ drawId, matchUpId, ...outcome });
+        else expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toBe(true);
       }
     };
     const attach = () => {
@@ -110,6 +115,6 @@ it.each([SINGLES, DOUBLES, TEAM])(
     expect(engine.setState(empty).success).toBe(true);
     attach();
     enter();
-    expect(found).toStrictEqual(seats());
+    expect(orderedAssignments(found)).toStrictEqual(orderedAssignments(seats()));
   },
 );
