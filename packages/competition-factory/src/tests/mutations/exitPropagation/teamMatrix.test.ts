@@ -14,7 +14,7 @@ import { expect, test } from 'vitest';
  * Four draw types as TEAM events with a DOMINANT_DUO tieFormat, the matrix's sizes, reductions, exit
  * statuses and propagation flags, in two arms:
  *
- *  - **dual** — no lineups. The driver sees only the duals, so every exit is entered on a dual: a
+ *  - **dual** — ordinary wins come from line results. Every exit is entered on a dual: a
  *    whole-dual walkover, default, retirement, or double exit.
  *  - **line** — lineups attached. The driver scores the LINES; the duals auto-complete through
  *    `updateTieMatchUpScore`; the periodic exit lands on a line or a dual, whichever is next.

@@ -1,3 +1,4 @@
+import { teamLineWins } from '@Tests/testHarness/teamByLines';
 import { checkErrorAtomicity, checkInvariants, getDrawMatchUps, observeMutation } from './transitions';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import type { PropertyFailure } from './transitions';
@@ -88,8 +89,12 @@ export function firstUndecidableDual(matchUps: any[], skip: Set<string> = new Se
     .sort(canonicalOrder)[0];
 }
 
-export function nextPlayable(drawId: string, skip: Set<string> = new Set()): any {
-  return firstPlayable(getDrawMatchUps(drawId), skip);
+function candidates(matchUps: any[], teamMatchesOnly: boolean) {
+  return teamMatchesOnly ? matchUps.filter((m) => !m.collectionId) : matchUps;
+}
+
+export function nextPlayable(drawId: string, skip: Set<string> = new Set(), teamMatchesOnly = false): any {
+  return firstPlayable(candidates(getDrawMatchUps(drawId), teamMatchesOnly), skip);
 }
 
 /**
@@ -137,11 +142,13 @@ export type Refusal = {
 export function playForward({
   propagateExitStatus,
   winningSideFor,
+  teamMatchesOnly = false,
   exitPeriod = 3,
   maxSteps = 200,
   exitOutcome,
   drawId,
 }: {
+  teamMatchesOnly?: boolean;
   winningSideFor?: (matchUp: any) => number;
   propagateExitStatus: boolean;
   exitPeriod?: number;
@@ -166,7 +173,7 @@ export function playForward({
   let matchUps: any[] = getDrawMatchUps(drawId);
 
   for (let taken = 0; taken < maxSteps; taken++) {
-    const playable = firstPlayable(matchUps, skip);
+    const playable = firstPlayable(candidates(matchUps, teamMatchesOnly), skip);
     const target = playable ?? firstUndecidableDual(matchUps, skip);
     if (!target) return { failures, refusals };
 
@@ -175,6 +182,21 @@ export function playForward({
     const winner = { winningSide: winningSideFor?.(target) ?? 1 };
     const decided = playable ? winner : directorsDecision(target, winner);
     const outcome = exitStep ? exitOutcome : decided;
+    // Each line is a separate mutation with its own atomicity and draw checks.
+    // The exit cadence still counts team matches, including the one just decided.
+    if (teamMatchesOnly && playable && !exitStep) {
+      for (const call of teamLineWins({ drawId, matchUpId: target.matchUpId, ...winner })) {
+        const observed = observeMutation({ ...call, propagateExitStatus, priorHash });
+        priorHash = observed.after;
+        matchUps = observed.matchUps;
+        failures.push(...checkErrorAtomicity(observed, call.matchUpId), ...checkInvariants(observed, call.matchUpId));
+        if (failures.length) return { failures, refusals };
+        if (!observed.mutated) throw new Error(`Team line did not advance: ${JSON.stringify(observed.error)}`);
+      }
+      if (matchUps.find((m) => m.matchUpId === target.matchUpId)?.winningSide !== winner.winningSide)
+        throw new Error('The line results did not decide the team match');
+      continue;
+    }
     const observation = observeMutation({
       matchUpId: target.matchUpId,
       propagateExitStatus,

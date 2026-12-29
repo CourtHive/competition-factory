@@ -2,7 +2,7 @@ import { TEAM_EXTENSION_DUAL_CELLS, runMatrixCell } from '@Tests/testHarness/exi
 import { expect, test } from 'vitest';
 
 /**
- * THE TEAM ARM OVER THE SEVEN EXTENSION DRAW TYPES, DUAL LEVEL: no lineups, every exit on a dual.
+ * THE TEAM ARM OVER THE SEVEN EXTENSION DRAW TYPES, DUAL LEVEL: ordinary wins on lines, every exit on a dual.
  *
  * Composed in `matrixCells.ts` (§ THE TEAM ARM, EXTENDED), from a seed base of its own so that no
  * existing cell's draw moves. Same per-cell body as `teamMatrix.test.ts` (`runMatrixCell`): the exit
