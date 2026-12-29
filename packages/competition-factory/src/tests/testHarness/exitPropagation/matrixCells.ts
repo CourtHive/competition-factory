@@ -74,7 +74,7 @@ export type MatrixCell = {
   /** TEAM cells: the event type and tieFormat the draw is generated with */
   tieFormatName?: string;
   eventType?: string;
-  /** TEAM cells: attach lineups before play, so the driver scores LINES as well as duals */
+  /** TEAM cells: whether the driver can choose a line as its next exit target */
   lineUps?: boolean;
   /** TEAM line cells: the losing side of every dual takes one rubber (see `unevenDualWinningSide`) */
   unevenDuals?: UnevenDuals;
@@ -137,7 +137,7 @@ export const isUnpopulatedLuckyDraw = (cell: { drawType: string; drawSize: numbe
  * THE TEAM ARM (assessment G2). Four draw types as TEAM events with a DOMINANT_DUO tieFormat, in
  * two arms from their own seed ranges:
  *
- *  - DUAL-level: no lineups, so the driver sees only the duals and every exit — single or double —
+ *  - DUAL-level: ordinary wins come from the lines. Every exit — single or double —
  *    is entered on a dual. Measured 2026-10-01: 72 of 72 probe cells clean before this arm existed.
  *  - LINE-level: lineups attached, so the driver scores the LINES and the duals auto-complete; the
  *    periodic exit lands on a line or a dual, whichever is next. This is the arm that exercises
@@ -279,9 +279,7 @@ export const cellExitOutcome = (exitStatus: string): any => {
  * generate or nothing was playable — a caller must not count either as a played cell.
  */
 /**
- * Generate a cell's draw into engine state. TEAM cells carry their event type and tieFormat, and
- * `lineUps` attaches generated lineups so every dual's lines hold participants — without them the
- * driver sees only the duals, which is the dual-level arm; with them it scores lines too.
+ * Generate the line-ups on both TEAM arms. The dual arm still targets only team matches for exits.
  */
 function generateCell(cell: MatrixCell, drawId: string, policyDefinitions?: any): boolean {
   setSubscriptions({});
@@ -301,7 +299,7 @@ function generateCell(cell: MatrixCell, drawId: string, policyDefinitions?: any)
     setState: true,
   });
   if (!drawIds?.includes(drawId)) return false;
-  if (cell.lineUps) {
+  if (cell.eventType === TEAM) {
     const result: any = generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId });
     if (!result?.success) return false;
   }
@@ -319,8 +317,9 @@ const stepGuard = (drawId: string): number =>
 
 export function runMatrixCell(cell: MatrixCell, drawId: string): PropertyFailure[] | undefined {
   if (!generateCell(cell, drawId)) return undefined;
+  const teamMatchesOnly = cell.eventType === TEAM && !cell.lineUps;
 
-  const target = nextPlayable(drawId);
+  const target = nextPlayable(drawId, undefined, teamMatchesOnly);
   if (!target?.matchUpId) return undefined;
 
   const outcome = cellExitOutcome(cell.exitStatus);
@@ -330,6 +329,7 @@ export function runMatrixCell(cell: MatrixCell, drawId: string): PropertyFailure
   if (!failures.length) {
     failures.push(
       ...playForward({
+        teamMatchesOnly,
         propagateExitStatus: cell.propagateExitStatus,
         winningSideFor: cell.unevenDuals ? unevenDualWinningSide(cell.unevenDuals) : undefined,
         exitPeriod: cell.unevenDuals ? UNEVEN_DUAL_EXIT_PERIOD : undefined,
@@ -350,17 +350,18 @@ export function playMatrixCell(
   policyDefinitions?: any,
 ): boolean {
   if (!generateCell(cell, drawId, policyDefinitions)) return false;
+  const teamMatchesOnly = cell.eventType === TEAM && !cell.lineUps;
 
   const outcome = cellExitOutcome(cell.exitStatus);
   if (arm === 'control') {
-    playForward({ propagateExitStatus: cell.propagateExitStatus, exitOutcome: undefined, drawId });
+    playForward({ teamMatchesOnly, propagateExitStatus: cell.propagateExitStatus, exitOutcome: undefined, drawId });
     return true;
   }
 
-  const target = nextPlayable(drawId);
+  const target = nextPlayable(drawId, undefined, teamMatchesOnly);
   if (target?.matchUpId) {
     step({ propagateExitStatus: cell.propagateExitStatus, matchUpId: target.matchUpId, drawId, outcome });
   }
-  playForward({ propagateExitStatus: cell.propagateExitStatus, exitOutcome: outcome, drawId });
+  playForward({ teamMatchesOnly, propagateExitStatus: cell.propagateExitStatus, exitOutcome: outcome, drawId });
   return true;
 }
