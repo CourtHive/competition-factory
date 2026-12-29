@@ -14,7 +14,14 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { DRAW_POSITION_ASSIGNED, DRAW_POSITION_OCCUPIED } from '@Constants/errorConditionConstants';
+import {
+  CANNOT_CHANGE_OUTCOME,
+  CANNOT_CHANGE_WINNING_SIDE,
+  INVALID_VALUES,
+  RESULTS_DOWNSTREAM,
+  DRAW_POSITION_ASSIGNED,
+  DRAW_POSITION_OCCUPIED,
+} from '@Constants/errorConditionConstants';
 import {
   ABANDONED,
   CANCELLED,
@@ -32,6 +39,7 @@ import {
   ADAPTIVE,
   COMPASS,
   OLYMPIC,
+  PAGE_PLAYOFF,
   DOUBLE_ELIMINATION,
   FEED_IN_CHAMPIONSHIP,
   FEED_IN_CHAMPIONSHIP_TO_QF,
@@ -61,16 +69,31 @@ afterEach(() => {
   engine.reset();
 });
 
+const threeLines = {
+  winCriteria: { valueGoal: 2 },
+  collectionDefinitions: [
+    {
+      collectionName: 'Singles',
+      collectionId: 'singles',
+      matchUpType: SINGLES,
+      matchUpFormat: 'SET3-S:6/TB7',
+      matchUpCount: 3,
+      matchUpValue: 1,
+    },
+  ],
+};
+
 function open(
   drawType: string,
   eventType: typeof SINGLES | typeof DOUBLES | typeof TEAM = DOUBLES,
   drawSize = 8,
   participantsCount = drawSize,
+  tieFormat?: typeof threeLines,
 ) {
   setClock('2026-10-25T00:01:00.000Z');
   expect(
     mocks.generateTournamentRecord({
-      drawProfiles: [{ drawId, drawType, eventType, participantsCount, drawSize }],
+      drawProfiles: [{ drawId, drawType, eventType, participantsCount, drawSize, ...(tieFormat ? { tieFormat } : {}) }],
       setState: true,
       nonRandom: 1,
     }).success,
@@ -107,10 +130,7 @@ function enter(...args: Parameters<typeof submit>) {
   expect(actual.result.success, JSON.stringify(actual.result)).toBe(true);
 }
 
-function refuses(
-  error: typeof DRAW_POSITION_OCCUPIED | typeof DRAW_POSITION_ASSIGNED,
-  ...args: Parameters<typeof submit>
-) {
+function refuses(error: { code: string }, ...args: Parameters<typeof submit>) {
   const before = snapshot();
   const actual = submit(...args);
   expect(actual.result.error).toStrictEqual(error);
@@ -133,12 +153,19 @@ function snapshot() {
     'tieMatchUps',
     'finishingRound',
   ];
-  return structuredClone(
+  const result = structuredClone(
     draw().structures?.map((s) => ({
       seats: positionAssignmentsOf(s),
       matches: matchUpsOf(s)?.map((m) => Object.fromEntries(Object.entries(m).filter(([key]) => keys.includes(key)))),
     })),
   );
+  // Line timestamps advance even on a clear with no change to the tally.
+  for (const structure of result ?? []) {
+    for (const match of structure.matches ?? []) {
+      if (Array.isArray(match.tieMatchUps)) for (const line of match.tieMatchUps) delete line.updatedAt;
+    }
+  }
+  return result;
 }
 
 it.each([OLYMPIC, COMPASS])(
@@ -196,6 +223,480 @@ const place = (name: string, position: number) => defined(places(name).find((a) 
 const marks = (matchUpId: string) => Object.values(stored(matchUpId).sideExitProvenance ?? {});
 const main = (pos: number, round = 1) => id('Main', pos, round);
 const consolation = (pos: number, round = 1) => id('Consolation', pos, round);
+
+it('a score replaces a double default in a backdraw with two earlier exits', () => {
+  open(DOUBLE_ELIMINATION, SINGLES);
+  enter(main(2), loss, false, giveBye);
+  enter(main(1), retire, true, { ...exchange, ...giveBye });
+  enter(main(3), won(2), false, giveBye);
+  enter(main(4), double, undefined, giveBye);
+  enter(main(1, 2), walk, true, { ...exchange, ...giveBye });
+  enter(main(1, 3), loss, false, giveBye);
+  enter(back(2, 1), { winningSide: 2 }, undefined, { ...exchange, ...giveBye });
+  const before = snapshot();
+  const source = back(1, 3);
+  enter(source, won(2), true, giveBye);
+  enter(source, bothDefault, false, giveBye);
+  expect(stored(source)).toMatchObject(bothDefault);
+  enter(source, won(1), true, { ...exchange, ...giveBye });
+  expect(stored(source)).toMatchObject({ winningSide: 1, matchUpStatus: COMPLETED, score: won(1).score });
+  expect(Object.hasOwn(stored(source), 'sideStatusCodes')).toBe(false);
+  enter(source, { ...clear, matchUpStatus: TO_BE_PLAYED }, undefined, giveBye);
+  expect(snapshot()).toStrictEqual(before);
+});
+
+it('a line can decide a team match after both positions in the final are closed', () => {
+  open(PAGE_PLAYOFF, TEAM, 4, 4, threeLines);
+  enter(qualifier(), { matchUpStatus: DOUBLE_WALKOVER }, undefined, giveBye);
+  handBye('Final', 2);
+  enter(line(qualifier(), 2), walked, true, giveBye);
+  enter(eliminated(), double, undefined, { ...giveBye, ...exchange });
+  handBye('Final', 1);
+  enter(line(qualifier(), 3), won(1), true, { ...giveBye, ...exchange });
+  expect(stored(qualifier()).winningSide).toBe(1);
+  expect(places('Final').map((p) => p.bye)).toStrictEqual([true, true]);
+});
+
+const line = (matchUpId: string, position: number) =>
+  defined(stored(matchUpId).tieMatchUps?.find((m) => m.collectionPosition === position)).matchUpId;
+const qualifier = () => id('Qualifier 1', 1);
+const eliminated = () => id('Eliminator', 1);
+const walked = { matchUpStatus: WALKOVER, winningSide: 1 } as const;
+const byRetirement = { winningSide: 1, matchUpStatus: RETIRED, sideStatusCodes: { 2: 'RJ' } } as const;
+
+it('a scored line beside a carried exit keeps the hand bye in the next structure', () => {
+  open(ADAPTIVE, TEAM, 16, 16, threeLines);
+  enter(east(8), loss, true, { ...noBye, ...exchange });
+  enter(east(7), second, true, { ...noBye, ...exchange });
+  handBye('South', 4);
+  const played = line(id('West', 4), 2);
+  enter(played, won(2), false, { ...noBye, ...exchange });
+  expect(stored(played)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
+  expect(place('South', 4).bye).toBe(true);
+});
+
+it('a team default replaces a double default alongside an entered line', () => {
+  const start = open(FIRST_MATCH_LOSER_CONSOLATION, TEAM, 8, 8, threeLines);
+  const played = line(main(1), 2);
+  const defaulted = { matchUpStatus: DEFAULTED, winningSide: 2 } as const;
+  enter(played, won(2), true, noBye);
+  enter(main(2), { winningSide: 1 }, true, { ...noBye, ...exchange });
+  enter(main(1), bothDefault, undefined, { ...noBye, ...exchange });
+  enter(main(1), defaulted, true, noBye);
+  expect(stored(played)).toMatchObject({ winningSide: 2, matchUpStatus: COMPLETED });
+  expect(stored(main(1))).toMatchObject(defaulted);
+  const after = snapshot();
+  engine.setState(structuredClone(start), false);
+  enter(played, won(2), true, noBye);
+  enter(main(2), { winningSide: 1 }, true, noBye);
+  enter(main(1), firstDefault, true, noBye);
+  expect(snapshot()).toStrictEqual(after);
+});
+
+it('clearing the unused line leaves a team double walkover over two scored wins', () => {
+  open(PAGE_PLAYOFF, TEAM, 4, 4, threeLines);
+  const source = qualifier();
+  enter(line(source, 2), won(2), undefined, giveBye);
+  enter(line(source, 1), won(2), true, giveBye);
+  expect(stored(source)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
+  enter(source, double, true, giveBye);
+  expect(stored(source)).toMatchObject(double);
+  const before = snapshot();
+  enter(line(source, 3), { ...clear, matchUpStatus: TO_BE_PLAYED }, undefined, giveBye);
+  expect(stored(source)).toMatchObject(double);
+  expect(Object.hasOwn(stored(source), 'winningSide')).toBe(false);
+  expect(snapshot()).toStrictEqual(before);
+});
+
+it('a team can still win when hand byes already fill both places in the final', () => {
+  open(PAGE_PLAYOFF, TEAM, 4, 4, threeLines);
+  enter(qualifier(), { matchUpStatus: DOUBLE_WALKOVER }, undefined, giveBye);
+  handBye('Final', 2);
+  handBye('Final', 1);
+  enter(qualifier(), { winningSide: 2 }, undefined, { ...giveBye, ...exchange });
+  expect(stored(qualifier()).winningSide).toBe(2);
+  expect(places('Final').map((p) => p.bye)).toStrictEqual([true, true]);
+});
+
+it('a hand bye holds the decider against a new loser', () => {
+  open(DOUBLE_ELIMINATION, DOUBLES, 8, 5);
+  enter(main(2, 2), firstDefault, true, giveBye);
+  enter(main(2), walked, undefined, giveBye);
+  enter(main(1, 2), loss, undefined, giveBye);
+  enter(main(1, 3), walk, undefined, giveBye);
+  enter(main(2, 2), firstDefault, false, giveBye);
+  enter(back(2, 2), double, false, giveBye);
+  enter(back(1, 4), walk, false, { ...giveBye, ...exchange });
+  enter(main(1, 4), double, false, giveBye);
+  handBye('Decider', 2);
+  expect(refuses(DRAW_POSITION_OCCUPIED, main(1, 4), second, false, giveBye)).toMatchObject({
+    loserTargetLink: { target: { structureId: structure('Decider').structureId } },
+  });
+});
+
+it.each([CANCELLED, INCOMPLETE, ABANDONED] as const)(
+  'an entered final changed to %s still holds the former award',
+  (matchUpStatus) => {
+    open(PAGE_PLAYOFF, DOUBLES, 4);
+    enter(eliminated(), won(1), undefined, giveBye);
+    enter(qualifier(), loss, true, { ...giveBye, ...exchange });
+    enter(id('Final', 1), won(2), undefined, { ...giveBye, ...exchange });
+    enter(id('Final', 1), { matchUpStatus }, undefined, giveBye);
+    expect(refuses(CANNOT_CHANGE_OUTCOME, qualifier(), retired, true, giveBye)).toStrictEqual({
+      blockingMatchUpId: id('Qualifier 2', 1),
+      currentMatchUpStatus: WALKOVER,
+      matchUpStatus: RETIRED,
+    });
+  },
+);
+
+it('a played later round holds a walkover against a reversal by retirement', () => {
+  open(DOUBLE_ELIMINATION, DOUBLES, 8, 6);
+  enter(main(2, 2), walked, undefined, noBye);
+  enter(main(2), walked, false, { ...noBye, ...exchange });
+  enter(main(3), { winningSide: 2 }, true, noBye);
+  enter(main(1, 2), firstDefault, true, { ...noBye, ...exchange });
+  enter(main(1, 3), loss, true, noBye);
+  enter(back(1, 3), won(1), false, noBye);
+  enter(main(1, 4), won(2), undefined, { ...noBye, ...exchange });
+  expect(refuses(CANNOT_CHANGE_OUTCOME, main(1, 3), byRetirement, undefined, { ...noBye, ...exchange })).toStrictEqual({
+    blockingMatchUpId: main(1, 4),
+    currentMatchUpStatus: WALKOVER,
+    matchUpStatus: RETIRED,
+  });
+});
+
+it('a line played in the consolation holds the team exit that sent its opponent', () => {
+  open(FEED_IN_CHAMPIONSHIP, TEAM, 8, 6, threeLines);
+  enter(main(2), second, undefined, noBye);
+  enter(main(3), bothDefault, true, { ...exchange, ...noBye });
+  enter(main(1, 2), { matchUpStatus: WALKOVER, winningSide: 2 }, true, noBye);
+  enter(main(1, 3), walked, true, noBye);
+  enter(line(consolation(1, 4), 1), won(2), false, noBye);
+  expect(refuses(CANNOT_CHANGE_WINNING_SIDE, main(2), walk, true, noBye)).toMatchObject({
+    winningSide: 1,
+    blockingMatchUpId: consolation(1, 4),
+  });
+});
+
+it('a played consolation line also holds a change on an earlier line', () => {
+  open(FIRST_MATCH_LOSER_CONSOLATION, TEAM, 8, 6, threeLines);
+  enter(main(3), { winningSide: 2 }, undefined, { ...giveBye, ...exchange });
+  enter(main(2), { winningSide: 1 }, false, { ...giveBye, ...exchange });
+  enter(main(2, 2), firstDefault, false, giveBye);
+  enter(main(1, 2), double, false, giveBye);
+  enter(line(consolation(1, 3), 1), won(2), false, { ...giveBye, ...exchange });
+  expect(refuses(RESULTS_DOWNSTREAM, line(main(1, 2), 3), double, true, giveBye)).toStrictEqual({
+    blockingMatchUpId: consolation(1, 3),
+  });
+});
+
+it('a repeated double walkover cannot claim the receiving position taken by a hand bye', () => {
+  open(PAGE_PLAYOFF, SINGLES, 4);
+  enter(eliminated(), double, undefined, giveBye);
+  handBye('Qualifier 2', 1);
+  refuses(INVALID_VALUES, eliminated(), { matchUpStatus: DOUBLE_WALKOVER }, true, giveBye);
+});
+
+it('changing a team walkover to a carried retirement cannot displace a hand bye', () => {
+  open(PLAYOFF, TEAM, 16, 12, threeLines);
+  const source = id('1-16', 2);
+  enter(source, walk, true, { ...exchange, ...noBye });
+  enter(id('1-16', 4), walk, true, { ...exchange, ...noBye });
+  handBye('11-12', 1);
+  expect(refuses(INVALID_VALUES, source, byRetirement, true, { ...exchange, ...noBye })).toStrictEqual({
+    progressExitStatus: true,
+  });
+});
+
+const giveBye = { policyDefinitions: { progression: { doubleExitPropagateBye: true } } };
+const retired = { ...retire, sideStatusCodes: { 1: 'RJ' } } as const;
+const east = (position: number) => id('East', position);
+const back = (position: number, round: number) => id('Backdraw', position, round);
+
+it('a walkover replacing a double default discards all traces of the original score', () => {
+  const start = open(ADAPTIVE);
+  const source = east(3);
+  enter(source, won(1), false, giveBye);
+  enter(source, { matchUpStatus: DOUBLE_DEFAULT }, true, { ...giveBye, ...exchange });
+  enter(east(4), walk, true, giveBye);
+  enter(source, loss, false, giveBye);
+  expect(Object.hasOwn(stored(source), 'score')).toBe(false);
+  const corrected = snapshot();
+  for (const early of [true, false]) {
+    engine.setState(structuredClone(start), false);
+    if (early) enter(source, loss, false, giveBye);
+    enter(east(4), walk, true, giveBye);
+    if (!early) enter(source, loss, false, giveBye);
+    expect(snapshot()).toStrictEqual(corrected);
+  }
+});
+
+it('keeps the hand bye beside two double defaults', () => {
+  const start = open(ADAPTIVE);
+  enter(east(4), bothDefault, true, giveBye);
+  handBye('West', 3);
+  enter(east(3), bothDefault, false, giveBye);
+  expect(place('West', 3).bye).toBe(true);
+  const after = snapshot();
+  engine.setState(structuredClone(start), false);
+  enter(east(3), bothDefault, false, giveBye);
+  enter(east(4), bothDefault, true, giveBye);
+  handBye('West', 3);
+  expect(snapshot()).toStrictEqual(after);
+});
+
+it('relabels a double exit with a hand bye over its linked place', () => {
+  open(ADAPTIVE);
+  enter(east(4), bothDefault, true, giveBye);
+  handBye('West', 3);
+  enter(east(3), loss, undefined, giveBye);
+  enter(east(4), { matchUpStatus: DOUBLE_WALKOVER }, true, giveBye);
+  expect(stored(east(4)).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(place('West', 3).bye).toBe(true);
+});
+
+it('clears a double default without taking back a manual bye a round further on', () => {
+  open(PLAYOFF);
+  const source = id('1-8', 3);
+  enter(source, bothDefault, undefined, { ...noBye, ...exchange });
+  enter(id('1-8', 4), { matchUpStatus: WALKOVER, winningSide: 1 }, true, noBye);
+  handBye('7-8', 2);
+  enter(source, { ...clear, matchUpStatus: TO_BE_PLAYED }, undefined, noBye);
+  expect(place('7-8', 2).bye).toBe(true);
+  expect(stored(source).matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(Object.hasOwn(stored(source), 'sideStatusCodes')).toBe(false);
+});
+
+it('reserves a first loss beside a bye after two carried exits', () => {
+  const start = open(FIRST_MATCH_LOSER_CONSOLATION);
+  const source = main(2, 2);
+  enter(main(4), walk, true, noBye);
+  enter(main(3), firstDefault, true, noBye);
+  handBye('Consolation', 2);
+  enter(source, { winningSide: 2 }, undefined, { ...noBye, ...exchange });
+  expect(place('Consolation', 2).participantId).toBe(place('Main', 6).participantId);
+  expect(Object.hasOwn(place('Consolation', 2), 'bye')).toBe(false);
+  const after = snapshot();
+  engine.setState(structuredClone(start), false);
+  enter(main(3), firstDefault, true, noBye);
+  enter(main(4), walk, true, noBye);
+  enter(source, { winningSide: 2 }, undefined, noBye);
+  expect(snapshot()).toStrictEqual(after);
+});
+
+it('a played score for the same winner leaves the entered consolation in place', () => {
+  const start = open(FIRST_MATCH_LOSER_CONSOLATION, SINGLES);
+  const source = main(3);
+  enter(source, loss, false, noBye);
+  enter(main(4), won(1), false, noBye);
+  enter(consolation(2), double, undefined, noBye);
+  const before = structuredClone(stored(consolation(2)));
+  enter(source, won(2), undefined, { ...exchange, ...noBye });
+  expect(stored(consolation(2))).toStrictEqual(before);
+  const after = snapshot();
+  engine.setState(structuredClone(start), false);
+  enter(main(4), won(1), false, noBye);
+  enter(source, won(2), undefined, noBye);
+  enter(consolation(2), double, undefined, noBye);
+  expect(snapshot()).toStrictEqual(after);
+});
+
+it('a played reversal under a walkover replaces the old default', () => {
+  const start = open(FIRST_MATCH_LOSER_CONSOLATION, SINGLES);
+  const source = main(3);
+  enter(main(4), retired, false, giveBye);
+  enter(source, second, false, giveBye);
+  enter(main(2, 2), loss, true, giveBye);
+  enter(source, won(2), true, { ...giveBye, ...exchange });
+  expect(stored(source)).toMatchObject({ winningSide: 2, matchUpStatus: COMPLETED, score: won(2).score });
+  expect(Object.hasOwn(stored(source), 'sideStatusCodes')).toBe(false);
+  const after = snapshot();
+  engine.setState(structuredClone(start), false);
+  enter(main(4), retired, false, giveBye);
+  enter(source, won(2), true, giveBye);
+  enter(main(2, 2), loss, true, giveBye);
+  expect(snapshot()).toStrictEqual(after);
+});
+
+it('a retired winner changes across an occupied link while the later walkover stands', () => {
+  open(DOUBLE_ELIMINATION, SINGLES, 8, 5);
+  enter(main(3), won(1), undefined, noBye);
+  enter(main(1, 2), won(1), true, noBye);
+  enter(main(2, 2), { winningSide: 1 }, undefined, noBye);
+  enter(back(1, 2), { winningSide: 1, matchUpStatus: RETIRED }, true, { ...exchange, ...noBye });
+  enter(back(1, 3), { winningSide: 1, matchUpStatus: WALKOVER }, false, noBye);
+  enter(back(1, 2), retired, true, { ...exchange, ...noBye });
+  expect(stored(back(1, 2))).toMatchObject(retired);
+  expect(stored(back(1, 3))).toMatchObject({ drawPositions: [3, 4], winningSide: 2, matchUpStatus: WALKOVER });
+  expect(stored(back(1, 4)).drawPositions).toStrictEqual([1, 4]);
+});
+
+it.each([ABANDONED, CANCELLED] as const)(
+  'an open position leaves %s in force after two carried exits',
+  (matchUpStatus) => {
+    const stopped = { matchUpStatus, matchUpStatusCode: 'OA' };
+    const start = open(DOUBLE_ELIMINATION, DOUBLES, 8, 7);
+    const receiver = back(1, 3);
+    const source = main(2, 2);
+    const defaults = { matchUpStatus: DOUBLE_DEFAULT } as const;
+    enter(main(3), walk, true, noBye);
+    enter(main(4), firstDefault, true, noBye);
+    enter(receiver, stopped, true, noBye);
+    expect(stored(receiver)).toMatchObject({ drawPositions: [2], ...stopped });
+    enter(source, defaults, true, noBye);
+    expect(stored(source).matchUpStatus).toBe(DOUBLE_DEFAULT);
+    expect(stored(receiver)).toMatchObject({ drawPositions: [2, 7], ...stopped });
+    const corrected = snapshot();
+    enter(receiver, { ...clear, matchUpStatus: TO_BE_PLAYED }, true, noBye);
+    const reopened = snapshot();
+    engine.setState(structuredClone(start), false);
+    enter(main(4), firstDefault, true, noBye);
+    enter(main(3), walk, true, noBye);
+    enter(source, defaults, true, noBye);
+    expect(snapshot()).toStrictEqual(reopened);
+    enter(receiver, stopped, true, noBye);
+    expect(snapshot()).toStrictEqual(corrected);
+  },
+);
+
+it.each([ABANDONED, CANCELLED] as const)('a changed carry leaves %s on an already seated pair', (matchUpStatus) => {
+  const start = open(OLYMPIC, SINGLES, 8, 7);
+  const target = id('West', 2);
+  const stopped = { matchUpStatus, matchUpStatusCode: 'OA' };
+  enter(east(3), loss, undefined, noBye);
+  enter(target, stopped, undefined, { ...exchange, ...noBye });
+  const seats = structuredClone(stored(target).drawPositions);
+  enter(east(3), loss, true, noBye);
+  expect(stored(target)).toMatchObject({ ...stopped, drawPositions: seats });
+  expect(stored(target)).not.toHaveProperty('winningSide');
+  expect(marks(target)).toMatchObject([{ sourceMatchUpId: east(3), matchUpStatus: WALKOVER }]);
+  enter(target, { ...clear, matchUpStatus: TO_BE_PLAYED }, true, noBye);
+  const after = snapshot();
+  engine.setState(structuredClone(start), false);
+  enter(east(3), loss, true, noBye);
+  expect(snapshot()).toStrictEqual(after);
+});
+
+it.each([ABANDONED, CANCELLED] as const)('two exits wait on a match left %s', (matchUpStatus) => {
+  const start = open(OLYMPIC, SINGLES, 8, 7);
+  const target = id('West', 2);
+  const stopped = { matchUpStatus, matchUpStatusCode: 'OA' };
+  enter(east(3), loss, undefined, noBye);
+  enter(target, stopped, undefined, { ...exchange, ...noBye });
+  enter(east(3), loss, true, noBye);
+  enter(east(4), loss, true, { ...exchange, ...noBye });
+  expect(stored(target)).toMatchObject(stopped);
+  expect(stored(target)).not.toHaveProperty('winningSide');
+  expect(marks(target)).toHaveLength(2);
+  enter(target, { ...clear, matchUpStatus: TO_BE_PLAYED }, true, noBye);
+  expect(stored(target).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  const after = snapshot();
+  engine.setState(structuredClone(start), false);
+  enter(east(3), loss, true, noBye);
+  enter(east(4), loss, true, { ...exchange, ...noBye });
+  expect(snapshot()).toStrictEqual(after);
+});
+
+it.each([ABANDONED, CANCELLED] as const)(
+  'a withdrawn receipt leaves the earlier %s decision in place',
+  (matchUpStatus) => {
+    open(MODIFIED_FEED_IN_CHAMPIONSHIP, DOUBLES, 16, 11);
+    const target = consolation(1, 2);
+    const source = main(4, 2);
+    enter(main(7), won(2), true, giveBye);
+    enter(target, { matchUpStatus, matchUpStatusCode: 'OA' }, true, { ...exchange, ...giveBye });
+    const before = snapshot();
+    enter(source, walk, true, giveBye);
+    expect(stored(target)).toMatchObject({ matchUpStatus, matchUpStatusCode: 'OA' });
+    expect(marks(target)).toMatchObject([{ sourceMatchUpId: source }]);
+    enter(source, { ...clear, matchUpStatus: TO_BE_PLAYED }, true, { ...exchange, ...giveBye });
+    expect(snapshot()).toStrictEqual(before);
+  },
+);
+
+it('an arriving loser leaves a hand bye with no participant or exit', () => {
+  open(PLAYOFF, SINGLES);
+  const first = id('1-8', 1),
+    other = id('1-8', 2);
+  const target = id('7-8', 1);
+  enter(first, { matchUpStatus: WALKOVER, winningSide: 2 }, true, { ...exchange, ...noBye });
+  enter(other, double, false, noBye);
+  handBye('7-8', 1);
+  enter(other, walk, true, noBye);
+  expect(marks(target)).toMatchObject([{ previousMatchUpStatus: DOUBLE_WALKOVER }]);
+  enter(first, { winningSide: 2 }, true, { ...exchange, ...noBye });
+  expect(place('7-8', 1).bye).toBe(true);
+  expect(place('7-8', 1)).not.toHaveProperty('participantId');
+  expect(stored(target).matchUpStatus).toBe(BYE);
+  expect(stored(target)).not.toHaveProperty('sideExitProvenance');
+  enter(other, loss, true, noBye);
+  expect(place('7-8', 1).bye).toBe(true);
+  expect(stored(target).matchUpStatus).toBe(BYE);
+  expect(stored(target)).not.toHaveProperty('sideExitProvenance');
+});
+
+it('replacing a double exit withdraws only its receipt under a hand bye', () => {
+  open(CURTIS_CONSOLATION, DOUBLES, 8, 7);
+  enter(main(3), { matchUpStatus: DOUBLE_DEFAULT }, false, noBye);
+  enter(main(2), walk, undefined, noBye);
+  enter(main(4), double, true, { ...exchange, ...noBye });
+  handBye('Play Off', 2);
+  enter(main(4), { matchUpStatus: DOUBLE_DEFAULT }, true, noBye);
+  enter(main(1, 2), loss, true, noBye);
+  const receiver = id('Play Off', 1);
+  expect(marks(receiver)).toHaveLength(2);
+  enter(main(4), won(2), false, { ...exchange, ...noBye });
+  expect(place('Play Off', 2).bye).toBe(true);
+  expect(stored(receiver).matchUpStatus).toBe(BYE);
+  expect(marks(receiver)).toMatchObject([{ matchUpStatus: WALKOVER, sourceMatchUpId: main(1, 2) }]);
+});
+
+it('a manual bye keeps the receipt of two meeting exits in either order', () => {
+  const start = open(CURTIS_CONSOLATION, DOUBLES, 8, 7);
+  const defaults = { matchUpStatus: DOUBLE_DEFAULT } as const;
+  const receiver = id('Play Off', 1);
+  const source = main(4);
+  enter(main(3), defaults, false, noBye);
+  enter(source, double, true, { ...exchange, ...noBye });
+  handBye('Play Off', 2);
+  expect(marks(receiver)).toMatchObject([{ matchUpStatus: WALKOVER, sourceMatchUpId: main(2, 2) }]);
+  enter(source, bothDefault, true, noBye);
+  expect(stored(receiver).matchUpStatus).toBe(BYE);
+  expect(place('Play Off', 2).bye).toBe(true);
+  expect(marks(receiver)).toStrictEqual([
+    { matchUpStatus: DEFAULTED, previousMatchUpStatus: DOUBLE_DEFAULT, sourceMatchUpId: main(2, 2) },
+  ]);
+  const after = snapshot();
+  for (const early of [true, false]) {
+    engine.setState(structuredClone(start), false);
+    if (early) enter(main(3), defaults, false, noBye);
+    enter(source, bothDefault, true, noBye);
+    if (!early) enter(main(3), defaults, false, noBye);
+    handBye('Play Off', 2);
+    expect(snapshot()).toStrictEqual(after);
+  }
+});
+
+it('a walkover arrives between two double defaults', () => {
+  open(OLYMPIC, SINGLES, 16, 15);
+  enter(east(6), bothDefault, false, noBye);
+  enter(east(4), bothDefault, true, noBye);
+  enter(east(5), { winningSide: 2, matchUpStatus: WALKOVER }, true, { ...exchange, ...noBye });
+  expect(stored(east(5))).toMatchObject({ winningSide: 2, matchUpStatus: WALKOVER });
+  expect(stored(east(4))).toMatchObject(bothDefault);
+  expect(stored(east(6))).toMatchObject(bothDefault);
+});
+
+it('clearing a retirement restores the first loss beside a double walkover', () => {
+  open(FIRST_MATCH_LOSER_CONSOLATION, DOUBLES, 16, 14);
+  enter(main(2), double, undefined, giveBye);
+  enter(main(4), { winningSide: 1 }, true, giveBye);
+  const before = snapshot();
+  enter(main(3), { winningSide: 1, matchUpStatus: RETIRED, sideStatusCodes: { 2: 'RJ' } }, undefined, giveBye);
+  enter(main(3), { ...clear, matchUpStatus: TO_BE_PLAYED }, undefined, { ...exchange, ...giveBye });
+  expect(snapshot()).toStrictEqual(before);
+});
 
 it('a losing player cannot displace the other loser beside a manual bye', () => {
   open(ADAPTIVE);

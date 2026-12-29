@@ -46,7 +46,10 @@ export function occupiedFeed(view: OutcomeView, request: BuildViewArgs['request'
     )
   )
     return;
-  if (seat.participantId && seat.participantId !== direction.loser.participantId) {
+  if (
+    (seat.participantId && seat.participantId !== direction.loser.participantId) ||
+    (seat.bye && isDoubleExit(existing.matchUpStatus) && match.matchUpId === targets.winnerMatchUpId)
+  ) {
     const loserTargetLink = claimEdges({ drawDefinition, inContextDrawMatchUps }, own).targetLinks?.loserTargetLink;
     if (!loserTargetLink) return;
     const loserDrawPosition = own.sides?.find((s) => s.sideNumber === 3 - side)?.drawPosition;

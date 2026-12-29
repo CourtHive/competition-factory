@@ -59,6 +59,8 @@ for (const prior of [
     // These held seats refuse a real reversal. A replay or reported score keeps the declared winner.
     if (prior === 'occupied destination' || keepsDeclaredWinner) matches()[2].drawPositions = [3, 4];
     if (prior === 'missing source positions') delete semi.drawPositions;
+    const semiExit = structuredClone(matches()[2].sideExitProvenance);
+    const seats = structuredClone(matches()[2].drawPositions);
     const initial = structuredClone(Object.values(getTournamentRecords())[0] as Tournament);
     // the older writer still takes a call the planner leaves, so it is asked for the same answers
     for (const route of ['direct', 'queueOff', 'queueOn', 'older writer']) {
@@ -93,6 +95,16 @@ for (const prior of [
       }
       expect(result.success).toBe(true);
       const [updated, , final] = matches();
+      // A clear leaves the entered team decision in force. The old writer
+      // instead used the other lines to declare a winner.
+      if (prior === 'double exit' && route !== 'older writer') {
+        expect(updated.matchUpStatus).toBe('DOUBLE_WALKOVER');
+        expect(updated.winningSide).toBeUndefined();
+        expect(final.matchUpStatus).toBe('WALKOVER');
+        expect(final.sideExitProvenance).toStrictEqual(semiExit);
+        expect(final.drawPositions).toStrictEqual(seats);
+        continue;
+      }
       if (keepsDeclaredWinner) {
         expect(updated.tieMatchUps![0].matchUpStatus).toBe('DOUBLE_DEFAULT');
         expect(updated.tieMatchUps![0].winningSide).toBeUndefined();

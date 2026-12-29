@@ -222,7 +222,7 @@ it.each([1, 2] as const)('changes the team advancing from semifinal %i by correc
   expectRestored(fresh);
 });
 
-it('withdraws the double exit when clearing an empty line restores a team decision', () => {
+it('clearing an empty line keeps the team double walkover until a new line is played', () => {
   setClock(frozenInstant);
   prepare(SINGLE_ELIMINATION, true, 4);
   expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
@@ -231,17 +231,26 @@ it('withdraws the double exit when clearing an empty line restores a team decisi
   const final = defined(source.winnerMatchUpId);
   write(second, walkover);
   write(last, walkover);
-  const fresh = snapshot();
+  const decided = structuredClone(storedRecord());
   write(source.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
   expect(stored(final).matchUpStatus).toBe(WALKOVER);
   const recorder = vi.spyOn(recording, 'recordWholeCall');
+  const calledOff = snapshot();
   write(empty, forms[0]);
+  expect(stored(source.matchUpId).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(stored(source.matchUpId).winningSide).toBeUndefined();
+  expect(stored(final).matchUpStatus).toBe(WALKOVER);
+  expectRestored(calledOff);
+  write(empty, played);
   expect(recorder).not.toHaveBeenCalled();
   expect(stored(source.matchUpId).winningSide).toBe(1);
   expect(stored(final).matchUpStatus).toBe(TO_BE_PLAYED);
   expect(stored(final).drawPositions).toEqual([1]);
   expect(stored(final).sideExitProvenance).toBeUndefined();
-  expectRestored(fresh);
+  const reopened = snapshot();
+  expect(engine.setState(decided, false).success).toBe(true);
+  write(empty, played);
+  expectRestored(reopened);
 });
 
 it.each([5, 6, 7])('a deciding line over a double exit frees the seat beyond its BYE with %i of 8 teams', (teams) => {
