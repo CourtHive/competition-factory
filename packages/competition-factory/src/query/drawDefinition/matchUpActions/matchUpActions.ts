@@ -1,7 +1,7 @@
 import { lineClearBlocked, tallyAfterTeamClear } from '@Query/matchUp/lineClearBlocked';
 import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
-import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
+import { exitCarriedFrom, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDisabledMatchUpStatuses } from '@Query/matchUps/getDisabledMatchUpStatuses';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
@@ -59,6 +59,7 @@ import {
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
 import {
+  CANNOT_CHANGE_OUTCOME,
   INVALID_VALUES,
   MATCHUP_NOT_FOUND,
   MISSING_DRAW_DEFINITION,
@@ -590,8 +591,25 @@ function heldClear({
   const { activeDownstream, blockingMatchUpId, targetData: clearTarget } = clearTargets;
   const lineHeld = isLine && !!activeDownstream && lineClearBlocked({ ...params, targetData: clearTarget });
   const team = !isLine && activeDownstream && params.matchUp.winningSide && clearTarget?.matchUp;
+  const remainingWinner = team ? tallyAfterTeamClear({ ...params, matchUp: team })?.projectedWinningSide : undefined;
+  // Keeping the winner leaves its path intact. The loser can still lose a
+  // carried award. Only a result played on from that award holds the change.
+  if (team && remainingWinner && remainingWinner === team.winningSide) {
+    const { inContextDrawMatchUps, drawDefinition } = params;
+    const award = inContextDrawMatchUps?.find((m) => m.matchUpId === team.loserMatchUpId);
+    if (award?.winningSide && exitCarriedFrom({ sourceMatchUpId: team.matchUpId, matchUp: award })) {
+      const onward = getTargetsDownstream({
+        inContextDrawMatchUps,
+        drawDefinition,
+        matchUpId: award.matchUpId,
+        clearing: true,
+      });
+      if (onward.blockingMatchUpId)
+        return { error: CANNOT_CHANGE_OUTCOME, context: { blockingMatchUpId: award.matchUpId } };
+    }
+  }
   return clearRefusal({
-    remainingWinner: team ? tallyAfterTeamClear({ ...params, matchUp: team })?.projectedWinningSide : undefined,
+    remainingWinner,
     propagatedExit:
       !isLine && !!hasPropagatedExitDownstream({ matchUpsMap: params.matchUpsMap, activeDownstream, targetData }),
     matchUp: (isLine && clearTarget?.matchUp) || params.matchUp,

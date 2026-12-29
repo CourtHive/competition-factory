@@ -1,33 +1,43 @@
 import { addMatchUpScheduleItems } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
-import { CLEAR_SCORE, REMOVE_DIRECTED } from './planShared';
-import { isDoubleExit } from '@Validators/isExit';
 import { cloneData } from '@Tools/cloneState';
 
 // constants and types
 import type { MatchUp, MatchUpSchedule, Structure } from '@Types/tournamentTypes';
-import type { OutcomeRequest, OutcomeView, PlanArgs, Route } from '../types';
-import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import type { OutcomeRequest, OutcomePlan, PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
-// A double exit can forward notes. In that case notedDoubleExit
-// must prove which other matches should get the note.
-const NOTED_ROUTES = new Set<Route | undefined>(['winner', 'only-score', REMOVE_DIRECTED, CLEAR_SCORE]);
-export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: Route): boolean {
-  if (!request.carries?.notes) return false;
+// A valid note belongs to the addressed result. A separate proof in
+// notedDoubleExit also sends it to the exits that call produces.
+export function notesReason(request: OutcomeRequest): boolean {
+  return !!request.carries?.notes && !request.matchUpId;
+}
 
-  if (view.isTeam || view.line || view.matchUpTieId) return true;
-  // The note-only test input can hold functions. Keep the object itself.
-  if (typeof request.carries.notes !== 'string')
-    return !(
-      request.carries.notes.testing === true &&
-      route === CLEAR_SCORE &&
-      !request.matchUpStatus &&
-      !view.existing.winningSide
-    );
-  if (isDoubleExit(request.matchUpStatus) || isDoubleExit(view.existing.matchUpStatus)) return true;
-  if (route === 'clear' && request.matchUpStatus === IN_PROGRESS) return false;
-  return !NOTED_ROUTES.has(route);
+export function withResultFields(args: PlanArgs, plan: (args: PlanArgs) => OutcomePlan): OutcomePlan {
+  const { request } = args;
+  const { notes, schedule } = request.carries ?? {};
+  if ((!notes && !schedule) || !request.matchUpId) return plan(args);
+  // A schedule alone on an unplayed line also preserves the team line-ups.
+  const attached = request.winningSide || request.matchUpStatus || request.score;
+  const scheduledOps = attached ? scheduleOps(args, request.matchUpId) : [];
+  // Schedules that cannot be resolved against the stored match still need
+  // the original validation and error. Never lose a schedule on success.
+  const carries = schedule && !scheduledOps.length ? { schedule } : undefined;
+  const result = plan({ ...args, request: { ...request, carries } });
+  if (!result.ops || result.recordedResult) return result;
+  const ops = [...scheduledOps, ...result.ops];
+  if (notes) {
+    // A correction may clear and re-enter. The final write owns the note.
+    for (let i = ops.length - 1; i >= 0; i--) {
+      const op = ops[i];
+      if (op.op !== 'setMatchUpResult' || op.matchUpId !== request.matchUpId) continue;
+      ops[i] = { ...op, notes };
+      return { ...result, ops };
+    }
+    // A repeated award can already stand exactly as entered.
+    ops.unshift({ op: 'setMatchUpNotes', matchUpId: request.matchUpId, notes });
+  }
+  return { ...result, ops };
 }
 
 export function scheduleReason(args: PlanArgs): boolean {

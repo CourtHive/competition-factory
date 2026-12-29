@@ -82,7 +82,7 @@ import {
 import { BYE, COMPLETED, IN_PROGRESS, TO_BE_PLAYED, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import type { BuildViewArgs, OutcomeRequest, OutcomeScore, OutcomeView, Reservation, ThroughBye } from './types';
 import type { ByePassage, ByeWalk, CarryLevel, WinnerLinkSeat, WinnerLoserSeat } from './types';
-import { DEFAULTED, WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, DOUBLE_DEFAULT, DEFAULTED, WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { PositionTargetsResult } from '@Query/matchUp/positionTargets';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import type { ErrorType } from '@Constants/errorConditionConstants';
@@ -1752,7 +1752,18 @@ function tallyGroup({
   const stored: MatchUp[] = getMappedStructureMatchUps({ matchUpsMap, structureId: selected.structureId });
   const ordered = team ? stored : [...stored, ...stored.flatMap((candidate) => candidate.tieMatchUps ?? [])];
   const byId = new Map(inContextDrawMatchUps.map((candidate) => [candidate.matchUpId, candidate]));
-  const matchUps = ordered.map((candidate) => byId.get(candidate.matchUpId));
+  const matchUps = ordered.map((candidate) => {
+    const entry = byId.get(candidate.matchUpId);
+    if (!team || !entry || entry.tieFormat?.scoreSource === TieScoreSourceEnum.REPORTED) return entry;
+    // A group hydration may omit the format inherited from its draw or event.
+    const { tieFormat } = resolveTieFormat({
+      matchUp: candidate,
+      structure: selected,
+      drawDefinition,
+      event: args.event,
+    });
+    return tieFormat?.scoreSource === TieScoreSourceEnum.REPORTED ? { ...entry, tieFormat } : entry;
+  });
   if (matchUps.some((candidate) => !candidate)) return undefined;
   const inputs = (matchUps as HydratedMatchUp[]).filter((candidate) => !team || candidate.matchUpType === TEAM);
   // an ad hoc structure's list is its roster (`isAdHocRoster`): tallied as it stands, never rebuilt. One stored before
@@ -1870,7 +1881,7 @@ function downstreamTargets(
   return { ...asked, activeDownstream: getTargetsDownstream({ ...walked, clearing: true }).activeDownstream };
 }
 
-export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
+export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}): OutcomeView {
   const { tournamentRecord, drawDefinition, event, request, policyDefinitions } = args;
   const empty: OutcomeView = {
     hasDrawDefinition: !!drawDefinition,
@@ -2042,7 +2053,14 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     event,
   });
 
-  const releasedExit = resultAfterClear(request, inContextMatchUp, { drawDefinition, matchUpsMap, structure, event });
+  // Only the submitted clear substitutes the result earned on the lines.
+  // A temporary clear inside a correction must remain a bare clear.
+  const releasedExit = resultAfterClear(
+    request,
+    inContextMatchUp,
+    { drawDefinition, matchUpsMap, structure, event },
+    submitted,
+  );
   let dualProjection: OutcomeView['dualProjection'];
   if (isTeam && request.flags.enableAutoCalc) {
     dualProjection = projectTeamOutcome(
@@ -2194,6 +2212,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     line,
     dualProjection,
     releasedExit,
+    newExitScore: scoreOnChangedExit(request, inContextMatchUp, { drawDefinition, matchUpsMap, structure, event }),
     targets: {
       winnerMatchUpId: targetData?.targetMatchUps?.winnerMatchUp?.matchUpId,
       loserMatchUpId: targetData?.targetMatchUps?.loserMatchUp?.matchUpId,
@@ -2437,6 +2456,19 @@ function lineViewOf({
         dualMatchUpStatus: dualMatchUp.matchUpStatus,
         dualWinningSide: dualMatchUp.winningSide,
         teamDecisionStands: exitStands,
+        scoreAtExit: exitStands
+          ? (tieMatchUps) =>
+              projectTeamOutcome(
+                {
+                  matchUp: { ...dualMatchUp, tieMatchUps },
+                  drawDefinition,
+                  structure,
+                  event,
+                  matchUpsMap,
+                },
+                {},
+              ).score
+          : undefined,
         keepsDualDecision: exitStands || keepsDualDecision,
         dualLineDecided: !exitStands && dualLineDecided,
         projectedScore,
@@ -2482,13 +2514,29 @@ function onwardDependencies(
   };
 }
 
+// An exit that replaces a different team decision starts with the standing
+// lines. A walkover or cancellation has its own blank-score rules.
+function scoreOnChangedExit(
+  request: OutcomeRequest,
+  matchUp: HydratedMatchUp | undefined,
+  context: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'>,
+) {
+  const status = request.matchUpStatus;
+  if (!matchUp?.tieMatchUps || request.score || request.flags.disableAutoCalc || status === matchUp.matchUpStatus)
+    return;
+  if (status !== DEFAULTED && status !== RETIRED && status !== DOUBLE_DEFAULT && status !== ABANDONED) return;
+  return tallyAfterTeamClear({ ...context, matchUp })?.score;
+}
+
 // The same projection also determines whether the team clear is offered.
 function resultAfterClear(
   request: OutcomeRequest,
   dualMatchUp: HydratedMatchUp | undefined,
   context: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'>,
+  submitted: boolean,
 ): OutcomeView['releasedExit'] {
   if (
+    !submitted ||
     !dualMatchUp?.tieMatchUps ||
     !isClearOutcome(request) ||
     request.flags.resetScorecard ||

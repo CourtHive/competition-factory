@@ -224,13 +224,17 @@ function filterMatchUps({
   });
 }
 
+function manualScoring(match: MatchUp) {
+  return match.disableAutoCalc ?? (match as { _disableAutoCalc?: boolean })._disableAutoCalc;
+}
+
 // Count the same lines in totals and in each participant's record, including a fresh tally after reload.
 function standingLines(match: MatchUp) {
   const lines = match.tieMatchUps;
   if (
     !lines ||
     !teamDecisionStands(match.matchUpStatus) ||
-    match.disableAutoCalc ||
+    manualScoring(match) ||
     match.tieFormat?.scoreSource === TieScoreSourceEnum.REPORTED
   )
     return lines;
@@ -316,7 +320,7 @@ export function getMatchUpContribution({
   const tieMatchUps = standingLines(matchUp);
 
   // first-class (NATIVE) with fallback to the legacy `_disableAutoCalc` hydrated alias (LEGACY)
-  const disableAutoCalc = matchUp.disableAutoCalc ?? (matchUp as { _disableAutoCalc?: boolean })._disableAutoCalc;
+  const disableAutoCalc = manualScoring(matchUp);
   const manualGamesOverride =
     tieFormat && disableAutoCalc && tieFormat.collectionDefinitions.every(({ scoreValue }) => scoreValue);
 

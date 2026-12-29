@@ -12,7 +12,7 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { relabelFeed, relabelsDoubleExit, relabelledAward, retainedReservation } from './plan/relabelDoubleExit';
 import { linkedByeOps } from './plan/reservationSettle';
-import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
+import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed, withResultFields } from './plan/schedulePlan';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { linkedRoundResults, releaseUnearnedSeats } from './plan/linkedRoundResults';
@@ -411,7 +411,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   const converted = convertedShapeReason(args);
   if (converted) return converted;
   if (scheduleReason(args)) return 'schedule';
-  if (notesReason(request, view, args.route)) return 'notes';
+  if (notesReason(request)) return 'notes';
   // planWithReasons already tried this result without the submitted reasons.
   // Reasons describe a placement. They cannot make a failed placement possible.
   if (request.statusReasons?.input.submitted) return 'status-codes';
@@ -1700,8 +1700,9 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
   takeAdmittedCarry(); // nothing an earlier call's plan left is this call's
+  if (args.view.newExitScore) args = { ...args, request: { ...args.request, score: args.view.newExitScore } };
   const noted = args.route === DOUBLE_EXIT ? notedDoubleExit(args, planResult) : undefined;
-  const plan = noted ?? planResult(args);
+  const plan = noted ?? withResultFields(args, planResult);
   if (!recordsLineAlone(args.view)) reportClearedLine(args, plan.ops);
   return plan;
 }
@@ -4127,7 +4128,7 @@ function pendingExitPlan(args: PlanArgs): OutcomePlan {
     !view.draw.storesEdges ||
     convertedShapeReason(args) ||
     scheduleReason(args) ||
-    notesReason(request, view, args.route) ||
+    notesReason(request) ||
     (request.statusReasons?.input.submitted && view.isTeam);
   const ops = walled || !drawDefinition ? undefined : pendingExitOps(args, drawDefinition);
   // with exit propagation on, v1 reaches the same write through `directParticipants`, whose return carries a context
@@ -4240,7 +4241,7 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
       { op: 'stampUpdatedAt', entity: 'matchUp', id: dualMatchUpId },
     );
   }
-  const points = calledOffPointsOps(view, drawDefinition);
+  const points = calledOffPointsOps(view, drawDefinition, matchUpId);
   result.push(...points);
   const held = points[0];
   if (view.group && held?.op === 'setMatchUpResult' && held.initializesScore) {
@@ -4249,6 +4250,7 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
       matchUpWrite: { matchUpStatus: held.matchUpStatus, winningSide: held.winningSide } as MatchUpWrite,
       score: held.score,
       keepsDecision: true,
+      recountsLines: true,
       tieMatchUps: view.line.projectedTieMatchUps,
     });
     if (!tally) return { abstain: 'tallied' };

@@ -303,8 +303,7 @@ describe("a team's line-up notice identifies the receiving dual", () => {
       const first = dual('Main', 1, 3);
       receiverId = first.loserMatchUpId;
       enter(first.matchUpId, { matchUpStatus: DEFAULTED, winningSide: 2 });
-      const retired = generateOutcomeFromScoreString({ scoreString: '6-1 2-1', winningSide: 1 }).outcome;
-      return call(first.matchUpId, { ...retired, matchUpStatus: RETIRED });
+      return call(first.matchUpId, { winningSide: 1, matchUpStatus: RETIRED });
     });
     const v1 = alike(prepared);
     expect(v1.result.success).toEqual(true);
@@ -369,7 +368,7 @@ describe('a dual holding a double exit that has been played on, its auto-calc tu
 
 describe('a dual decided by its own call, against or beside its lines, stays directed as its lines are played', () => {
   const retired = (winningSide: number) => ({
-    ...generateOutcomeFromScoreString({ scoreString: '6-1 2-1', winningSide }).outcome,
+    winningSide,
     matchUpStatus: RETIRED,
   });
 
@@ -397,7 +396,7 @@ describe('a dual decided by its own call, against or beside its lines, stays dir
     const v1 = alike(prepared);
     expect(v1.result.success).toEqual(true);
     const held = storedMatchUp(v1.record, first.matchUpId);
-    expect([held.matchUpStatus, held.winningSide, held.score.scoreStringSide1]).toEqual([RETIRED, 1, '6-1 2-1']);
+    expect([held.matchUpStatus, held.winningSide, held.score.scoreStringSide1]).toEqual([RETIRED, 1, '2-0']);
     expect(placed(v1.record)).toEqual(before);
   });
 

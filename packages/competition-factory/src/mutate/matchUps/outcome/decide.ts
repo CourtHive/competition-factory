@@ -788,7 +788,8 @@ function replacePastBye(args: BuildViewArgs, view: OutcomeView): ReturnType<type
     !request.winningSide ||
     !view.existing.winningSide ||
     request.winningSide === view.existing.winningSide ||
-    !bareResultRequest(request)
+    // The replacement step applies any notes and schedule to the new result.
+    !bareResultRequest({ ...request, carries: undefined })
   )
     return;
   const bye = indexed(view, view.targets.loserMatchUpId);
@@ -829,7 +830,7 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   /** v1's refusal of the call, met on a copy before any write (`plan/recordedCall.ts`), returned as it stands */
   refusedOnCopy?: ResultType;
 } {
-  let view = buildOutcomeView(args);
+  let view = buildOutcomeView(args, { submitted: true });
   if (view.releasedExit) {
     const blocked = refuseSubmittedResult(args.request, view);
     if (blocked) return { refused: toResult(blocked, args) };

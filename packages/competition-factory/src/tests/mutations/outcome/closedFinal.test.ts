@@ -1,3 +1,4 @@
+import { relabelsClosedPath, withClosedFinalRelabel } from '@Mutate/matchUps/outcome/closedFinalRelabel';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { prepareDraw, replay } from '@Tests/testHarness/exitPropagation/sweep';
 import * as settlement from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
@@ -351,6 +352,40 @@ function restoredBackdraw(structural: boolean, loser?: number) {
   else expect(back.sideExitProvenance).toStrictEqual(backdrawClaim());
 }
 
+it('protects only the closed paths on the draw being written and releases them on failure', () => {
+  const propagate = start(1, 0);
+  enter({ matchUpStatus: DOUBLE_WALKOVER }, propagate);
+  closedPaths(true, DOUBLE_WALKOVER);
+  const draw = storedRecord().events![0].drawDefinitions![0];
+  const matches = draw.structures!.flatMap((s) => matchUpsOf(s) ?? []);
+  const source = at('Main', 3).matchUpId;
+  const final = at('Main', 4).matchUpId;
+  const closed = new Set([final]);
+  const protectedPath = (id: string) => relabelsClosedPath(draw, id);
+  const relabel = (id: string, write: () => void) =>
+    withClosedFinalRelabel(draw, matches, closed, id, DOUBLE_DEFAULT, write);
+  expect(withClosedFinalRelabel(draw, matches, closed, source, DOUBLE_WALKOVER, () => protectedPath(source))).toBe(
+    false,
+  );
+  expect(() =>
+    relabel(source, () => {
+      expect(protectedPath(source)).toBe(true);
+      expect(protectedPath(final)).toBe(true);
+      expect(protectedPath(at('Backdraw', 4).matchUpId)).toBe(true);
+      expect(protectedPath(at('Decider', 1).matchUpId)).toBe(true);
+      expect(protectedPath(at('Main', 1).matchUpId)).toBe(false);
+      expect(relabelsClosedPath(structuredClone(draw), source)).toBe(false);
+      relabel(final, () => {
+        expect(protectedPath(source)).toBe(false);
+        expect(protectedPath(final)).toBe(true);
+      });
+      expect(protectedPath(source)).toBe(true);
+      throw new Error('interrupted relabel');
+    }),
+  ).toThrow('interrupted relabel');
+  expect(matches.filter((m) => protectedPath(m.matchUpId))).toEqual([]);
+});
+
 function closedPaths(structural: boolean, label: string) {
   const status = structural ? label : DOUBLE_WALKOVER;
   expect(at('Main', 3).matchUpStatus).toBe(label);
@@ -416,14 +451,13 @@ for (const first of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
 }
 
 it.each([cases[0], cases[1]])(
-  'withdraws a relabelled exit before Decider settlement on a recorded clear ($seed)',
+  'withdraws a relabelled exit before Decider settlement on a clear with notes ($seed)',
   ({ seed, count }) => {
     const propagateExitStatus = start(seed, count);
     enter({ matchUpStatus: DOUBLE_WALKOVER }, propagateExitStatus);
     const matchUpId = at('Main', 3).matchUpId;
     const recorder = vi.spyOn(recording, 'recordWholeCall');
-    // The relabels carry notes natively. The clear still exercises
-    // the recorded write before Decider settlement.
+    const before = structuredClone(storedRecord());
     function noted(outcome: object) {
       recorder.mockClear();
       expect(
@@ -435,29 +469,24 @@ it.each([cases[0], cases[1]])(
           outcome: structuredClone(outcome),
         }).success,
       ).toBe(true);
-      expect(recorder).toHaveBeenCalledTimes(outcome === clear ? 1 : 0);
+      expect(recorder).not.toHaveBeenCalled();
+      expect(at('Main', 3).notes).toBe('correction');
       expect(drawInvariants(storedRecord())).toEqual([]);
     }
     for (const label of [DOUBLE_DEFAULT, DOUBLE_WALKOVER]) {
       noted({ matchUpStatus: label });
       closedPaths(seed === 1, label);
     }
-    const reconcile = settlement.reconcileDeciders;
-    const id = at('Decider', 1).matchUpId;
-    const finalId = at('Main', 4).matchUpId;
-    const pass = vi.spyOn(settlement, 'reconcileDeciders').mockImplementation((args) => {
-      const matches = args.drawDefinition!.structures!.flatMap((s) => matchUpsOf(s) ?? []);
-      const rematch = matches.find((m) => m.matchUpId === id)!;
-      expect(args.finalsBefore.has(finalId)).toBe(true);
-      expect(args.finalsBefore.get(finalId)).toBeUndefined();
-      expect(matches.find((m) => m.matchUpId === finalId)?.winningSide).toBeUndefined();
-      expect(rematch.matchUpStatus).toBe(TO_BE_PLAYED);
-      expect(rematch).not.toHaveProperty('sideExitProvenance');
-      expect(rematch).not.toHaveProperty('score');
-      return reconcile(args);
-    });
+    const pass = vi.spyOn(settlement, 'reconcileDeciders');
     noted(clear);
-    expect(pass).toHaveBeenCalledOnce();
+    expect(pass).not.toHaveBeenCalled();
+    expect(at('Decider', 1)).not.toHaveProperty('sideExitProvenance');
+    expect(at('Decider', 1)).not.toHaveProperty('score');
+    expect(at('Main', 4)).not.toHaveProperty('winningSide');
+    const after = withoutCorrectionNotes();
+    expect(engine.setState(before, false).success).toBe(true);
+    enter(clear, propagateExitStatus);
+    expect(withoutTimes(storedRecord())).toStrictEqual(after);
     expect(at('Main', 4)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [] });
     expect(at('Main', 4)).not.toHaveProperty('sideExitProvenance');
     restoredBackdraw(seed === 1);
@@ -879,7 +908,7 @@ for (const first of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
           outcome: { matchUpStatus: other, ...(extra === 'reasons' && { sideStatusCodes }) },
         });
         expect(result.success, JSON.stringify(result.error)).toBe(true);
-        expect(recorder).toHaveBeenCalledTimes(extra === 'schedule' ? 1 : 0);
+        expect(recorder).not.toHaveBeenCalled();
         closedPaths(seed === 1, other);
         const source = at('Main', 3);
         const rematch = at('Decider', 1);

@@ -243,8 +243,12 @@ describe('a dual decided by its own call stays directed as its lines are played'
     const [doubles, singles] = first.tieMatchUps.map((tieMatchUp: any) => tieMatchUp.matchUpId);
     enter(doubles, { winningSide: 1 });
     enter(singles, won(2));
-    const retired = generateOutcomeFromScoreString({ scoreString: '6-1 2-1', winningSide: 1 }).outcome;
-    enter(first.matchUpId, { ...retired, matchUpStatus: RETIRED });
+    enter(first.matchUpId, { winningSide: 1, matchUpStatus: RETIRED });
+    expect(stored(first.matchUpId)).toMatchObject({
+      matchUpStatus: RETIRED,
+      winningSide: 1,
+      score: { scoreStringSide1: '1-1' },
+    });
     const sent = () => [
       stored(first.winnerMatchUpId).drawPositions.filter(Boolean),
       JSON.parse(record())
@@ -258,7 +262,7 @@ describe('a dual decided by its own call stays directed as its lines are played'
 
     enter(singles, won(1));
     const held = stored(first.matchUpId);
-    expect([held.matchUpStatus, held.winningSide, held.score.scoreStringSide1]).toEqual([RETIRED, 1, '6-1 2-1']);
+    expect([held.matchUpStatus, held.winningSide, held.score.scoreStringSide1]).toEqual([RETIRED, 1, '2-0']);
     enter(first.matchUpId, CLEARED);
     expect(stored(first.matchUpId)).toMatchObject({
       matchUpStatus: COMPLETED,
@@ -266,6 +270,12 @@ describe('a dual decided by its own call stays directed as its lines are played'
       score: { scoreStringSide1: '2-0' },
     });
     expect(sent()).toEqual(before);
+    const settled = stored(first.matchUpId);
+    generate({ drawSize: 8, drawType: FIRST_MATCH_LOSER_CONSOLATION });
+    enter(doubles, { winningSide: 1 });
+    enter(singles, won(1));
+    expect(stored(first.matchUpId).score).toStrictEqual(settled.score);
+    expect(sent()).toStrictEqual(before);
   });
 
   it.each([
@@ -411,7 +421,7 @@ describe('a line deciding its dual into a BYE: the next dual is announced after 
     enter(second.matchUpId, { winningSide: 1 });
     enter(first.matchUpId, { matchUpStatus: WALKOVER, winningSide: 1 });
     enter(singles(dual(1, 1, 'Consolation'))[1].matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 });
-    enter(dual(1, 2).matchUpId, { ...won(1), matchUpStatus: RETIRED });
+    enter(dual(1, 2).matchUpId, { winningSide: 1, matchUpStatus: RETIRED });
     const consolation = dual(1, 1, 'Consolation');
     const bye = dual(2, 1, 'Consolation');
     const beyond = dual(3, 1, 'Consolation');
@@ -480,7 +490,7 @@ describe('a team arriving at a produced walkover records where it came from, its
 describe("a losing team's line-up where its loser link seats it, after the dual's result changes", () => {
   afterEach(() => setSubscriptions({ subscriptions: {} }));
   const retired = (winningSide: number) => ({
-    ...generateOutcomeFromScoreString({ scoreString: '6-1 2-1', winningSide }).outcome,
+    winningSide,
     matchUpStatus: RETIRED,
   });
   const lineUpOf = (participantId: string) =>

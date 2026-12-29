@@ -10,9 +10,13 @@ export function writeExitScoreLines(
   { exitScoreLines: value, matchUpStatus }: { exitScoreLines?: string[] | null; matchUpStatus?: MatchUpStatusUnion },
 ) {
   if (!match.tieMatchUps) return;
-  if (value === undefined && teamDecisionStands(matchUpStatus)) return;
-  if (value?.length) {
-    addExtension({ element: match, extension: { name, value }, creationTime: false });
+  if (value === undefined && match.matchUpStatus === matchUpStatus && teamDecisionStands(matchUpStatus)) return;
+  if (value) {
+    addExtension({
+      element: match,
+      extension: { name, value: value.length ? value : { lineIds: value } },
+      creationTime: false,
+    });
   } else if (exitScoreLines(match)) {
     removeExtension({ element: match, name });
     if (!match.extensions?.length) delete match.extensions;

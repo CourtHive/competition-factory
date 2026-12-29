@@ -532,6 +532,26 @@ function playOlder(prepared: Tournament, call: Call) {
   }
 }
 
+it('refuses a clear with missing assignments under a manually scored default before writing', () => {
+  generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(DOMINANT_DUO) }, { bare: true });
+  const team = duals().find((m: any) => m.roundNumber === 1);
+  const entered = tournamentEngine.setMatchUpStatus({
+    drawId: 'd',
+    matchUpId: team.matchUpId,
+    disableAutoCalc: true,
+    outcome: { matchUpStatus: DEFAULTED, winningSide: 1 },
+  });
+  expect(entered.success).toBe(true);
+  const prepared = stored();
+  const call = { matchUpId: singles(team)[0].matchUpId, outcome: CLEARED };
+  const result = play(prepared, [call]);
+  expect(JSON.parse(result.results)[0].error?.code).toBe(MISSING_ASSIGNMENTS.code);
+  expect(result.record).toBe(canonicalJson(prepared));
+  expect(result.notices).toEqual([]);
+  expect(result.v1Writes).toBe(0);
+  expect(result.asked).toBe(0);
+});
+
 // A retained player may have been assigned to singles and doubles in either order.
 // Compare by collection while preserving every player, position and assignment.
 function byCollection(record: string) {

@@ -1,3 +1,4 @@
+import { exitScoreLines, EXIT_SCORE_LINES } from '@Query/matchUps/exitScoreLines';
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import { withEntrantTallies } from '@Query/matchUps/roundRobinTally/entrantTallies';
 import { createSubOrderMap } from '@Query/structure/createSubOrderMap';
@@ -49,6 +50,7 @@ export function groupTally(
     matchUpId: string;
     matchUpWrite: MatchUpWrite;
     keepsDecision?: boolean;
+    recountsLines?: boolean;
     score?: Score;
     matchUpFormat?: string;
     tieMatchUps?: HydratedMatchUp['tieMatchUps'];
@@ -57,10 +59,10 @@ export function groupTally(
   const matchUps = group.matchUps.map((matchUp) =>
     matchUp.matchUpId === call.matchUpId
       ? {
-          ...matchUp,
+          ...tallyInput(matchUp, call.matchUpWrite.matchUpStatus),
           matchUpStatus: call.matchUpWrite.matchUpStatus as MatchUpStatusUnion,
           winningSide: call.matchUpWrite.winningSide as 1 | 2 | undefined,
-          score: call.score ?? matchUp.score,
+          score: call.recountsLines ? call.score : (call.score ?? matchUp.score),
           ...(call.matchUpFormat ? { matchUpFormat: call.matchUpFormat } : {}),
           ...(call.tieMatchUps ? { tieMatchUps: call.tieMatchUps } : {}),
         }
@@ -94,4 +96,13 @@ export function groupTally(
   }
   const roster = group.roster ? { roster: group.roster } : {};
   return [{ op: 'setParticipantResults', structureId: group.structureId, participantResults, ...roster }];
+}
+
+// The projected tally must discard the old decision's list just as the stored write does.
+function tallyInput(matchUp: HydratedMatchUp, status?: string) {
+  if (!matchUp.tieMatchUps || status === matchUp.matchUpStatus || !exitScoreLines(matchUp)) return matchUp;
+  const copy = { ...matchUp };
+  Reflect.deleteProperty(copy, '_' + EXIT_SCORE_LINES);
+  copy.extensions = copy.extensions?.filter((e) => e.name !== EXIT_SCORE_LINES);
+  return copy;
 }

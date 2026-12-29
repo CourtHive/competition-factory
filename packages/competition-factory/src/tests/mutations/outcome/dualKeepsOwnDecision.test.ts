@@ -389,5 +389,39 @@ describe('a deciding line under a default keeps the award on its loser link', ()
     expect(otherResults()).toStrictEqual(before);
     expect(find(dual.matchUpId).matchUpStatus).toBe(DEFAULTED);
     expect(find(carriedId).matchUpStatus).toBe(DEFAULTED);
+    if (state === 'pending') return;
+    const receiver = find(carriedId);
+    const otherSide = receiver.winningSide === 1 ? 2 : 1;
+    for (const line of [
+      receiver.tieMatchUps.find((m: any) => m.matchUpType === 'SINGLES'),
+      receiver.tieMatchUps.find((m: any) => m.matchUpType === 'DOUBLES'),
+    ]) {
+      expect(set(line.matchUpId, { winningSide: otherSide }).success).toBe(true);
+    }
+    const beforeClear = structuredClone(storedRecord());
+    const actions = tournamentEngine.matchUpActions({ drawId: 'd', matchUpId: dual.matchUpId });
+    const offered = actions.validActions?.some((a: any) => a.type === 'CLEAR_SCORE');
+    const release = tournamentEngine.setMatchUpStatus({
+      drawId: 'd',
+      matchUpId: dual.matchUpId,
+      outcome: { matchUpStatus: TO_BE_PLAYED },
+      propagateExitStatus: true,
+    });
+    expect.soft(!!offered).toBe(!!release.success);
+    if (state === 'played on') {
+      expect(release.error?.code).toBe('ERR_UNCHANGED_CANNOT_CHANGE_OUTCOME');
+      expect(release.context).toMatchObject({ blockingMatchUpId: carriedId });
+      expect(actions.withheldActions).toContainEqual(
+        expect.objectContaining({
+          type: 'CLEAR_SCORE',
+          code: release.error?.code,
+          context: { blockingMatchUpId: carriedId },
+        }),
+      );
+      expect(storedRecord()).toStrictEqual(beforeClear);
+    } else {
+      expect(release.success, JSON.stringify(release.error)).toBe(true);
+      expect(find(carriedId)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: otherSide });
+    }
   });
 });

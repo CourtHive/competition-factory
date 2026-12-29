@@ -739,7 +739,7 @@ function freshWinner(args: PlanArgs) {
   if (view.isTeam) {
     if (input.matchUpFormat && input.matchUpFormat !== existing.matchUpFormat) return false;
     if (tiebreakPointsWarnings(request.score?.sets, existing.matchUpFormat).length) return false;
-  } else if (scheduleReason(args) || notesReason(request, view, route)) return false;
+  } else if (scheduleReason(args) || notesReason(request)) return false;
   return (
     bareResultRequest({
       ...input,

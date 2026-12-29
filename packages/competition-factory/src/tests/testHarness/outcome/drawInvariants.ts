@@ -1,4 +1,7 @@
-import { teamDecisionStands } from '@Query/matchUps/exitScoreLines';
+import { exitScoreLines, teamDecisionStands } from '@Query/matchUps/exitScoreLines';
+import { linesHoldResult } from '@Query/matchUp/tieMatchUpScore/linesHoldResult';
+import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
 import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { getOrderedDrawPositions } from '@Query/matchUps/getOrderedDrawPositions';
@@ -179,14 +182,24 @@ function checkTie(item: Item, drawDefinition: DrawDefinition, event: Event, repo
         report(item, 'line-side-number', String(side.sideNumber), side.sideNumber, line);
     }
   }
-  // Points played under a team exit do not decide the team match.
-  if (teamDecisionStands(match.matchUpStatus) || !match.tieMatchUps.some((line) => line.winningSide)) return;
-  const expected = lineScore({ matchUp: match, drawDefinition, structure, event });
-  if (expected.error) report(item, 'tie-format', String(expected.error));
-  if (!expected.winningSide) return;
-  if (expected.winningSide !== match.winningSide)
-    report(item, 'tie-winner', `lines ${expected.winningSide} vs dual ${match.winningSide}`, expected.winningSide);
+  const held = teamDecisionStands(match.matchUpStatus);
   const set = match.score?.sets?.[0];
+  let matchUp = match;
+  if (held) {
+    // A walkover or a team decision entered before any points has nothing to recount.
+    if (!set || firstClassOrExtension({ element: match, attribute: 'disableAutoCalc', name: DISABLE_AUTO_CALC }))
+      return;
+    if (resolveTieFormat({ matchUp, drawDefinition, structure, event }).tieFormat?.scoreSource === 'REPORTED') return;
+    const entries = exitScoreLines(match);
+    const lines = entries ? match.tieMatchUps.filter((line) => entries.includes(line.matchUpId)) : match.tieMatchUps;
+    if (!linesHoldResult(lines)) return; // a score supplied on the team call itself
+    matchUp = { ...match, tieMatchUps: lines };
+  } else if (!match.tieMatchUps.some((line) => line.winningSide)) return;
+  const expected = lineScore({ matchUp, drawDefinition, structure, event });
+  if (expected.error) report(item, 'tie-format', String(expected.error));
+  if (!held && !expected.winningSide) return;
+  if (!held && expected.winningSide !== match.winningSide)
+    report(item, 'tie-winner', `lines ${expected.winningSide} vs dual ${match.winningSide}`, expected.winningSide);
   if (expected.set && (set?.side1Score !== expected.set.side1Score || set?.side2Score !== expected.set.side2Score))
     report(item, 'tie-score', `lines ${expected.scoreStringSide1} vs dual ${match.score?.scoreStringSide1}`);
 }

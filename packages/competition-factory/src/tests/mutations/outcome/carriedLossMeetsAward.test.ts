@@ -643,4 +643,24 @@ it.each([SINGLES, DOUBLES] as const)('%s an unopposed loss through a BYE leaves 
   expect(replace()).toStrictEqual(answer);
   check(last.matchUpId, bye, receiver);
   expect(snapshot().record).toStrictEqual(fresh);
+
+  restart();
+  play([2, 2, undefined, false]);
+  enter(receiver, { winningSide: 1, matchUpStatus: WALKOVER }, false);
+  const changes = watch();
+  const notes = 'Replaced the award';
+  const { stack: _stack, ...noted } = engine.setMatchUpStatus({
+    drawId,
+    matchUpId: last.matchUpId,
+    outcome: { winningSide: 1, matchUpStatus: DEFAULTED },
+    propagateExitStatus: true,
+    notes,
+  });
+  expect(noted).toStrictEqual(answer);
+  changes(last.matchUpId, bye, receiver);
+  const after = snapshot();
+  const source = after.entities.get('match ' + last.matchUpId)!.content;
+  expect(source).toHaveProperty('notes', notes);
+  if ('notes' in source) delete source.notes;
+  expect(after.record).toStrictEqual(fresh);
 });

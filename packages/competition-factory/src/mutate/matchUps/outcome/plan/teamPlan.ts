@@ -1,5 +1,4 @@
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
-import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { linesHoldResult } from '@Query/matchUp/tieMatchUpScore/linesHoldResult';
 import { findStructure } from '@Acquire/findStructure';
 import { heldByPlayedLine, linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
@@ -150,8 +149,8 @@ export function teamReason({
 // The line belongs to this match, but only a change to the exit can release the team result.
 export const recordsLineAlone = ({ line }: OutcomeView) => !!line?.teamDecisionStands;
 
-/** Lines played after an exit do not add points. Clearing an earlier line removes only its own contribution. */
-export function calledOffPointsOps(view: OutcomeView, drawDefinition: DrawDefinition): OutcomeOp[] {
+/** Only lines counted at the decision can change its points, by correction, completion or removal. */
+export function calledOffPointsOps(view: OutcomeView, drawDefinition: DrawDefinition, lineId: string): OutcomeOp[] {
   const { line } = view;
   if (!line?.teamDecisionStands) return [];
   const { dualMatchUpId: matchUpId, dualMatchUpStatus: matchUpStatus, projectedTieMatchUps } = line;
@@ -166,20 +165,15 @@ export function calledOffPointsOps(view: OutcomeView, drawDefinition: DrawDefini
   const counted = previous ?? (stored.tieMatchUps ?? []).filter((m) => linesHoldResult([m])).map((m) => m.matchUpId);
   const standing = projectedTieMatchUps.filter((m) => linesHoldResult([m])).map((m) => m.matchUpId);
   const remaining = counted.filter((id) => standing.includes(id));
+  const recount = counted.includes(lineId);
+  // Losing the last counted line removes its score. A team score supplied without
+  // lines is different: it stays, with no contribution from any later line.
   const later = standing.some((id) => !counted.includes(id));
-  const ids = later && remaining.length ? remaining : null;
-  const deduction = remaining.length !== counted.length;
-  if (!deduction && !clean && !!previous === !!ids) return [];
-  const dual = indexed(view, matchUpId);
-  if (!dual) return [];
-  const tieMatchUps: HydratedMatchUp[] = projectedTieMatchUps.map((m) =>
-    remaining.includes(m.matchUpId)
-      ? m
-      : { ...m, winningSide: undefined, score: undefined, matchUpStatus: TO_BE_PLAYED },
-  );
+  const ids = later && (!counted.length || remaining.length) ? remaining : null;
+  if (!recount && !clean && !!previous === !!ids) return [];
   const score =
-    deduction && remaining.length
-      ? projectTeamOutcome({ matchUp: { ...dual, tieMatchUps }, drawDefinition }, {}).score
+    recount && remaining.length
+      ? line.scoreAtExit?.(projectedTieMatchUps.filter((m) => remaining.includes(m.matchUpId)))
       : undefined;
   return [
     {
@@ -187,7 +181,7 @@ export function calledOffPointsOps(view: OutcomeView, drawDefinition: DrawDefini
       matchUpId,
       matchUpStatus,
       exitScoreLines: ids,
-      ...(deduction
+      ...(recount
         ? {
             retainedExitPlanned: true,
             initializesScore: true,

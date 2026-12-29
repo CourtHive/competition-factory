@@ -1,3 +1,4 @@
+import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
 import { getStructureInconsistencies } from '@Query/drawDefinition/getStructureInconsistencies';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
@@ -6,7 +7,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, DEFAULTED, IN_PROGRESS, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -42,6 +43,74 @@ function leagueDraw() {
   }
   return drawId;
 }
+
+it('finishing a counted line under retirement adds its games to the team and standings', () => {
+  const tieFormat = {
+    winCriteria: { aggregateValue: true },
+    collectionDefinitions: [
+      {
+        collectionId: 'singles',
+        collectionName: 'Singles',
+        matchUpType: 'SINGLES' as const,
+        matchUpFormat: 'SET1-S:6/TB7',
+        matchUpCount: 3,
+        scoreValue: 1,
+      },
+    ],
+  };
+  const { drawId, readDual, lines, clearLine, decideDual, stored, refreshed } = setUp(
+    () =>
+      mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawType: ROUND_ROBIN, eventType: TEAM_EVENT, drawSize: 4, tieFormat }],
+        setState: true,
+      }).drawIds[0],
+  );
+  const enter = (index: number, games: number) => {
+    const completed = games === 6;
+    const score = {
+      sets: [{ setNumber: 1, side1Score: games, side2Score: 2, ...(completed && { winningSide: 1 as const }) }],
+    };
+    const outcome = {
+      score,
+      matchUpStatus: completed ? COMPLETED : IN_PROGRESS,
+      ...(completed && { winningSide: 1 as const }),
+    };
+    expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId: lines[index].matchUpId, outcome }).success).toBe(
+      true,
+    );
+  };
+  enter(0, 3);
+  enter(1, 6);
+  expect(decideDual(RETIRED).success).toBe(true);
+  const before = stored();
+  expect(readDual().score.scoreStringSide1).toBe('6-2');
+  enter(0, 6);
+  expect(readDual().score.scoreStringSide1).toBe('12-4');
+  expect(stored()[0].tieMatchUpsWon).toBe(before[0].tieMatchUpsWon + 1);
+  expect(refreshed()).toStrictEqual(stored());
+  expect(clearLine(lines[1]).success).toBe(true);
+  expect(readDual().score.scoreStringSide1).toBe('6-2');
+  expect(stored()[0].tieMatchUpsWon).toBe(1);
+  expect(refreshed()).toStrictEqual(stored());
+});
+
+it('keeps line wins under an inherited reported team format', () => {
+  const { readDual, lines, scoreLine, decideDual, stored, refreshed } = setUp(() => {
+    const drawId = roundRobinDraw();
+    const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+    const draw = record.events[0].drawDefinitions[0];
+    const inherited = draw.tieFormat ?? record.events[0].tieFormat;
+    expect(inherited).toBeDefined();
+    inherited.scoreSource = 'REPORTED';
+    expect(tournamentEngine.setState(record).success).toBe(true);
+    return drawId;
+  });
+  expect(readDual().tieFormat?.scoreSource).toBe('REPORTED');
+  expect(scoreLine(lines[0], 2).success).toBe(true);
+  expect(decideDual(DEFAULTED).success).toBe(true);
+  expect(stored()[0].tieMatchUpsLost).toBe(1);
+  expect(refreshed()).toStrictEqual(stored());
+});
 
 function roundRobinDraw() {
   const {
@@ -172,6 +241,71 @@ describe.each([
     }
   });
 
+  it('counts a corrected earlier line with its current result', () => {
+    const { readDual, lines, scoreLine, clearLine, decideDual, stored, refreshed } = setUp(generate);
+    expect(scoreLine(lines[0], 2).success).toBe(true);
+    expect(decideDual(DEFAULTED).success).toBe(true);
+    expect(stored()[0].tieMatchUpsLost).toBe(1);
+    expect(scoreLine(lines[1], 2).success).toBe(true);
+    expect(scoreLine(lines[0], 1).success).toBe(true);
+    expect(readDual().tieMatchUps[0].winningSide).toBe(1);
+    expect(stored()[0]).toMatchObject({ tieMatchUpsWon: 1, tieMatchUpsLost: 0 });
+    expect(refreshed()).toStrictEqual(stored());
+    expect(clearLine(lines[0]).success).toBe(true);
+    expect(stored()[0]).toMatchObject({ tieMatchUpsWon: 0, tieMatchUpsLost: 0 });
+    expect(refreshed()).toStrictEqual(stored());
+  });
+  it('a new retirement counts the lines that stand when it is entered', () => {
+    const { lines, scoreLine, decideDual, stored, refreshed, readDual } = setUp(generate);
+    expect(scoreLine(lines[0], 2).success).toBe(true);
+    expect(decideDual(DEFAULTED).success).toBe(true);
+    expect(scoreLine(lines[1], 1).success).toBe(true);
+    expect(decideDual(RETIRED).success).toBe(true);
+    expect(exitScoreLines(readDual())).toBeUndefined();
+    expect(stored()[0]).toMatchObject({ tieMatchUpsWon: 1, tieMatchUpsLost: 1 });
+    expect(refreshed()).toStrictEqual(stored());
+  });
+  it('does not attribute later line wins to a stored retirement score with no contributing lines', () => {
+    const { drawId, readDual, lines, scoreLine, decideDual, stored, refreshed } = setUp(generate);
+    expect(decideDual(RETIRED).success).toBe(true);
+    const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+    const teamId = readDual().matchUpId;
+    const dual = record.events[0].drawDefinitions[0].structures
+      .flatMap((structure: any) => structure.structures ?? [structure])
+      .flatMap((group: any) => group.matchUps ?? [])
+      .find((match: any) => match.matchUpId === teamId);
+    dual.score = { scoreStringSide1: '1-0', scoreStringSide2: '0-1', sets: [{ side1Score: 1, side2Score: 0 }] };
+    expect(tournamentEngine.setState(record).success).toBe(true);
+    const before = stored();
+    expect(scoreLine(lines[0], 2).success).toBe(true);
+    expect(readDual().score.scoreStringSide1).toBe('1-0');
+    expect(exitScoreLines(readDual())).toStrictEqual([]);
+    expect(stored()).toStrictEqual(before);
+    expect(refreshed()).toStrictEqual(before);
+    expect(tournamentEngine.setState(structuredClone(tournamentEngine.getTournament().tournamentRecord)).success).toBe(
+      true,
+    );
+    expect(exitScoreLines(readDual())).toStrictEqual([]);
+    expect(refreshed()).toStrictEqual(before);
+    expect(
+      tournamentEngine.setMatchUpStatus({ drawId, matchUpId: lines[0].matchUpId, outcome: clearOutcome }).success,
+    ).toBe(true);
+    expect(readDual().score.scoreStringSide1).toBe('1-0');
+    expect(exitScoreLines(readDual())).toBeUndefined();
+    expect(refreshed()).toStrictEqual(before);
+  });
+  it('reads both forms of the manual flag when tallying a team default', () => {
+    const { readDual, lines, scoreLine } = setUp(generate);
+    expect(scoreLine(lines[0], 2).success).toBe(true);
+    const { disableAutoCalc: _manual, score: _score, ...team } = readDual();
+    const tally = (flag: object) =>
+      tournamentEngine.getParticipantResults({
+        matchUps: [{ ...team, matchUpStatus: DEFAULTED, winningSide: 1, ...flag }],
+      }).participantResults;
+    const manual = tally({ disableAutoCalc: true });
+    expect(manual[team.sides[0].participantId].tieMatchUpsLost).toBe(1);
+    expect(tally({ _disableAutoCalc: true })).toStrictEqual(manual);
+  });
   it.each([false, true])('leaves later lines out of the default tally with walkover exclusion %s', (exclude) => {
     const { drawId, readDual, lines, scoreLine, clearLine, decideDual, stored, refreshed } = setUp(generate);
     const policyDefinitions = {

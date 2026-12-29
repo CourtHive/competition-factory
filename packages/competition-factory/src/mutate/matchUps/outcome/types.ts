@@ -56,10 +56,9 @@ export type OutcomeRequest = {
   matchUpFormat?: string;
   flags: OutcomeFlags;
   /**
-   * what else the call carries: a schedule, which v2 plans where v1's own writer can write it on the matchUp alone
-   * (`scheduleReason`), and notes, which v2 writes onto the call's own matchUp with its result on the clean routes
-   * (`notesReason`), as v1's `addNotes` writes them inside `modifyMatchUpScore`. Notes are a string, or the test
-   * fixture `{ testing: true }` that `addNotes` stores by reference
+   * The scheduling module validates the schedule. Notes belong to the addressed result.
+   * A double exit can forward its note to the awards it creates. A test fixture may
+   * carry an object that the writer stores by reference.
    */
   carries?: { schedule?: MatchUpScheduleRequest; notes?: string | { testing?: boolean } };
 };
@@ -206,6 +205,8 @@ export type OutcomeView = {
     projectedScore?: OutcomeScore;
     /** the dual's lines with this line's result in place, as its round robin group's tally reads them */
     projectedTieMatchUps?: HydratedMatchUp['tieMatchUps'];
+    /** Recount the surviving contributions in the same context as the original tally. */
+    scoreAtExit?: (lines: NonNullable<HydratedMatchUp['tieMatchUps']>) => Score | undefined;
     /** the dual's status as `updateTieMatchUpScore` derives it with this line's result in place */
     projectedStatus?: MatchUpStatusUnion;
     /**
@@ -236,6 +237,7 @@ export type OutcomeView = {
   /** On a direct clear the dual drops a copy of its parent's format. */
   clearsInheritedTieFormat?: true;
   /** A cleared exit counts standing lines in the same call. */
+  newExitScore?: Score;
   releasedExit?: {
     result: Pick<OutcomeRequest, 'matchUpStatus' | 'winningSide' | 'score'>;
     line: Pick<NonNullable<OutcomeView['line']>, 'dualMatchUpId' | 'dualRewrite'>;
