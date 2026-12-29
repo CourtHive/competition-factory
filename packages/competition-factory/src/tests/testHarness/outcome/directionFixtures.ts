@@ -1,3 +1,4 @@
+import { teamLineWins } from '@Tests/testHarness/teamByLines';
 import { attachTeamLineUps, fixtureCalls, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
@@ -135,6 +136,7 @@ export type Step = {
   outcome: Record<string, unknown>;
   params?: Record<string, unknown>;
   expectedScore?: Score;
+  winByLines?: 1 | 2;
 };
 
 // `setup` prepares the standing results before the measured steps.
@@ -5870,10 +5872,25 @@ export function play(
     const recordBefore = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
 
     v1Writes.count = 0;
-    const results = steps.map(({ outcome, params, expectedScore }, i) => {
+    const results = steps.flatMap(({ outcome, params, expectedScore, winByLines }, i) => {
       if (!realClock) setClock(`2026-10-25T00:0${i + 1}:00.000Z`);
       const matchUpId = matchUpIds[i];
       let before = checkSteps && i ? canonicalJson(tournamentEngine.getTournament().tournamentRecord) : recordBefore;
+      if (winByLines) {
+        // Only use available lines. A previous result for the other team must stand.
+        const calls = teamLineWins({ drawId: 'd', matchUpId, winningSide: winByLines });
+        const wins = calls.map((call) => {
+          const firstNotice = notices.length;
+          const recordBefore = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+          const result = tournamentEngine.setMatchUpStatus({ ...params, ...call });
+          expect(result.success, JSON.stringify(result.error)).toBe(true);
+          const record = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+          assertResultNotices({ recordBefore, record, notices: notices.slice(firstNotice) });
+          return result;
+        });
+        expect(storedMatch(tournamentEngine.getTournament().tournamentRecord, matchUpId).winningSide).toBe(winByLines);
+        return wins;
+      }
       const expected = checkSteps && structuredClone(outcome);
       if (expected && expectedScore) expected.score = expectedScore;
       if (expected && (expected.matchUpStatus === WALKOVER || expected.matchUpStatus === DEFAULTED)) {
