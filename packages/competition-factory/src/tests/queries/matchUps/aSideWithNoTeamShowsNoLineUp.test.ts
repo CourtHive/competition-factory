@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTeamLineUp } from '@Query/drawDefinition/getTeamLineUp';
@@ -50,8 +51,7 @@ function finalWithALineUpOnItsEmptySide({ plantPresent }: { plantPresent: boolea
   const present = firstRound(1).sides.find((side: any) => side.sideNumber === 1).participantId;
   const departed = firstRound(2).sides.find((side: any) => side.sideNumber === 1).participantId;
   expect(
-    tournamentEngine.setMatchUpStatus({ drawId, matchUpId: firstRound(1).matchUpId, outcome: { winningSide: 1 } })
-      .success,
+    playFixtureResult({ drawId, matchUpId: firstRound(1).matchUpId, outcome: { winningSide: 1 } }).success,
   ).toEqual(true);
   // CONTROL: side 1 holds the team, side 2 none
   expect(final().sides.map((side: any) => side.participantId)).toEqual([present, undefined]);

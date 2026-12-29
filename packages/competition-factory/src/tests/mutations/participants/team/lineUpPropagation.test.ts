@@ -1,3 +1,4 @@
+import { decideTeamByLines } from '@Tests/testHarness/teamByLines';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { generateTeamTournament } from './generateTestTeamTournament';
 import { resetLineUps } from '@Mutate/matchUps/lineUps/resetLineUps';
@@ -438,18 +439,8 @@ it('will propagate lineUps properly in Round Robin structures', () => {
   const participantIds = teamMatchUps.map(({ sides }) => sides.map(xa('participantId')));
   expect(participantIds.flat().filter(Boolean).length).toEqual(targetPairs.length * 2);
 
-  const outcome = {
-    score: { sets: [{ side1Score: 6, side2Score: 1, winningSide: 1 }] },
-    winningSide: 1,
-  };
-
   for (const matchUpId of matchUpIds) {
-    const result = tournamentEngine.setMatchUpStatus({
-      matchUpId,
-      outcome,
-      drawId,
-    });
-    expect(result.success).toEqual(true);
+    decideTeamByLines({ drawId, matchUpId, winningSide: 1 });
   }
 
   // setting a score should ensure lineUps are present for both sides of a matchUp

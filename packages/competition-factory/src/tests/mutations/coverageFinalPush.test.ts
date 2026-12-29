@@ -2,6 +2,8 @@
  * Final coverage push — targets ~40-48 newly covered statements across 8 files
  * to cross the 95% statement coverage threshold.
  */
+import { decideTeamByLines } from '@Tests/testHarness/teamByLines';
+import { attachTeamLineUps } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndPopulatePlayoffStructures } from '@Generators/drawDefinitions/generateAndPopulatePlayoffStructures';
 import { defined } from '@Tests/helpers/defined';
 import { generateVoluntaryConsolation } from '@Generators/drawDefinitions/drawTypes/generateVoluntaryConsolation';
@@ -483,38 +485,23 @@ describe('positionClear FMLC consolation and TEAM cleanup', () => {
   });
 
   it('clearing position in TEAM FMLC triggers lineUp cleanup (lines 366-369)', () => {
-    const policyDefinitions = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
     const {
-      tournamentRecord,
       drawIds: [drawId],
     } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT, drawType: FIRST_MATCH_LOSER_CONSOLATION }],
-      policyDefinitions,
+      setState: true,
     });
-
-    tournamentEngine.setState(tournamentRecord);
-    let { matchUps } = tournamentEngine.allTournamentMatchUps({
+    attachTeamLineUps(drawId);
+    const { matchUps } = tournamentEngine.allTournamentMatchUps({
       matchUpFilters: { matchUpTypes: [TEAM_MATCHUP] },
     });
 
     const mainR1 = matchUps.filter((m) => m.stage === MAIN && m.roundNumber === 1);
 
-    if (mainR1.length > 0) {
-      const outcome = { winningSide: 1, score: { sets: [{ side1Score: 2, side2Score: 1, setNumber: 1 }] } };
-      let result: any = tournamentEngine.setMatchUpStatus({
-        matchUpId: mainR1[0].matchUpId,
-        outcome,
-        drawId,
-      });
-
-      if (result.success) {
-        result = tournamentEngine.setMatchUpStatus({
-          matchUpId: mainR1[0].matchUpId,
-          outcome: { matchUpStatus: TO_BE_PLAYED },
-          drawId,
-        });
-        expect(result.success).toBe(true);
-      }
-    }
+    const matchUpId = mainR1[0].matchUpId;
+    decideTeamByLines({ drawId, matchUpId, winningSide: 1 });
+    expect(
+      tournamentEngine.setMatchUpStatus({ matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED }, drawId }).success,
+    ).toBe(true);
   });
 });

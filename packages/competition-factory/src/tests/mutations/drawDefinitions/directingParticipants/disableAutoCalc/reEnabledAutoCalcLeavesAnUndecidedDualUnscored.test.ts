@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
@@ -150,7 +151,7 @@ describe('re-enabling auto-calc on a dual whose lines hold no result', () => {
     const matchUpId = teamDraw();
     let result: any = set(matchUpId, { winningSide: 1 }, { disableAutoCalc: true });
     expect(result.success).toEqual(true);
-    result = set(dual(1, 2).matchUpId, { winningSide: 1 });
+    result = playFixtureResult({ drawId: DRAW_ID, matchUpId: dual(1, 2).matchUpId, outcome: { winningSide: 1 } });
     expect(result.success).toEqual(true);
     // a line of the final decided: the dual's winner has played on
     result = set(dual(2, 1).tieMatchUps[0].matchUpId, { matchUpStatus: WALKOVER, winningSide: 2 });
