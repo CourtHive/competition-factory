@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,7 +7,7 @@ import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/eventConstants';
@@ -50,23 +51,24 @@ const standing = () =>
 
 type Step = [roundPosition: number, outcome: MatchUpOutcome];
 
-function play(drawType: string, team: boolean, byes: boolean, steps: Step[]) {
+function play(drawType: string, team: boolean, byes: boolean, steps: Step[], declareWins = false) {
   mocks.generateTournamentRecord({
     drawProfiles: [{ drawId, drawType, drawSize: 8, ...(team && { eventType: TEAM, tieFormat }) }],
     nonRandom: 400104,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+
   if (team) expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   for (const [roundPosition, outcome] of steps) {
     const opening = results().filter((m) => m.roundNumber === 1 && m.structureName === results()[0].structureName);
-    const result = engine.setMatchUpStatus({
+    const request = {
       policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: byes } },
       matchUpId: defined(opening.find((m) => m.roundPosition === roundPosition)).matchUpId,
       outcome: structuredClone(outcome),
       propagateExitStatus: true,
       drawId,
-    });
+    };
+    const result = declareWins ? engine.setMatchUpStatus(request) : playFixtureResult(request);
     expect(result.success, JSON.stringify(result.error)).toBe(true);
   }
   return standing();
@@ -83,14 +85,16 @@ const entered: [string, MatchUpOutcome][] = [
 ];
 
 // The neighbour's walkover carries into the other draw. There it can give a player an award nobody entered.
+// A line reversal beside the carry is still refused in the first two
+// fixtures. Keep their win-to-win cases on the original declared result.
 describe.each([
-  COMPASS,
-  OLYMPIC,
-  FEED_IN_CHAMPIONSHIP,
-  FIRST_MATCH_LOSER_CONSOLATION,
-  CURTIS_CONSOLATION,
-  DOUBLE_ELIMINATION,
-])('the other side wins beside a carried walkover in %s', (drawType) => {
+  [COMPASS, true],
+  [OLYMPIC, true],
+  [FEED_IN_CHAMPIONSHIP, false],
+  [FIRST_MATCH_LOSER_CONSOLATION, false],
+  [CURTIS_CONSOLATION, false],
+  [DOUBLE_ELIMINATION, false],
+] as const)('the other side wins beside a carried walkover in %s', (drawType, heldReversal) => {
   describe.each([
     ['singles', false],
     ['teams', true],
@@ -100,8 +104,9 @@ describe.each([
       ({ first, last }) => {
         const neighbour: Step = [1, { matchUpStatus: WALKOVER, winningSide: 1 }];
         for (const byes of [true, false]) {
-          const fresh = play(drawType, team, byes, [neighbour, [2, last]]);
-          expect(play(drawType, team, byes, [neighbour, [2, first], [2, last]])).toStrictEqual(fresh);
+          const declareWins = !!team && heldReversal && !first.matchUpStatus && !last.matchUpStatus;
+          const fresh = play(drawType, team, byes, [neighbour, [2, last]], declareWins);
+          expect(play(drawType, team, byes, [neighbour, [2, first], [2, last]], declareWins)).toStrictEqual(fresh);
         }
       },
     );

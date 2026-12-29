@@ -460,6 +460,15 @@ function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear
     { enableAutoCalc: true },
     { allowChangePropagation: true },
   ]);
+  // Keep one call per step. A match scored from its lines gets a line
+  // result. An explicit or standing manual decision stays on the dual.
+  if (!('matchUpStatus' in outcome) && !flags.disableAutoCalc && !(dual.disableAutoCalc ?? dual._disableAutoCalc)) {
+    const line =
+      dual.tieMatchUps.find((m: MatchUp) => m.matchUpStatus === TO_BE_PLAYED) ??
+      dual.tieMatchUps.find((m: MatchUp) => m.winningSide !== side) ??
+      dual.tieMatchUps[0];
+    return { matchUpId: line.matchUpId, outcome, params: { ...carried, ...flags } };
+  }
   const byeClear = dual.matchUpStatus === BYE && 'matchUpStatus' in outcome && outcome.matchUpStatus === TO_BE_PLAYED;
   // a clear that takes a line's double exit with it
   const exitLineClear =

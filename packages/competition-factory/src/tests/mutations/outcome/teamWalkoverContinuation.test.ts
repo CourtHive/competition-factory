@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -52,7 +53,7 @@ function prepare(drawType: string, team = true) {
   // One result supplies the semifinalist, the other supplies the opponent across the loser link.
   for (const position of [2, 3]) {
     const matchUpId = at('Main', 1, position).matchUpId;
-    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: { winningSide: 1 } }).success).toBe(true);
+    expect(playFixtureResult({ drawId, matchUpId, outcome: { winningSide: 1 } }).success).toBe(true);
     expect(drawInvariants(record())).toEqual([]);
   }
   return structuredClone(record());

@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,7 +16,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { CANNOT_CHANGE_WINNING_SIDE, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import type { DrawTypeUnion } from '@Types/tournamentTypes';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -38,11 +38,11 @@ function generateDraw(drawType: DrawTypeUnion) {
     nonRandom: 1,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+
   generateAndAttachLineUps(engine, { useDefaultEventRanking: true, drawId } as any);
 }
 const call = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) =>
-  engine.setMatchUpStatus({ matchUpId, outcome, drawId, propagateExitStatus });
+  playFixtureResult({ matchUpId, outcome, drawId, propagateExitStatus });
 const enter = (...args: Parameters<typeof call>) => expect(call(...args).success).toBe(true);
 
 /** a walkover carried to a consolation match, one of its lines entered, then the walkover withdrawn */
@@ -69,7 +69,9 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION] as 
 
     // the played line keeps both teams where they are until it is cleared
     const teams = reopened.sides?.map((side) => side.participantId);
-    expect(call(second, { winningSide: 2 }).error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: second, outcome: { winningSide: 2 } }).error).toEqual(
+      CANNOT_CHANGE_WINNING_SIDE,
+    );
     expect(dual('CONSOLATION', 1).sides?.map((side) => side.participantId)).toEqual(teams);
     enter(line, { matchUpStatus: TO_BE_PLAYED });
     enter(second, { winningSide: 2 });

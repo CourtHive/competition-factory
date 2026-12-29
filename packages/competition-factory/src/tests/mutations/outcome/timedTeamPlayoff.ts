@@ -15,21 +15,33 @@ const { INTENNSE_2026 } = tieFormatConstants;
 
 export const drawTypes = [SINGLE_ELIMINATION, ROUND_ROBIN_WITH_PLAYOFF] as const;
 
-export function timedScore(matchUp: MatchUp) {
+export function timedScore(matchUp: MatchUp, winningSide: 1 | 2 = 2) {
+  const side1Score = winningSide === 1 ? 15 : 11;
+  const side2Score = winningSide === 2 ? 15 : 11;
   const periods = matchUp.matchUpType === 'SINGLES' ? 2 : 1;
   return {
-    winningSide: 2 as const,
+    winningSide,
     score: {
       sets: Array.from({ length: periods }, (_, i) => ({
         setNumber: i + 1,
-        side1Score: 11,
-        side2Score: 15,
-        winningSide: 2 as const,
+        side1Score,
+        side2Score,
+        winningSide,
       })),
-      scoreStringSide1: Array(periods).fill('11-15').join(' '),
-      scoreStringSide2: Array(periods).fill('15-11').join(' '),
+      scoreStringSide1: Array(periods).fill(`${side1Score}-${side2Score}`).join(' '),
+      scoreStringSide2: Array(periods).fill(`${side2Score}-${side1Score}`).join(' '),
     },
   };
+}
+
+// An aggregate tie needs a score for every timed line, including both singles periods.
+export function playTimedTeam(drawId: string, team: MatchUp, winningSide: 1 | 2) {
+  expect(team.tieMatchUps).toHaveLength(7);
+  for (const line of team.tieMatchUps!) {
+    const outcome = timedScore(line, winningSide);
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: line.matchUpId, outcome }).success).toBe(true);
+  }
+  expect(engine.findMatchUp({ drawId, matchUpId: team.matchUpId }).matchUp.winningSide).toBe(winningSide);
 }
 
 export function setupTimedPlayoff(drawType: (typeof drawTypes)[number]) {
@@ -54,6 +66,7 @@ export function setupTimedPlayoff(drawType: (typeof drawTypes)[number]) {
     nonRandom: 2027,
     setState: true,
   });
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   const structures = () =>
     (Object.values(getTournamentRecords())[0] as Tournament).events![0].drawDefinitions![0].structures!;
   const playoff = () => structures().find((s) => s.stage === (linked ? PLAY_OFF : MAIN))!;
@@ -76,9 +89,7 @@ export function setupTimedPlayoff(drawType: (typeof drawTypes)[number]) {
     expect(groupMatches.length).toBeGreaterThan(0);
     for (const group of groupMatches) {
       const winningSide = group.drawPositions![0] < group.drawPositions![1] ? 1 : 2;
-      expect(engine.setMatchUpStatus({ drawId, matchUpId: group.matchUpId, outcome: { winningSide } }).success).toBe(
-        true,
-      );
+      playTimedTeam(drawId, group, winningSide);
     }
     const structureId = structures().find((s) => s.stage === MAIN)!.structureId;
     expect(engine.automatedPlayoffPositioning({ drawId, structureId }).success).toBe(true);
@@ -87,6 +98,5 @@ export function setupTimedPlayoff(drawType: (typeof drawTypes)[number]) {
     .map((seat) => seat.participantId)
     .filter(Boolean);
   expect(new Set(occupied).size).toBe(4);
-  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   return { drawId, matches };
 }

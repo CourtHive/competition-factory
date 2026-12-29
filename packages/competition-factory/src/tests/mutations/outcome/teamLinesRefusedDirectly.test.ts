@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
@@ -58,7 +59,7 @@ const at = (structureName: string, roundNumber: number, roundPosition: number): 
 const send = (matchUpId: string, outcome: any, params = {}) =>
   tournamentEngine.setMatchUpStatus({ policyDefinitions, matchUpId, outcome, drawId, ...params });
 const enter = (matchUpId: string, outcome: any, params = {}) =>
-  expect(send(matchUpId, outcome, params).error).toBeUndefined();
+  expect(playFixtureResult({ policyDefinitions, matchUpId, outcome, drawId, ...params }).error).toBeUndefined();
 
 function generate(drawType: string, profile: any = {}, nonRandom = 1) {
   const singles = { collectionName: 'Singles', matchUpType: 'SINGLES', matchUpCount: 3, matchUpValue: 1 };

@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { draw, drawId, frozenInstant, snapshot, stored } from './clearRecord';
@@ -10,7 +11,7 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { BYE, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -69,9 +70,7 @@ function prepare(drawType: string, participantsCount: number) {
     setState: true,
   });
   expect(generated.success).toBe(true);
-  engine.attachPolicies({
-    policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } },
-  });
+
   expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
 }
 
@@ -103,7 +102,7 @@ function replaced(drawType: string, teams: number, first: MatchUpOutcome, last: 
   prepare(drawType, teams);
   const source = defined([2, 3].map(opening).find((m) => m.drawPositions?.length === 2 && m.matchUpStatus !== BYE));
   const write = (outcome: MatchUpOutcome) => {
-    const result = engine.setMatchUpStatus({
+    const result = playFixtureResult({
       policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: true } },
       matchUpId: source.matchUpId,
       propagateExitStatus: false,

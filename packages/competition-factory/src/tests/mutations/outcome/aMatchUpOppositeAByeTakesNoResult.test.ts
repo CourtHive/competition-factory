@@ -1,3 +1,4 @@
+import { fixtureCalls, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -111,9 +112,9 @@ describe('a result opposite a BYE is refused before anything is written', () => 
   it.each(routes)('a team arriving opposite a BYE advances, and its dual takes no line result (%s)', (route) => {
     const { adjacent } = generate({ eventType: 'TEAM' });
     // the loser of Main R1P2 is fed into the consolation, opposite a BYE
-    expect(
-      engine.setMatchUpStatus({ drawId, matchUpId: adjacent.matchUpId, outcome: { winningSide: 1 } }).success,
-    ).toBe(true);
+    expect(playFixtureResult({ drawId, matchUpId: adjacent.matchUpId, outcome: { winningSide: 1 } }).success).toBe(
+      true,
+    );
     const consolation = stored().events![0].drawDefinitions![0].structures!.find((s) => s.stage === 'CONSOLATION')!;
     const fed = engine
       .allDrawMatchUps({ drawId, inContext: true })
@@ -160,17 +161,18 @@ describe('a record stored before 8.0.0 holding a result opposite a BYE', () => {
   for (const shape of ['IN_PROGRESS', 'occupant won'] as const)
     it.each(routes)(`${shape}: the next write makes the dual the BYE and clears its lines (%s)`, (route) => {
       const { bye, adjacent, occupant } = plantTeam(shape);
-      const result = call(route, { drawId, matchUpId: adjacent.matchUpId, outcome: { winningSide: 1 } });
-      expect(result.success).toBe(true);
+      for (const request of fixtureCalls({ drawId, matchUpId: adjacent.matchUpId, outcome: { winningSide: 1 } })) {
+        expect(call(route, request).success).toBe(true);
+      }
       expect(byeIssues()).toEqual([]);
       expectByeStands(bye.matchUpId, occupant);
     });
 
   it('a BYE that won is reported and left as it stands', () => {
     const { bye, adjacent } = plantTeam('BYE won');
-    expect(
-      engine.setMatchUpStatus({ drawId, matchUpId: adjacent.matchUpId, outcome: { winningSide: 1 } }).success,
-    ).toBe(true);
+    expect(playFixtureResult({ drawId, matchUpId: adjacent.matchUpId, outcome: { winningSide: 1 } }).success).toBe(
+      true,
+    );
     const dual = matchUpsOf(main())!.find((m) => m.matchUpId === bye.matchUpId)!;
     expect([dual.matchUpStatus, dual.winningSide]).toEqual(['COMPLETED', 2]);
     expect(byeIssues().map((issue: any) => issue.matchUpId)).toEqual([bye.matchUpId]);

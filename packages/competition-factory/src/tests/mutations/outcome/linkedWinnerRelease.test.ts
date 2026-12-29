@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -55,7 +56,7 @@ function at(name: string, round = 1, position = 1) {
 const clear = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] } } satisfies Pick<MatchUp, 'matchUpStatus' | 'score'>;
 function put(match: MatchUp, outcome: Pick<MatchUp, 'matchUpStatus' | 'winningSide' | 'score'> = { winningSide: 1 }) {
   const before = structuredClone(stored());
-  const result = engine.setMatchUpStatus({
+  const result = playFixtureResult({
     drawId,
     matchUpId: match.matchUpId,
     outcome,
@@ -152,7 +153,18 @@ it('releases the lineup from the onward winner link too', () => {
         ),
     ),
   ).toEqual([]);
-  put(at('Eliminator'));
+  // On a line-decided Eliminator the replacement still leaves both winning
+  // lines under the double walkover. Keep this link test on its original result.
+  expect(
+    engine.setMatchUpStatus({
+      drawId,
+      matchUpId: at('Eliminator').matchUpId,
+      outcome: { winningSide: 1 },
+      propagateExitStatus: true,
+      propagateRetirementAsExit: true,
+    }).success,
+  ).toBe(true);
+  expect(drawInvariants(stored())).toEqual([]);
   expect(line('Qualifier 2', 2)?.length).toBeGreaterThan(0);
   expect(line('Final', 2)?.length).toBeGreaterThan(0);
   put(at('Eliminator'), { matchUpStatus: DOUBLE_WALKOVER });

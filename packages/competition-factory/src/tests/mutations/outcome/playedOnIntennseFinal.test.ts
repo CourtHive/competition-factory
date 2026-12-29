@@ -1,6 +1,6 @@
 import { getTournamentRecords } from '@Global/state/globalState';
 
-import { drawTypes, setupTimedPlayoff, timedScore } from './timedTeamPlayoff';
+import { drawTypes, playTimedTeam, setupTimedPlayoff, timedScore } from './timedTeamPlayoff';
 import { afterEach, describe, expect, it } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -22,7 +22,7 @@ describe.each(drawTypes)('%s', (drawType) => {
     const set = (matchUp: MatchUp, outcome: Pick<MatchUp, 'winningSide' | 'matchUpStatus' | 'score'>) =>
       engine.setMatchUpStatus({ drawId, matchUpId: matchUp.matchUpId, outcome });
     expect(set(semi, { matchUpStatus: WALKOVER, winningSide: 1 }).success).toBe(true);
-    expect(set(other, { winningSide: 2 }).success).toBe(true);
+    playTimedTeam(drawId, other, 2);
     expect(set(final, { ...timedScore(final), matchUpStatus: RETIRED }).success).toBe(true);
     const lines = semi.tieMatchUps!;
     expect(lines).toHaveLength(7);

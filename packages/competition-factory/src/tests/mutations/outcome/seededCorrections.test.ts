@@ -10,7 +10,7 @@ import engine from '@Engines/syncEngine';
 // constants and types
 import type { Tournament } from '@Types/tournamentTypes';
 import type { MatchUpOutcome, PolicyDefinitions } from '@Types/factoryTypes';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { attachTeamLineUps } from '@Tests/testHarness/outcome/fixtureResult';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -80,8 +80,7 @@ function generate(random: () => number, drawType: string, seed: number, team?: b
     setState: true,
   });
   expect(success).toBe(true);
-  if (team)
-    engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  if (team) attachTeamLineUps(drawId);
   return { progression: { doubleExitPropagateBye: random() < 0.7 } };
 }
 
@@ -105,9 +104,18 @@ function enterResult(
   const held = line ? !!line.winningSide : decided.includes(matchUp);
   const outcome = chooseOutcome(random, target, held, lines.length > 0 && !line);
   const propagateExitStatus = [true, true, false, undefined][Math.floor(random() * 4)];
+  // A generated move is a single public call. An ordinary team win is
+  // steered one line at a time, even when correcting a previous line.
+  const ordinary = !outcome.matchUpStatus || outcome.matchUpStatus === 'COMPLETED';
+  const selected =
+    !line && lines.length && ordinary && outcome.winningSide
+      ? (lines.find((candidate) => !candidate.winningSide && candidate.matchUpStatus === TO_BE_PLAYED) ??
+        lines.find((candidate) => candidate.winningSide !== outcome.winningSide) ??
+        lines[0])
+      : target;
   make(`${at} ${matchUp.structureName} ${matchUp.roundNumber}/${matchUp.roundPosition}`, () =>
     engine.setMatchUpStatus({
-      matchUpId: target.matchUpId,
+      matchUpId: selected.matchUpId,
       allowChangePropagation,
       propagateExitStatus,
       policyDefinitions,

@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import {
   attemptClear,
@@ -126,7 +127,7 @@ function fill(outcomes: MatchUpOutcome[], propagateExitStatus: boolean, lines: b
     if (lines && next.matchUpType === DOUBLES && outcome.matchUpStatus === COMPLETED) {
       outcome.score = { sets: [{ setNumber: 1, side1Score: 8, side2Score: 3, winningSide: 1 }] };
     }
-    const result = engine.setMatchUpStatus({ drawId, matchUpId, propagateExitStatus, outcome });
+    const result = playFixtureResult({ drawId, matchUpId, propagateExitStatus, outcome });
     expect(result.success, JSON.stringify({ matchUpId, outcome, error: result.error })).toBe(true);
     expect(stored(matchUpId).matchUpStatus).toBe(outcome.matchUpStatus);
     entered.add(matchUpId);

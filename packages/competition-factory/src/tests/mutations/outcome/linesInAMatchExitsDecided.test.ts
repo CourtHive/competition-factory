@@ -1,3 +1,5 @@
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { defined } from '@Tests/helpers/defined';
@@ -8,7 +10,6 @@ import engine from '@Engines/syncEngine';
 // constants and types
 import { COMPLETED, DEFAULTED, DOUBLE_WALKOVER, IN_PROGRESS, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -56,7 +57,7 @@ const standing = () =>
     Object.keys(m.sideExitProvenance ?? {}),
   ]);
 const enter = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus: boolean) =>
-  expect(engine.setMatchUpStatus({ propagateExitStatus, matchUpId, outcome, drawId }).error).toBeUndefined();
+  expect(playFixtureResult({ propagateExitStatus, matchUpId, outcome, drawId }).error).toBeUndefined();
 
 function draw(drawType: string) {
   mocks.generateTournamentRecord({
@@ -64,6 +65,7 @@ function draw(drawType: string) {
     nonRandom: 1,
     setState: true,
   });
+  attachTeamLineUps(drawId);
   engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
 }
 

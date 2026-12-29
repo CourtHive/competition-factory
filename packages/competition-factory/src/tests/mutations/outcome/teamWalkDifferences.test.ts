@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -76,7 +77,7 @@ const line = (held: any, index: number): string =>
 
 const enter = (matchUpId: string, outcome: Record<string, unknown>, params: Record<string, unknown> = {}) =>
   expect(
-    tournamentEngine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId, outcome, ...params }).success,
+    playFixtureResult({ drawId: DRAW_ID, matchUpId, outcome, ...params }).success,
     JSON.stringify(outcome),
   ).toEqual(true);
 
@@ -196,7 +197,10 @@ describe('a line on a dual decided by its own call leaves the line-ups the dual 
     const prepared = prepareCall(() => {
       generate({ drawSize: 8 });
       const first = dual('Main', 1, 4);
-      enter(first.matchUpId, { winningSide: 2 });
+      expect(
+        tournamentEngine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId: first.matchUpId, outcome: { winningSide: 2 } })
+          .success,
+      ).toBe(true);
       // Preserve an existing assignment. A clear no longer chooses players on an empty dual.
       const next = dual('Main', 2, 2);
       const lineUp = structuredClone(storedLine(first.matchUpId).sides[1].lineUp);
@@ -219,7 +223,10 @@ describe('a line on a dual decided by its own call leaves the line-ups the dual 
     const prepared = prepareCall(() => {
       generate({ drawSize: 8, drawType: FEED_IN_CHAMPIONSHIP });
       const first = dual('Main', 1, 2);
-      enter(first.matchUpId, { winningSide: 2 });
+      expect(
+        tournamentEngine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId: first.matchUpId, outcome: { winningSide: 2 } })
+          .success,
+      ).toBe(true);
       return call(line(first, 0), { matchUpStatus: DEFAULTED, winningSide: 1 });
     });
     const fed = dual('Main', 1, 2).loserMatchUpId;
@@ -404,7 +411,10 @@ describe('a dual decided by its own call, against or beside its lines, stays dir
       generate({ drawSize: 4 });
       const first = dual('Main', 1, 1);
       enter(line(first, 2), won(2));
-      enter(first.matchUpId, { winningSide: 1 });
+      expect(
+        tournamentEngine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId: first.matchUpId, outcome: { winningSide: 1 } })
+          .success,
+      ).toBe(true);
       if (full) enter(dual('Main', 1, 2).matchUpId, { winningSide: 2 });
       return call(line(first, 0), { winningSide: 2 });
     });

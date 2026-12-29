@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { setSubscriptions } from '@Global/state/globalState';
 
@@ -83,7 +84,7 @@ describe('C24 a played result carries its relabel past the loser BYE already hel
         candidate.sides?.filter((side) => side.participantId).length === 2,
     ))
       expect(
-        tournamentEngine.setMatchUpStatus({
+        playFixtureResult({
           drawId: 'd',
           matchUpId: matchUp.matchUpId,
           outcome: played,
@@ -93,7 +94,7 @@ describe('C24 a played result carries its relabel past the loser BYE already hel
     const next = matches().find((matchUp) => matchUp.matchUpId === source?.winnerMatchUpId);
     expect(next).toBeDefined();
     expect(
-      tournamentEngine.setMatchUpStatus({
+      playFixtureResult({
         drawId: 'd',
         matchUpId: next?.matchUpId,
         outcome: played,

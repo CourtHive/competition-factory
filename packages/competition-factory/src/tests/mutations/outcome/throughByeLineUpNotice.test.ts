@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
 
@@ -44,7 +45,7 @@ function prepare() {
           (m) => !m.collectionId && m.structureName === name && m.roundNumber === round && m.roundPosition === position,
         )!;
     expect(
-      engine.setMatchUpStatus({ drawId, matchUpId: dual('Main', 1, 3).matchUpId, outcome: { winningSide: 2 } }).success,
+      playFixtureResult({ drawId, matchUpId: dual('Main', 1, 3).matchUpId, outcome: { winningSide: 2 } }).success,
     ).toBe(true);
     expect(
       engine.setMatchUpStatus({

@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { canonicalJson } from '@Tools/canonicalJson';
@@ -10,7 +11,6 @@ import engine from '@Engines/syncEngine';
 import { COMPLETED, DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import { FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/eventConstants';
@@ -20,7 +20,7 @@ const duals = () =>
   (engine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? []).filter((matchUp) => matchUp.tieMatchUps);
 
 function enter(matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) {
-  const result = engine.setMatchUpStatus({ propagateExitStatus, matchUpId, outcome, drawId });
+  const result = playFixtureResult({ propagateExitStatus, matchUpId, outcome, drawId });
   expect(result.success, JSON.stringify(result.error)).toBe(true);
 }
 
@@ -56,7 +56,7 @@ describe.each([WALKOVER, DEFAULTED] as const)('a team arrives in the consolation
       nonRandom: 9,
       setState: true,
     });
-    engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+    attachTeamLineUps(drawId);
     const [first, second] = duals();
     sources = [first.matchUpId, second.matchUpId];
     consolation = defined(first.loserMatchUpId);

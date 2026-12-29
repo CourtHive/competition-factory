@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
@@ -8,7 +9,6 @@ import engine from '@Engines/syncEngine';
 import { FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP, COMPASS } from '@Constants/drawDefinitionConstants';
 import { CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
 import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 
@@ -25,7 +25,7 @@ const at = (roundNumber: number, roundPosition: number) =>
     duals().find((m) => m.stage === 'MAIN' && m.roundNumber === roundNumber && m.roundPosition === roundPosition),
   );
 const enter = (matchUpId: string, outcome: MatchUpOutcome) =>
-  expect(engine.setMatchUpStatus({ propagateExitStatus: true, matchUpId, outcome, drawId }).success).toBe(true);
+  expect(playFixtureResult({ propagateExitStatus: true, matchUpId, outcome, drawId }).success).toBe(true);
 const stored = () =>
   duals().map((m) => ({
     lines: m.tieMatchUps?.map((line) => [line.matchUpStatus, line.winningSide]),
@@ -43,7 +43,7 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP, COMPASS])('%
       nonRandom: 1,
       setState: true,
     });
-    engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+    attachTeamLineUps(drawId);
   }
 
   it.each([

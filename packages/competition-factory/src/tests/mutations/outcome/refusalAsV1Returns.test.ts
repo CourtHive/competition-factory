@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -139,7 +140,7 @@ describe('a TEAM dual whose winner has played on, given another result, is refus
       [first.winnerMatchUpId, { winningSide: 1 }],
     ];
     for (const [matchUpId, outcome] of played as [string, Record<string, unknown>][])
-      expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
+      expect(playFixtureResult({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
     const call = { matchUpId: first.matchUpId, outcome: { winningSide: 1 } };
     const actual = expectRefusal(stored(), call, CANNOT_CHANGE_WINNING_SIDE.code);
     expect(actual.keys).toEqual(['winningSide', 'matchUp']);

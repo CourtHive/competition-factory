@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -78,7 +79,7 @@ function at(name: string, round = 1, position = 1) {
 
 function win(matchUp: MatchUp, winningSide = 1) {
   const before = structuredClone(stored());
-  const result = engine.setMatchUpStatus({ drawId, matchUpId: matchUp.matchUpId, outcome: { winningSide } });
+  const result = playFixtureResult({ drawId, matchUpId: matchUp.matchUpId, outcome: { winningSide } });
   expect(result.success).toBe(true);
   expect(drawInvariants(stored(), before)).toEqual([]);
 }

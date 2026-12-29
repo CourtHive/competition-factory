@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
@@ -6,7 +7,6 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { COMPLETED, DOUBLE_WALKOVER, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { COMPASS, OLYMPIC, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/eventConstants';
@@ -36,7 +36,7 @@ function prepare(drawType: string) {
     nonRandom: 400105,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  attachTeamLineUps(drawId);
 }
 
 const at = (structureName: string, roundNumber: number, roundPosition: number) =>
@@ -52,7 +52,7 @@ const at = (structureName: string, roundNumber: number, roundPosition: number) =
 
 function enter(matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) {
   const carries = propagateExitStatus === undefined ? {} : { propagateExitStatus };
-  const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome: structuredClone(outcome), ...carries });
+  const result = playFixtureResult({ drawId, matchUpId, outcome: structuredClone(outcome), ...carries });
   expect(result.success, JSON.stringify(result.error)).toBe(true);
 }
 

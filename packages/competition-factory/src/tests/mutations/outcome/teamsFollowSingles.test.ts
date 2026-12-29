@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { defined } from '@Tests/helpers/defined';
@@ -7,7 +8,7 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -52,7 +53,7 @@ function play(drawType: string, steps: Step[], { byes, carries }: Options, team:
     nonRandom: 400103,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  if (team) attachTeamLineUps(drawId);
   const record = Object.values(getTournamentRecords())[0] as Tournament;
   const structures = record.events?.[0].drawDefinitions?.[0].structures;
   for (const [roundNumber, roundPosition, outcome, structureIndex = 0] of steps) {
@@ -61,7 +62,7 @@ function play(drawType: string, steps: Step[], { byes, carries }: Options, team:
         (m) => m.roundNumber === roundNumber && m.roundPosition === roundPosition,
       ),
     );
-    const result = engine.setMatchUpStatus({
+    const result = playFixtureResult({
       policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: byes } },
       propagateExitStatus: carries,
       matchUpId,

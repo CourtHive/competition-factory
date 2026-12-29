@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -34,8 +35,7 @@ const semi = (roundPosition: number): any =>
     .matchUps.find(
       (matchUp: any) => !matchUp.collectionId && matchUp.roundNumber === 1 && matchUp.roundPosition === roundPosition,
     );
-const decide = (matchUpId: string, outcome: any): any =>
-  tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome });
+const decide = (matchUpId: string, outcome: any): any => playFixtureResult({ drawId, matchUpId, outcome });
 const stored = () => JSON.stringify(getTournamentRecords());
 
 function unfedFinal() {

@@ -9,7 +9,7 @@ import type { MatchUpOutcome } from '@Types/factoryTypes';
 import type { MatchUp } from '@Types/tournamentTypes';
 
 type TeamMatch = { drawId: string; matchUpId: string };
-type TeamWin = TeamMatch & { winningSide: number; score?: MatchUpOutcome['score'] };
+type TeamWin = TeamMatch & { winningSide: number; correct?: boolean; score?: MatchUpOutcome['score'] };
 
 function teamMatch({ drawId, matchUpId }: TeamMatch) {
   const { drawDefinition, event } = tournamentEngine.getEvent({ drawId });
@@ -34,6 +34,15 @@ export function teamLineWins(params: TeamWin) {
   const available = lines.filter(
     (line) => !line.winningSide && (!line.matchUpStatus || line.matchUpStatus === TO_BE_PLAYED),
   );
+  if (params.correct) {
+    // A correction can need an opponent's completed line. Replay the clinching
+    // line for a repeated entry rather than adding a dead rubber.
+    const won = lines.filter((line) => line.matchUpStatus === COMPLETED && line.winningSide === winningSide);
+    if (won.length && generateTieMatchUpScore({ matchUp, tieFormat }).winningSide === winningSide) {
+      return [{ drawId, matchUpId: won[won.length - 1].matchUpId, outcome: { winningSide } }];
+    }
+    available.unshift(...lines.filter((line) => line.matchUpStatus === COMPLETED && line.winningSide !== winningSide));
+  }
   const outcome = { winningSide, ...(score && { score }) };
   const first = tieFormat.winCriteria?.aggregateValue ? available.length : 1;
   for (let size = Math.max(1, first); size <= available.length; size++) {

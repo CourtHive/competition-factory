@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
@@ -64,10 +65,9 @@ function prepare(destination: string, deciding: boolean, side = 1) {
   const dual = duals.find((m: any) => m.roundPosition === 2);
   if (destination === 'occupied') {
     const peer = duals.find((m: any) => m.roundPosition === 1);
-    expect(
-      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: peer.matchUpId, outcome: { winningSide: 1 } })
-        .success,
-    ).toBe(true);
+    expect(playFixtureResult({ drawId: 'd', matchUpId: peer.matchUpId, outcome: { winningSide: 1 } }).success).toBe(
+      true,
+    );
   }
   if (deciding) {
     for (const line of dual.tieMatchUps.slice(0, 4)) {

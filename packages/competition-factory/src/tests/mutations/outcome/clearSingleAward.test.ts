@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { usePreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import { draw, drawId, expectBlockedClear, expectRestored, frozenInstant, snapshot, stored } from './clearRecord';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
@@ -108,7 +109,7 @@ const opening = (position: number) =>
   defined(matchUpsOf(draw().structures?.[0])?.find((m) => m.roundNumber === 1 && m.roundPosition === position));
 const receiver = () => stored(defined(opening(2).loserMatchUpId));
 const request = (matchUpId: string, outcome: MatchUpOutcome) =>
-  engine.setMatchUpStatus({ drawId, matchUpId, propagateExitStatus: true, outcome: structuredClone(outcome) });
+  playFixtureResult({ drawId, matchUpId, propagateExitStatus: true, outcome: structuredClone(outcome) });
 const write = (id: string, outcome: MatchUpOutcome) => {
   const result = request(id, outcome);
   expect(result.success, JSON.stringify(result.error)).toBe(true);
@@ -368,7 +369,7 @@ describe.each([COMPASS, OLYMPIC, FIRST_ROUND_LOSER_CONSOLATION, FEED_IN_CHAMPION
       const initial = structuredClone(storedRecord());
       const finish = () => {
         if (line) write(first.matchUpId, played);
-        const result = engine.setMatchUpStatus({
+        const result = playFixtureResult({
           drawId,
           matchUpId: line ? second.matchUpId : source.matchUpId,
           outcome: line ? structuredClone(played) : { winningSide: 1 },
@@ -577,7 +578,7 @@ describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s
         expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
         const initial = structuredClone(storedRecord());
         const finish = () => {
-          const result = engine.setMatchUpStatus({
+          const result = playFixtureResult({
             drawId,
             matchUpId: id,
             outcome: line ? structuredClone(played) : { winningSide: 1 },

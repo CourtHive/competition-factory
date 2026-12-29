@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
@@ -6,7 +7,6 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { DrawTypeUnion } from '@Types/tournamentTypes';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { SINGLES, TEAM } from '@Constants/eventConstants';
@@ -39,7 +39,7 @@ const opening = (roundPosition: number) =>
 const consolation = () =>
   defined(drawn().find((m) => ['Consolation', 'West'].includes(m.structureName ?? '') && m.roundNumber === 1));
 const enter = (matchUpId: string, outcome: MatchUpOutcome) =>
-  engine.setMatchUpStatus({ propagateExitStatus: true, matchUpId, outcome, drawId });
+  playFixtureResult({ propagateExitStatus: true, matchUpId, outcome, drawId });
 const exit = (matchUpStatus: typeof WALKOVER | typeof DEFAULTED): MatchUpOutcome => ({ matchUpStatus, winningSide: 1 });
 const cleared: MatchUpOutcome = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] }, winningSide: undefined };
 
@@ -49,7 +49,7 @@ function play(eventType: string, drawType: DrawTypeUnion, entries: [number, Matc
     nonRandom: 1,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  if (eventType === TEAM) attachTeamLineUps(drawId);
   for (const [roundPosition, outcome] of entries)
     expect(enter(opening(roundPosition).matchUpId, outcome).success).toBe(true);
 }

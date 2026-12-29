@@ -1,3 +1,4 @@
+import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -7,7 +8,6 @@ import engine from '@Engines/syncEngine';
 // constants and types
 import { FEED_IN_CHAMPIONSHIP, FIRST_ROUND_LOSER_CONSOLATION, OLYMPIC } from '@Constants/drawDefinitionConstants';
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 
@@ -90,13 +90,15 @@ it('a line can change its team match beneath a later default only where that is 
     nonRandom: 1,
     setState: true,
   });
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+  attachTeamLineUps(drawId);
   const enter = (matchUpId: string, outcome: MatchUpOutcome, allowChangePropagation?: boolean) =>
-    engine.setMatchUpStatus({ allowChangePropagation, matchUpId, outcome, drawId });
+    playFixtureResult({ allowChangePropagation, matchUpId, outcome, drawId });
   const line = (index: number) => defined(at('East', 1, 1).tieMatchUps?.[index]).matchUpId;
   // the lines say one team and the result entered by hand the other
   expect(enter(line(0), won(1)).success).toBe(true);
-  expect(enter(at('East', 1, 1).matchUpId, { winningSide: 2 }).success).toBe(true);
+  expect(
+    engine.setMatchUpStatus({ drawId, matchUpId: at('East', 1, 1).matchUpId, outcome: { winningSide: 2 } }).success,
+  ).toBe(true);
   expect(enter(at('East', 1, 2).matchUpId, { winningSide: 1 }).success).toBe(true);
   expect(enter(at('West', 1, 1).matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 }).success).toBe(true);
 
