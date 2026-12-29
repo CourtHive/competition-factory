@@ -58,8 +58,8 @@ These answer for the key they are given (default `PUBLIC`):
   is missing from an `INTERNAL` schedule.
 - `getEventPublishStatus({ eventId, status })` and `getTournamentPublishStatus({ status })`: the raw entry.
 
-`getParticipants` (published seeding) and `getTournamentInfo` (`usePublishState`) take no `status`, and always read
-the `PUBLIC` entry.
+`getParticipants` (`usePublishState`: published events, draws and seeding) and `getTournamentInfo`
+(`usePublishState`) take no `status`, and always read the `PUBLIC` entry.
 
 ```ts
 const { publishState } = engine.getPublishState({ status: 'INTERNAL' });

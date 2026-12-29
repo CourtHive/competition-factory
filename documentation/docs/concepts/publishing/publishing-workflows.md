@@ -154,8 +154,14 @@ const { dateMatchUps } = engine.competitionScheduleMatchUps({
 const { participants } = engine.getParticipants({
   // a privacy policy is applied from policyDefinitions.participant.participant, whatever usePublishState is
   policyDefinitions: POLICY_PRIVACY_DEFAULT,
+  // event entries, draws, matchUps, opponents, schedule items and statistics from what is published only
+  usePublishState: true,
+  withEvents: true,
+  withDraws: true,
 });
 ```
+
+Every participant is returned; one who is only in events that are not published has no event or draw entries.
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 

@@ -4,6 +4,7 @@ import { resolveParticipantTemplate } from './participantPrivacy';
 import { plainParticipantMap } from './getParticipantMap';
 import { getParticipantEntries } from '@Query/participants/getParticipantEntries';
 import { filterParticipants } from '@Query/participants/filterParticipants';
+import { getPublishedEventView } from '@Query/publishing/getPublishedEventView';
 import { getParticipantMap } from '@Query/participants/getParticipantMap';
 import type { AttributeFilterTemplate } from '@Types/policyShapes';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -70,6 +71,12 @@ type GetParticipantsArgs = {
   withISO2?: boolean;
   withIOC?: boolean;
 };
+/** the record with only its published events, each with only its visibly published draws */
+function publishedRecordView(tournamentRecord: Tournament): Tournament {
+  const events = (tournamentRecord.events ?? []).flatMap((event) => getPublishedEventView({ event })?.event ?? []);
+  return { ...tournamentRecord, events };
+}
+
 export function getParticipants(params: GetParticipantsArgs): {
   eventsPublishStatuses?: EventsPublishStatuses;
   participantIdsWithConflicts?: string[];
@@ -115,12 +122,20 @@ export function getParticipants(params: GetParticipantsArgs): {
 
   if (!tournamentRecord) return decorateResult({ stack, result: { error: MISSING_TOURNAMENT_RECORD } });
 
+  // In the published view a filter reads entries and positions from published events and their published draws
+  // alone, so whom it keeps tells nothing of the others.
+  const filters = usePublishState && Object.keys(participantFilters).length > 0;
+  const filterRecord = filters ? publishedRecordView(tournamentRecord) : tournamentRecord;
+
   // when the map is not returned, only the participants the filters can keep are built (with their groupings); the
   // filters below still decide, so what is returned is what building the whole pool returned
   const preFilter = canPreFilter(params);
   const mapResult = getParticipantMap({
     tournamentRecord: preFilter
-      ? { ...tournamentRecord, participants: getPreFilteredParticipants({ participantFilters, tournamentRecord }) }
+      ? {
+          ...tournamentRecord,
+          participants: getPreFilteredParticipants({ participantFilters, tournamentRecord: filterRecord }),
+        }
       : tournamentRecord,
     convertExtensions,
     withSignInStatus,
@@ -213,8 +228,8 @@ export function getParticipants(params: GetParticipantsArgs): {
   // filter must be last so attributes can be used for reporting & etc.
   const filteredParticipants = filterParticipants({
     participants: processedParticipants,
+    tournamentRecord: filterRecord,
     participantFilters,
-    tournamentRecord,
   });
 
   if (withIndividualParticipants) {

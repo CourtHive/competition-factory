@@ -8,6 +8,7 @@ import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
 import { processEventEntry } from '@Query/participant/processEventEntry';
 import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { createSubOrderMap } from '@Query/structure/createSubOrderMap';
+import { getPublishedEventView, getWholeEventView } from '@Query/publishing/getPublishedEventView';
 import { getPublishState } from '@Query/publishing/getPublishState';
 import { eventWithDerivedGoesTo } from '@Query/matchUps/addGoesTo';
 import { addScheduleItem } from '@Query/matchUps/addScheduleItem';
@@ -329,19 +330,15 @@ function processEvent({
   mappedMatchUps: Record<string, HydratedMatchUp>;
   matchUps: HydratedMatchUp[];
 }) {
-  const {
-    drawDefinitions: storedDrawDefinitions = [],
-    extensions = [],
-    wheelchairClass,
-    eventType,
-    eventName,
-    category,
-    entries = [],
-    startDate,
-    endDate,
-    eventId,
-    gender,
-  } = event;
+  const { extensions = [], wheelchairClass, eventType, eventName, category, entries = [], startDate, endDate } = event;
+  const { eventId, gender } = event;
+
+  // The published view reads nothing of an event that is not published, and of a published event only the draws,
+  // structures and rounds that are: an entry, a matchUp, an opponent, a schedule item or a statistic drawn from
+  // anything else would tell what has not been published.
+  const view = usePublishState ? getPublishedEventView({ event }) : getWholeEventView(event);
+  if (!view) return;
+  const storedDrawDefinitions = event.drawDefinitions ?? [];
 
   const { flightProfile } = getFlightProfile({ event });
   const flights = flightProfile?.flights ?? [];
@@ -419,14 +416,23 @@ function processEvent({
         structures: [...(drawDefinition.structures ?? [])].sort((a, b) => structureSort(a, b)),
       }))
     : storedDrawDefinitions;
-  const readEvent = readsDrawEntries ? { ...event, drawDefinitions } : event;
+  // matchUps are read from the draws the view shows
+  const shownDrawDefinitions = drawDefinitions.filter(({ drawId }) => view.showsDraw(drawId));
+  const readEvent = readsDrawEntries || usePublishState ? { ...event, drawDefinitions: shownDrawDefinitions } : event;
 
   if (readsDrawEntries) {
     const drawIds = unique([...drawDefinitions.map(getDrawId), ...flights.map(getDrawId)]);
 
     for (const drawId of drawIds) {
+      // Seeding is published on its own, so a draw that is not shown is still read for its published seeding; its
+      // entries, and the entries of a player placed only in a stage or structure that is not shown, are not listed.
+      const drawShown = view.showsDraw(drawId);
+      if (!drawShown && !withSeeding) continue;
+
       processDrawEntries({
+        showsStructure: (structure) => view.showsStructure({ ...structure, drawId }),
         drawDefinitions,
+        drawShown,
         participantMap,
         derivedDrawInfo,
         eventPublishedSeeding,
@@ -455,11 +461,14 @@ function processEvent({
     withDraws
   ) {
     const nextMatchUps = !!scheduleAnalysis || withPotentialMatchUps;
-    const eventMatchUps =
+    const hydratedMatchUps =
       allEventMatchUps({
         afterRecoveryTimes: !!scheduleAnalysis,
+        // the published view withholds what the event's publish status withholds of a schedule
+        publishStatus: view.publishStatus,
         policyDefinitions,
         tournamentRecord,
+        usePublishState,
         inContext: true,
         participantMap,
         contextFilters,
@@ -469,10 +478,7 @@ function processEvent({
         // a draw that does not store its edges is read from a copy carrying them; the record is never written
         event: eventWithDerivedGoesTo(readEvent),
       })?.matchUps ?? [];
-
-    // this read hydrates its matchUps without the publish state: their notes are left out here
-    if (usePublishState)
-      for (const matchUp of eventMatchUps.flatMap((dual) => [dual, ...(dual.tieMatchUps ?? [])])) delete matchUp.notes;
+    const eventMatchUps = hydratedMatchUps.filter(view.showsMatchUp);
 
     // a line is listed for its players once, with its dual, which gives it its team context; its own flattened copy
     // stands for it only when its dual is not among these matchUps
@@ -480,8 +486,8 @@ function processEvent({
 
     for (const matchUp of eventMatchUps) {
       recordEventMatchUp({
+        drawDefinitions: shownDrawDefinitions,
         withRankingProfile,
-        drawDefinitions,
         rrContainerInfo,
         rrGroupMatchUps,
         mappedMatchUps,
@@ -593,6 +599,8 @@ function addParticipantDrawEntrySeedings({
 
 function processDrawEntries({
   drawDefinitions,
+  showsStructure,
+  drawShown,
   participantMap,
   derivedDrawInfo,
   eventPublishedSeeding,
@@ -607,6 +615,10 @@ function processDrawEntries({
   drawId,
   getRanking,
 }: Pick<ParticipantEntryArgs, 'usePublishState' | 'withRankingProfile' | 'withSeeding' | 'withDraws'> & {
+  /** whether the read shows a structure of the draw: every structure, unless it is a published view */
+  showsStructure: (structure: Pick<Structure, 'structureId' | 'stage'>) => boolean;
+  /** whether the read shows the draw; a draw that is not shown is read for its published seeding alone */
+  drawShown: boolean;
   drawDefinitions: DrawDefinition[];
   participantMap: ParticipantMap;
   derivedDrawInfo: DerivedDrawInfo;
@@ -627,7 +639,8 @@ function processDrawEntries({
   const flightNumber = flight?.flightNumber;
 
   // already in structureSort order: processEvent reads a sorted view of the draw
-  const orderedStructureIds = (drawDefinition?.structures ?? []).flatMap(
+  const shownStructures = drawShown ? (drawDefinition?.structures ?? []).filter(showsStructure) : [];
+  const orderedStructureIds = shownStructures.flatMap(
     ({ structureId, structures }: Structure & { structures?: Structure[] }) => {
       return [structureId, ...(structures ?? []).map(({ structureId }) => structureId)];
     },
@@ -639,20 +652,32 @@ function processDrawEntries({
     mainSeedAssignments,
     drawSize = 0;
 
+  // the players whose place in the draw is shown: only they have a draw entry to list
+  const shownParticipantIds = new Set<string | undefined>();
+  let seededInMain: SeedAssignment[] | undefined, seededInQualifying: SeedAssignment[] | undefined;
+
   const assignedParticipantIds = new Set(
     structures
       .filter(({ stage, stageSequence }: Structure) => (stage === MAIN && stageSequence === 1) || stage === QUALIFYING)
       .flatMap((structure: Structure) => {
         const { positionAssignments } = getPositionAssignments({ structure });
         const { seedAssignments, stageSequence, stage } = structure;
+        const shown = shownStructures.includes(structure);
+        if (shown) positionAssignments?.forEach(({ participantId }) => shownParticipantIds.add(participantId));
 
         if (stage === MAIN) {
-          drawSize = positionAssignments?.length ?? 0;
-          mainPositionAssignments = positionAssignments;
-          mainSeedAssignments = seedAssignments;
+          seededInMain = seedAssignments;
+          if (shown) {
+            drawSize = positionAssignments?.length ?? 0;
+            mainPositionAssignments = positionAssignments;
+            mainSeedAssignments = seedAssignments;
+          }
         } else if (stageSequence === 1) {
-          qualifyingPositionAssignments = positionAssignments;
-          qualifyingSeedAssignments = seedAssignments;
+          seededInQualifying = seedAssignments;
+          if (shown) {
+            qualifyingPositionAssignments = positionAssignments;
+            qualifyingSeedAssignments = seedAssignments;
+          }
         }
         return positionAssignments;
       })
@@ -660,8 +685,11 @@ function processDrawEntries({
       .filter(Boolean),
   );
 
-  const mainSeedingMap = getSeedingMap(mainSeedAssignments);
-  const qualifyingSeedingMap = getSeedingMap(qualifyingSeedAssignments);
+  // a participant's seeding is read from every structure: what is shown of it is decided by the published seeding
+  const mainSeedingMap = getSeedingMap(seededInMain);
+  const qualifyingSeedingMap = getSeedingMap(seededInQualifying);
+  const entryShown = (participantId: string) =>
+    drawShown && (!drawDefinition || shownParticipantIds.has(participantId));
 
   const relevantEntries = drawDefinition
     ? entries.filter(({ participantId }: Entry) => assignedParticipantIds.has(participantId))
@@ -701,7 +729,7 @@ function processDrawEntries({
         withSeeding,
       });
 
-      if (withDraws || withRankingProfile) {
+      if ((withDraws || withRankingProfile) && entryShown(participantId)) {
         (participantMap[id].draws as Record<string, ParticipantDrawEntry>)[drawId] = definedAttributes(
           {
             seedAssignments,
@@ -728,8 +756,10 @@ function processDrawEntries({
     }
   }
 
+  if (!drawShown) return;
+
   // `stage` is required, but an imported structure may omit it: there is then no stage to list
-  const stages = (drawDefinition?.structures ?? []).reduce((stages: StageTypeUnion[], structure: Structure) => {
+  const stages = shownStructures.reduce((stages: StageTypeUnion[], structure: Structure) => {
     if (structure.stage && !stages.includes(structure.stage)) stages.push(structure.stage);
     return stages;
   }, []);
@@ -740,10 +770,10 @@ function processDrawEntries({
     qualifyingPositionAssignments,
     qualifyingSeedAssignments,
     mainPositionAssignments,
-    qualifyingSeedingMap,
+    qualifyingSeedingMap: getSeedingMap(qualifyingSeedAssignments),
     mainSeedAssignments,
     orderedStructureIds,
-    mainSeedingMap,
+    mainSeedingMap: getSeedingMap(mainSeedAssignments),
     flightNumber,
     linksCount,
     drawOrder,
