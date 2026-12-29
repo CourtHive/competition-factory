@@ -1,14 +1,17 @@
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { setSubscriptions } from '@Global/state/globalState';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { stored } from './clearRecord';
 
 // constants and types
 import { DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
-import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 
@@ -43,40 +46,108 @@ const changes: [string, MatchUpOutcome, boolean][] = [
   ['a played win', { winningSide: 1 }, false],
 ];
 
-it.each(
-  (
-    [
-      [DOUBLE_ELIMINATION, true],
-      [FEED_IN_CHAMPIONSHIP, false],
-    ] as const
-  ).flatMap(([drawType, keepsDeclaredWin]) =>
-    [false, true].flatMap((byes) => changes.map((change) => [drawType, byes, ...change, keepsDeclaredWin] as const)),
-  ),
-)('%s, carried past byes %s: a walkover changed to %s leaves line-ups where the team stays', (...args) => {
-  const [drawType, byes, , outcome, carry, keepsDeclaredWin] = args;
-  mocks.generateTournamentRecord({
+function start(drawType: string, byes: boolean) {
+  const generated = mocks.generateTournamentRecord({
     drawProfiles: [{ drawSize: 8, participantsCount: 6, drawType, drawId, tieFormat, eventType: TEAM } as any],
     nonRandom: 1,
     setState: true,
   });
-
-  engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
-  generateAndAttachLineUps(engine, { useDefaultEventRanking: true, drawId } as any);
+  expect(generated.success).toBe(true);
+  expect(generateAndAttachLineUps(engine, { useDefaultEventRanking: true, drawId }).success).toBe(true);
   if (byes) enter(2, { matchUpStatus: DOUBLE_WALKOVER }, true);
-  enter(3, { matchUpStatus: WALKOVER, winningSide: 1 }, true);
+}
 
+it.each(
+  [DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP].flatMap((drawType) =>
+    [false, true].flatMap((byes) => changes.map((change) => [drawType, byes, ...change] as const)),
+  ),
+)('%s, carried past byes %s: a walkover changed to %s leaves line-ups where the team stays', (...args) => {
+  const [drawType, byes, , outcome, carry] = args;
+  start(drawType, byes);
+  enter(3, { matchUpStatus: WALKOVER, winningSide: 1 }, true);
   const before = seated();
-  // The retained team's line-up currently disappears at both Backdraw
-  // seats after the two lines replace the walkover beside the BYE.
-  if (keepsDeclaredWin && byes && !outcome.matchUpStatus) {
-    const source = defined(
-      duals().find((m) => m.structureName === 'Main' && m.roundNumber === 1 && m.roundPosition === 3),
-    );
-    expect(
-      engine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome, propagateExitStatus: carry }).success,
-    ).toBe(true);
-  } else enter(3, outcome, carry);
+  enter(3, outcome, carry);
   const after = seated();
   const lost = [...before].filter(([key, lineUp]) => lineUp && after.get(key) === false);
   expect(lost).toEqual([]);
+});
+
+it('the deciding line withdraws the walkover but keeps the players at both places beyond the first bye', () => {
+  function play(withWalkover: boolean) {
+    start(DOUBLE_ELIMINATION, true);
+    if (withWalkover) enter(3, { matchUpStatus: WALKOVER, winningSide: 1 }, true);
+    const at = (name: string, round: number, position: number) =>
+      stored(
+        defined(
+          duals().find((m) => m.structureName === name && m.roundNumber === round && m.roundPosition === position),
+        ).matchUpId,
+      );
+    const source = at('Main', 1, 3);
+    const targets = [at('Backdraw', 2, 1), at('Backdraw', 3, 1)];
+    const [first, second] = defined(source.tieMatchUps);
+    const win = (matchUpId: string) =>
+      engine.setMatchUpStatus({
+        drawId,
+        matchUpId,
+        propagateExitStatus: false,
+        outcome: { winningSide: 1 },
+      });
+    expect(win(first.matchUpId)).toMatchObject({ success: true, tieMatchUpResult: { success: true } });
+    expect(first.winningSide).toBe(1);
+    expect(Object.hasOwn(second, 'winningSide')).toBe(false);
+    if (withWalkover) {
+      expect(source.matchUpStatus).toBe(WALKOVER);
+      expect(source.winningSide).toBe(1);
+      for (const target of targets) {
+        expect(target.sides?.[1].lineUp).toHaveLength(3);
+        expect(
+          Object.values(target.sideExitProvenance ?? {}).some(
+            (receipt) => receipt.sourceMatchUpId === source.matchUpId,
+          ),
+        ).toBe(true);
+      }
+    }
+    expect(targets.map(({ drawPositions }) => drawPositions)).toStrictEqual([
+      [2, 4],
+      [3, 4],
+    ]);
+    const notified = vi.fn();
+    setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+    const record = vi.spyOn(recording, 'recordWholeCall');
+    try {
+      expect(win(second.matchUpId)).toMatchObject({
+        success: true,
+        tieMatchUpResult: { success: true, winningSide: 1, score: { scoreStringSide1: '2-0' } },
+      });
+      expect(record).not.toHaveBeenCalled();
+    } finally {
+      record.mockRestore();
+      setSubscriptions({ subscriptions: {} });
+    }
+    const notices = notified.mock.calls.flatMap(([batch]) => batch);
+    expect(targets.map(({ matchUpStatus }) => matchUpStatus)).toEqual([BYE, TO_BE_PLAYED]);
+    for (const target of targets) {
+      expect(target.drawPositions).toContain(4);
+      expect(Object.hasOwn(target, 'sideExitProvenance')).toBe(false);
+      const updates = notices.filter(({ matchUp }) => matchUp?.matchUpId === target.matchUpId);
+      expect(updates).toHaveLength(1);
+      expect(target.sides?.[1].lineUp).toHaveLength(3);
+      expect(updates[0].matchUp.sides[1].lineUp).toStrictEqual(target.sides?.[1].lineUp);
+    }
+    // A carried award can store display numbers. Compare the actual positions
+    // and the players on each numbered side, including absent result fields.
+    const fields = ['drawPositions', 'matchUpStatus', 'winningSide', 'score', 'sideExitProvenance'];
+    return structuredClone(
+      [source, first, second, ...targets].map((match) => ({
+        ...Object.fromEntries(Object.entries(match).filter(([key]) => fields.includes(key))),
+        sides: match.sides?.map((side) => ({
+          sideNumber: side.sideNumber,
+          ...('lineUp' in side && { lineUp: side.lineUp }),
+        })),
+      })),
+    );
+  }
+  const corrected = play(true);
+  const fresh = play(false);
+  expect(corrected).toStrictEqual(fresh);
 });

@@ -1705,12 +1705,14 @@ export function planOutcome(args: PlanArgs): OutcomePlan {
 
 /** A team keeps its line-up in each match it is still in, though its place there was taken back and given again. */
 function keepsLineUps(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
-  const { view, drawDefinition } = args;
+  const { drawDefinition } = args;
+  // A deciding line can withdraw and re-seat a team just as a correction on the dual can.
+  const view = args.dual?.view ?? args.view;
   if (!view.isTeam || !plan.ops || plan.recordedResult || !drawDefinition) return plan;
   const takesBack = plan.ops.some(
     (op) => op.op === 'clearPosition' || (op.op === 'setMatchUpDrawPositions' && !!op.removedDrawPosition),
   );
-  const ops = takesBack && withKeptLineUps(args, drawDefinition, plan.ops);
+  const ops = takesBack && withKeptLineUps({ ...args, view }, drawDefinition, plan.ops);
   return !ops || ops.length === plan.ops.length || args.settles?.(ops) ? plan : { ...plan, ops };
 }
 
