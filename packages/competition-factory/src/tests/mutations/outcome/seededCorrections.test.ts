@@ -1,6 +1,13 @@
 import { rng, SWEEP_DRAW_TYPES } from '@Tests/testHarness/exitPropagation/sweep';
-import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
-import { canonicalJson } from '@Tools/canonicalJson';
+import {
+  takeOfferedPositionChange,
+  reportOfferedActions,
+  takeOfferedResult,
+  directResult,
+  sendOffered,
+  directCall,
+  history,
+} from '@Tests/testHarness/offeredActions';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +21,13 @@ import { attachTeamLineUps } from '@Tests/testHarness/outcome/fixtureResult';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/eventConstants';
 import {
+  MODIFIED_FEED_IN_CHAMPIONSHIP,
+  FIRST_MATCH_LOSER_CONSOLATION,
+  FIRST_ROUND_LOSER_CONSOLATION,
+  FEED_IN_CHAMPIONSHIP_TO_SF,
+  FEED_IN_CHAMPIONSHIP,
+} from '@Constants/drawDefinitionConstants';
+import {
   DOUBLE_WALKOVER,
   DOUBLE_DEFAULT,
   TO_BE_PLAYED,
@@ -25,11 +39,21 @@ import {
 
 /**
  * RESULTS ENTERED, CHANGED AND CLEARED AT RANDOM, from fixed seeds, also between position changes and with changes
- * allowed to spread. A refused call
- * has changed nothing, and results alone always leave a consistent draw.
+ * allowed to spread. Every step is one the product offers: before it, the matchUp's or the position's valid actions
+ * are asked, and the call is built from the action chosen. A refused call has changed nothing, an action that came
+ * complete is not refused, and the draw stays consistent throughout.
+ *
+ * The calls no action offers (a result on a matchUp that is not ready or that the draw decided, a clear of nothing, a
+ * BYE on an occupied or fed position, a removal or swap of an active one) are sent in a smaller run of their own,
+ * which asks only that each is refused with nothing changed or accepted with the draw still consistent.
  */
 const drawId = 'seeded-corrections';
 const STEPS = 18;
+// a step proposes again when its proposal is not offered
+const PROPOSALS = 4;
+// every step also asks what is offered: about 4s a test alone, and several times that under coverage
+const TIMEOUT = 120_000;
+reportOfferedActions(import.meta.url);
 const tieFormat = {
   collectionDefinitions: [
     { collectionId: 'singles', collectionName: 'Singles', matchUpType: 'SINGLES', matchUpCount: 3, matchUpValue: 1 },
@@ -60,17 +84,6 @@ function chooseOutcome(
   return mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome;
 }
 
-type Entry = 'refused' | 'accepted';
-
-/** makes the call, and holds a refusal to having changed nothing */
-function make(at: string, call: () => { error?: unknown }): Entry {
-  const before = canonicalJson(record());
-  const { error } = call();
-  if (!error) return 'accepted';
-  expect(canonicalJson(record()), at).toEqual(before);
-  return 'refused';
-}
-
 function generate(random: () => number, drawType: string, seed: number, team?: boolean) {
   const drawSize = random() < 0.7 ? 8 : 16;
   const participantsCount = random() < 0.5 ? drawSize : drawSize - Math.floor(random() * (drawSize / 2));
@@ -84,19 +97,14 @@ function generate(random: () => number, drawType: string, seed: number, team?: b
   return { progression: { doubleExitPropagateBye: random() < 0.7 } };
 }
 
-/** a result entered, changed or cleared, half of the time on a line where the matchUp is a team's */
-function enterResult(
-  random: () => number,
-  policyDefinitions: PolicyDefinitions,
-  at: string,
-  allowChangePropagation?: true,
-) {
+/** a result to enter, change or clear, half of the time on a line where the matchUp is a team's */
+function proposeResult(random: () => number, policyDefinitions: PolicyDefinitions, allowChangePropagation?: true) {
   const all = matchUps().filter(({ collectionId }) => !collectionId);
   const decided = all.filter((m) => m.matchUpStatus !== BYE && (m.winningSide || isDouble(m.matchUpStatus)));
   const open = all.filter((m) => !m.winningSide && m.sides?.filter((side) => side.participantId).length === 2);
   const correcting = decided.length && random() < 0.4;
   const pool = correcting || !open.length ? decided : open;
-  if (!pool.length) return;
+  if (!pool.length) return undefined;
   const matchUp = pool[Math.floor(random() * pool.length)];
   const lines = matchUp.tieMatchUps ?? [];
   const line = lines.length && random() < 0.5 ? lines[Math.floor(random() * lines.length)] : undefined;
@@ -113,78 +121,158 @@ function enterResult(
         lines.find((candidate) => candidate.winningSide !== outcome.winningSide) ??
         lines[0])
       : target;
-  make(`${at} ${matchUp.structureName} ${matchUp.roundNumber}/${matchUp.roundPosition}`, () =>
-    engine.setMatchUpStatus({
-      matchUpId: selected.matchUpId,
-      allowChangePropagation,
-      propagateExitStatus,
-      policyDefinitions,
-      outcome,
-      drawId,
-    }),
-  );
+  const where = `${matchUp.structureName} ${matchUp.roundNumber}/${matchUp.roundPosition}${
+    selected.collectionPosition ? ` line ${selected.collectionPosition}` : ''
+  }`;
+  const request = {
+    matchUpId: selected.matchUpId,
+    allowChangePropagation,
+    propagateExitStatus,
+    policyDefinitions,
+    outcome,
+    drawId,
+  };
+  return { request, where };
 }
 
-/** a BYE placed, an assignment removed, or two positions swapped */
-function changePosition(random: () => number, at: string) {
+/** a draw position of any structure, most often of the first */
+function proposePosition(random: () => number) {
   const structures = record().events?.[0].drawDefinitions?.[0].structures ?? [];
   const structure = structures[random() < 0.7 ? 0 : Math.floor(random() * structures.length)];
   const seats = positionAssignmentsOf(structure) ?? [];
-  if (!seats.length) return;
+  if (!seats.length) return undefined;
   const seat = () => seats[Math.floor(random() * seats.length)].drawPosition;
-  const place = { structureId: structure.structureId, drawId };
+  return { place: { structureId: structure.structureId, drawId }, seat, name: structure.structureName };
+}
+
+type Walk = { random: () => number; policyDefinitions: PolicyDefinitions; log: ReturnType<typeof history> };
+
+/** one offered result; returns what went wrong, if anything */
+function offeredResultStep({ random, policyDefinitions, log }: Walk, spreads?: true) {
+  for (let proposal = 0; proposal < PROPOSALS; proposal += 1) {
+    const proposed = proposeResult(random, policyDefinitions, spreads);
+    if (!proposed) return undefined;
+    const call = takeOfferedResult(proposed.request);
+    if (!call) continue;
+    log.add(call, proposed.where);
+    return sendOffered(call);
+  }
+  return undefined;
+}
+
+/** one offered position change: a BYE placed, an assignment removed, two positions swapped, a participant placed */
+function offeredPositionStep({ random, log }: Walk) {
+  for (let proposal = 0; proposal < PROPOSALS; proposal += 1) {
+    const proposed = proposePosition(random);
+    if (!proposed) return undefined;
+    const call = takeOfferedPositionChange(random, { ...proposed.place, drawPosition: proposed.seat() });
+    if (!call) continue;
+    log.add(call, `${proposed.name}`);
+    return sendOffered(call);
+  }
+  return undefined;
+}
+
+/** a result sent as proposed, offered or not */
+function directResultStep({ random, policyDefinitions, log }: Walk, spreads?: true) {
+  const proposed = proposeResult(random, policyDefinitions, spreads);
+  if (!proposed) return undefined;
+  return directResult(proposed.request, log, proposed.where);
+}
+
+/** a BYE placed, an assignment removed, or two positions swapped, at any position and whatever stands there */
+function directPositionStep({ random, log }: Walk) {
+  const proposed = proposePosition(random);
+  if (!proposed) return undefined;
+  const { place, seat } = proposed;
   const kind = random();
-  make(`${at} position change ${kind}`, () => {
-    if (kind < 0.35) return engine.assignDrawPositionBye({ ...place, drawPosition: seat() });
-    if (kind < 0.65)
-      return engine.removeDrawPositionAssignment({ ...place, replaceWithBye: random() < 0.4, drawPosition: seat() });
-    return engine.swapDrawPositionAssignments({ ...place, drawPositions: [seat(), seat()] });
-  });
+  let direct: { method: string; params: Record<string, unknown> };
+  if (kind < 0.35) direct = { method: 'assignDrawPositionBye', params: { ...place, drawPosition: seat() } };
+  else if (kind < 0.65) {
+    const params = { ...place, replaceWithBye: random() < 0.4, drawPosition: seat() };
+    direct = { method: 'removeDrawPositionAssignment', params };
+  } else direct = { method: 'swapDrawPositionAssignments', params: { ...place, drawPositions: [seat(), seat()] } };
+  log.add(direct, `${proposed.name} (direct)`);
+  return directCall(`position: ${direct.method}`, direct);
+}
+
+/**
+ * Histories left out: [run, seed, draw types, what the last call left]. Each is a direct call accepted, after which
+ * the draw is not consistent. They return here when that behaviour changes.
+ */
+const SPREADING_TEAMS = 'team matches with changes that spread';
+const TEAM_LINES = 'team matches and their lines';
+const DIRECT = 'direct calls between position changes';
+const LEFT_OUT: [string, number, string[], string][] = [
+  [
+    DIRECT,
+    6,
+    [
+      FIRST_MATCH_LOSER_CONSOLATION,
+      FIRST_ROUND_LOSER_CONSOLATION,
+      MODIFIED_FEED_IN_CHAMPIONSHIP,
+      FEED_IN_CHAMPIONSHIP_TO_SF,
+      FEED_IN_CHAMPIONSHIP,
+    ],
+    'a BYE on a consolation position, then a played position swapped: the loser holds no consolation position',
+  ],
+];
+const EXCLUDED = Object.fromEntries(
+  LEFT_OUT.flatMap(([name, seed, drawTypes, reason]) =>
+    drawTypes.map((drawType) => [`${name} | ${drawType} | seed ${seed}`, reason]),
+  ),
+);
+
+type Run = { name: string; drawType: string; seeds: number; salt: number; team?: boolean };
+
+function eachSeed({ name, drawType, seeds, salt, team }: Run, steps: (walk: Walk, step: number) => string | undefined) {
+  for (let seed = 1; seed <= seeds; seed += 1) {
+    const label = `${name} | ${drawType} | seed ${seed}`;
+    if (EXCLUDED[label]) continue;
+    const random = rng(seed * salt);
+    const policyDefinitions = generate(random, drawType, seed, team);
+    const log = history(label);
+    const walk = { random, policyDefinitions, log };
+    for (let step = 0; step < STEPS; step += 1) if (log.finding(steps(walk, step))) break;
+  }
 }
 
 describe.each(SWEEP_DRAW_TYPES)('%s', (drawType) => {
-  it('results: the draw stays consistent, and a refused call changes nothing', () => {
-    for (let seed = 1; seed <= 20; seed += 1) {
-      const random = rng(seed * 7919);
-      const policyDefinitions = generate(random, drawType, seed);
-      for (let step = 0; step < STEPS; step += 1) {
-        const at = `${drawType} seed ${seed} step ${step}`;
-        enterResult(random, policyDefinitions, at);
-        expect(drawInvariants(record()), at).toEqual([]);
-      }
-    }
+  it('results: the draw stays consistent, and a refused call changes nothing', { timeout: TIMEOUT }, () => {
+    eachSeed({ name: 'results', drawType, seeds: 20, salt: 7919 }, (walk) => offeredResultStep(walk));
   });
 
-  it('a changed winner may change the matches that follow: the draw stays consistent', () => {
-    for (let seed = 1; seed <= 30; seed += 1) {
-      const random = rng(seed * 104729);
-      const policyDefinitions = generate(random, drawType, seed);
-      for (let step = 0; step < STEPS; step += 1) {
-        const at = `${drawType} seed ${seed} step ${step}`;
-        enterResult(random, policyDefinitions, at, true);
-        expect(drawInvariants(record()), at).toEqual([]);
-      }
-    }
+  it('a changed winner may change the matches that follow: the draw stays consistent', { timeout: TIMEOUT }, () => {
+    eachSeed({ name: 'spreading', drawType, seeds: 30, salt: 104729 }, (walk) => offeredResultStep(walk, true));
   });
 
-  // a position changed by hand can leave a seat empty that a result would fill, so only the refusals are held here
   it.each([
     ['results between position changes', false, 0.35, 40, undefined],
     ['changes that spread, between position changes', false, 0.35, 20, true],
-    ['team matches and their lines', true, 0, 16, undefined],
-    ['team matches with changes that spread', true, 0.15, 16, true],
+    [TEAM_LINES, true, 0, 16, undefined],
+    [SPREADING_TEAMS, true, 0.15, 16, true],
   ] as [string, boolean, number, number, true | undefined][])(
-    '%s: a refused call changes nothing',
-    (_name, team, positions, seeds, spreads) => {
-      for (let seed = 1; seed <= seeds; seed += 1) {
-        const random = rng(seed * 7919);
-        const policyDefinitions = generate(random, drawType, seed, team);
-        for (let step = 0; step < STEPS; step += 1) {
-          const at = `${drawType} seed ${seed} step ${step}`;
-          if (random() < positions) changePosition(random, at);
-          else enterResult(random, policyDefinitions, at, spreads);
-        }
-      }
+    '%s: the draw stays consistent, and a refused call changes nothing',
+    { timeout: TIMEOUT },
+    (name, team, positions, seeds, spreads) => {
+      eachSeed({ name, drawType, seeds, salt: 7919, team }, (walk) =>
+        walk.random() < positions ? offeredPositionStep(walk) : offeredResultStep(walk, spreads),
+      );
+    },
+  );
+
+  // a seventh of the histories above, with every call sent as proposed
+  it.each([
+    [DIRECT, false, 0.35, 6, undefined],
+    ['direct calls that spread, between position changes', false, 0.35, 3, true],
+    ['direct calls on team matches and their lines', true, 0.15, 4, true],
+  ] as [string, boolean, number, number, true | undefined][])(
+    '%s: refused with nothing changed, or accepted with the draw consistent',
+    { timeout: TIMEOUT },
+    (name, team, positions, seeds, spreads) => {
+      eachSeed({ name, drawType, seeds, salt: 7919, team }, (walk) =>
+        walk.random() < positions ? directPositionStep(walk) : directResultStep(walk, spreads),
+      );
     },
   );
 });

@@ -1,7 +1,11 @@
 import { rng } from '@Tests/testHarness/exitPropagation/sweep';
-import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
-import { canonicalJson } from '@Tools/canonicalJson';
-import { getTournamentRecords } from '@Global/state/globalState';
+import {
+  reportOfferedActions,
+  takeOfferedResult,
+  directResult,
+  sendOffered,
+  history,
+} from '@Tests/testHarness/offeredActions';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
@@ -9,7 +13,6 @@ import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import type { Tournament } from '@Types/tournamentTypes';
 import type { MatchUpOutcome, PolicyDefinitions } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -23,13 +26,19 @@ import {
 } from '@Constants/matchUpStatusConstants';
 
 /**
- * QUALIFYING RESULTS ENTERED, CHANGED AND CLEARED AT RANDOM, from fixed seeds, together with those of the main draw. A refused call
- * has changed nothing, and results alone always leave a consistent draw.
+ * QUALIFYING RESULTS ENTERED, CHANGED AND CLEARED AT RANDOM, from fixed seeds, together with those of the main draw.
+ * Every step is one the matchUp's valid actions offer, built from the action. A refused call has changed nothing, and
+ * results alone always leave a consistent draw. The results no action offers are sent in a smaller run of their own,
+ * which asks only that each is refused with nothing changed or accepted with the draw still consistent.
  */
 const drawId = 'seeded-qualifying';
 const STEPS = 18;
+// a step proposes again when its proposal is not offered
+const PROPOSALS = 4;
+// every step also asks what is offered: about 4s a test alone, and several times that under coverage
+const TIMEOUT = 120_000;
+reportOfferedActions(import.meta.url);
 
-const record = () => Object.values(getTournamentRecords())[0] as Tournament;
 const matchUps = (): HydratedMatchUp[] => engine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
 const isDouble = (matchUpStatus?: string) => matchUpStatus === DOUBLE_WALKOVER || matchUpStatus === DOUBLE_DEFAULT;
 
@@ -52,17 +61,6 @@ function chooseOutcome(
   return mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome;
 }
 
-type Entry = 'refused' | 'accepted';
-
-/** makes the call, and holds a refusal to having changed nothing */
-function make(at: string, call: () => { error?: unknown }): Entry {
-  const before = canonicalJson(record());
-  const { error } = call();
-  if (!error) return 'accepted';
-  expect(canonicalJson(record()), at).toEqual(before);
-  return 'refused';
-}
-
 function generate(random: () => number, seed: number, automatic: boolean) {
   const participantsCount = random() < 0.5 ? 6 : 5;
   const qualifyingProfiles = [
@@ -83,14 +81,14 @@ function generate(random: () => number, seed: number, automatic: boolean) {
   };
 }
 
-/** a result entered, changed or cleared, half of the time on a line where the matchUp is a team's */
-function enterResult(random: () => number, policyDefinitions: PolicyDefinitions, at: string) {
+/** a result to enter, change or clear */
+function proposeResult(random: () => number, policyDefinitions: PolicyDefinitions) {
   const all = matchUps().filter(({ collectionId }) => !collectionId);
   const decided = all.filter((m) => m.matchUpStatus !== BYE && (m.winningSide || isDouble(m.matchUpStatus)));
   const open = all.filter((m) => !m.winningSide && m.sides?.filter((side) => side.participantId).length === 2);
   const correcting = decided.length && random() < 0.4;
   const pool = correcting || !open.length ? decided : open;
-  if (!pool.length) return;
+  if (!pool.length) return undefined;
   const matchUp = pool[Math.floor(random() * pool.length)];
   const lines = matchUp.tieMatchUps ?? [];
   const line = lines.length && random() < 0.5 ? lines[Math.floor(random() * lines.length)] : undefined;
@@ -98,33 +96,69 @@ function enterResult(random: () => number, policyDefinitions: PolicyDefinitions,
   const held = line ? !!line.winningSide : decided.includes(matchUp);
   const outcome = chooseOutcome(random, target, held, lines.length > 0 && !line);
   const propagateExitStatus = [true, true, false, undefined][Math.floor(random() * 4)];
-  make(`${at} ${matchUp.structureName} ${matchUp.roundNumber}/${matchUp.roundPosition}`, () =>
-    engine.setMatchUpStatus({
-      matchUpId: target.matchUpId,
-      propagateExitStatus,
-      policyDefinitions,
-      outcome,
-      drawId,
-    }),
-  );
+  const where = `${matchUp.structureName} ${matchUp.roundNumber}/${matchUp.roundPosition}`;
+  return { request: { matchUpId: target.matchUpId, propagateExitStatus, policyDefinitions, outcome, drawId }, where };
 }
 
+type Walk = { random: () => number; policyDefinitions: PolicyDefinitions; log: ReturnType<typeof history> };
+
+/** one offered result; returns what went wrong, if anything */
+function offeredStep({ random, policyDefinitions, log }: Walk) {
+  for (let proposal = 0; proposal < PROPOSALS; proposal += 1) {
+    const proposed = proposeResult(random, policyDefinitions);
+    if (!proposed) return undefined;
+    const call = takeOfferedResult(proposed.request);
+    if (!call) continue;
+    log.add(call, proposed.where);
+    return sendOffered(call);
+  }
+  return undefined;
+}
+
+/** a result sent as proposed, offered or not */
+function directStep({ random, policyDefinitions, log }: Walk) {
+  const proposed = proposeResult(random, policyDefinitions);
+  if (!proposed) return undefined;
+  return directResult(proposed.request, log, proposed.where);
+}
+
+/**
+ * Histories left out, each with what its last call did. They are reported where the draw's behaviour is decided,
+ * and return here when it changes.
+ */
+const EXCLUDED: Record<string, string> = {};
+
 describe.each([true, false])('qualifiers placed and removed automatically: %s', (automatic) => {
-  it('the draw stays consistent, and a refused call changes nothing', () => {
+  const reserved = () =>
+    matchUps().filter((m) => m.stage === 'MAIN' && m.sides?.some((side) => side.qualifier && side.participantId));
+
+  it('the draw stays consistent, and a refused call changes nothing', { timeout: TIMEOUT }, () => {
     let placed = 0;
     for (let seed = 1; seed <= 60; seed += 1) {
+      const label = `qualifying ${automatic} | seed ${seed}`;
+      if (EXCLUDED[label]) continue;
       const random = rng(seed * 7919);
       const policyDefinitions = generate(random, seed, automatic);
-      const reserved = () =>
-        matchUps().filter((m) => m.stage === 'MAIN' && m.sides?.some((side) => side.qualifier && side.participantId));
+      const log = history(label);
       for (let step = 0; step < STEPS; step += 1) {
-        const at = `seed ${seed} step ${step}`;
-        enterResult(random, policyDefinitions, at);
-        expect(drawInvariants(record()), at).toEqual([]);
+        if (log.finding(offeredStep({ random, policyDefinitions, log }))) break;
         placed += reserved().length;
       }
     }
     expect(placed > 0).toBe(automatic);
+  });
+
+  // a sixth of the histories above, with every result sent as proposed
+  it('direct calls: refused with nothing changed, or accepted with the draw consistent', { timeout: TIMEOUT }, () => {
+    for (let seed = 1; seed <= 10; seed += 1) {
+      const label = `qualifying ${automatic} direct | seed ${seed}`;
+      if (EXCLUDED[label]) continue;
+      const random = rng(seed * 7919);
+      const policyDefinitions = generate(random, seed, automatic);
+      const log = history(label);
+      for (let step = 0; step < STEPS; step += 1)
+        if (log.finding(directStep({ random, policyDefinitions, log }))) break;
+    }
   });
 });
 

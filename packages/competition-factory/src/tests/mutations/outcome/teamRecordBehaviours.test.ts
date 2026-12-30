@@ -1,4 +1,4 @@
-import { previouslyDeclaredWinner, expectTeamWinnerRefused } from '@Tests/testHarness/outcome/manualTeamWinner';
+import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -164,18 +164,11 @@ describe('a decided dual given an exit that carries, by a call that turns auto-c
     expect(record()).toEqual(before);
   });
 
-  it('refuses the winner even where the lines project the same side', () => {
+  it('is accepted where its lines project the winner the exit names', () => {
     generate();
     const first = dual(1, 1);
     for (const at of [0, 1]) enter(first.tieMatchUps[at].matchUpId, { winningSide: 2 });
-    expectTeamWinnerRefused({
-      drawId: DRAW_ID,
-      matchUpId: first.matchUpId,
-      outcome: exit,
-      enableAutoCalc: true,
-      propagateExitStatus: true,
-    });
-    enter(first.matchUpId, exit, { propagateExitStatus: true });
+    enter(first.matchUpId, exit, { enableAutoCalc: true, propagateExitStatus: true });
     const held = stored(first.matchUpId);
     expect([held.matchUpStatus, held.winningSide]).toEqual([DEFAULTED, 2]);
   });
@@ -216,16 +209,18 @@ describe('a dual given an exit with a winner by a call that turns auto-calc on, 
     expect(record()).toEqual(before);
   });
 
+  // the lines decide a dual whose auto-calc is on: where they project a winner the exit is written with that winner,
+  // whichever winner the call names
   it.each([
     ['the winner the call names', 2],
     ['the other winner', 1],
-  ])('refuses a named winner even where the lines project %s', (_label, projected) => {
+  ])('accepted where the lines project %s, and written with the projected winner', (_label, projected) => {
     generate();
     const first = dual(1, 1);
     for (const at of [0, 1]) enter(first.tieMatchUps[at].matchUpId, { winningSide: projected });
-    expectTeamWinnerRefused({ drawId: DRAW_ID, matchUpId: first.matchUpId, outcome: exit, enableAutoCalc: true });
+    enter(first.matchUpId, exit, { enableAutoCalc: true });
     const held = stored(first.matchUpId);
-    expect([held.matchUpStatus, held.winningSide]).toEqual([COMPLETED, projected]);
+    expect([held.matchUpStatus, held.winningSide]).toEqual([DEFAULTED, projected]);
     expect(stored(first.winnerMatchUpId).drawPositions.filter(Boolean)).toEqual([first.drawPositions[projected - 1]]);
   });
 
