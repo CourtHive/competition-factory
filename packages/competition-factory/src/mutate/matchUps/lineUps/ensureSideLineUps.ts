@@ -94,8 +94,10 @@ export function ensuredDualSides({
   const referenceLineUps: NonNullable<DrawDefinition['lineUps']> = makeDeepCopy(lineUps ?? {}, false, true);
   const isVacated = ({ drawPosition }: StoredDualSide) =>
     !!drawPosition && !contextSides?.some((side) => side.drawPosition === drawPosition);
-  return contextSides?.map((contextSide) => {
-    const { displaySideNumber, drawPosition, sideNumber, participantId } = contextSide;
+  return contextSides?.map((contextSide, index) => {
+    const { displaySideNumber, drawPosition, participantId } = contextSide;
+    // Context is in seat order. An empty seat can omit its number even when its neighbour has one.
+    const sideNumber = contextSide.sideNumber ?? index + 1;
     const referenceLineUp = (participantId && referenceLineUps[participantId]) || undefined;
     const rawSide =
       (drawPosition && rawSides.find((side) => side.drawPosition && side.drawPosition === drawPosition)) ??
@@ -113,8 +115,7 @@ export function ensuredDualSides({
     const side: StoredDualSide = noContextSideDetail;
     if (drawPosition !== undefined) side.drawPosition = drawPosition;
     else delete side.drawPosition;
-    if (sideNumber !== undefined) side.sideNumber = sideNumber;
-    else delete side.sideNumber;
+    side.sideNumber = sideNumber;
     if (displaySideNumber !== undefined) side.displaySideNumber = displaySideNumber;
     else delete side.displaySideNumber;
     if (lineUp !== undefined) side.lineUp = lineUp;
