@@ -1106,9 +1106,7 @@ function foldSideLineUp(
       drawDefinition,
       matchUp,
     }) ?? op.sideNumber;
-  // v1's `updateSideLineUp` writes the line-up on the stored side that holds the number and leaves the other as it is
-  // stored (an unnumbered side `ensureSideLineUps` left for a seat nobody holds stays unnumbered); only where no stored
-  // side holds the number are both made and numbered, as `propagateLineUp` and `propagateLoserLineUp` always make them
+  // An assignment updates the numbered seat in place. Propagation builds both seats.
   if (op.announcedAs === 'updateSidLineUp') {
     commitAssignedLineUp(matchUp, seatedSideNumber, lineUp);
     return {};
