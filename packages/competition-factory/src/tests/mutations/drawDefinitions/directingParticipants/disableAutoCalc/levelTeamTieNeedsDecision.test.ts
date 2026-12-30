@@ -215,10 +215,12 @@ describe.each([ROUND_ROBIN, SINGLE_ELIMINATION])('%s: a TEAM tie that is not lev
     expect(readTie(tie)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
   });
 
-  it('allows a manual decision even when the lines are not level', () => {
+  it.each([true, false])('accepts a manual decision over uneven lines, with strings %s', (withStrings) => {
     const tie = playTie(drawType, { level: false });
+    const sets = structuredClone(readTie(tie).score.sets);
+    const strings = withStrings ? { scoreStringSide1: '140-140', scoreStringSide2: '140-140' } : {};
     const result = tournamentEngine.setMatchUpStatus({
-      outcome: { matchUpStatus: COMPLETED, winningSide: 1, score: { overtime: decision } },
+      outcome: { matchUpStatus: COMPLETED, winningSide: 1, score: { overtime: decision, ...strings } },
       matchUpId: tie.matchUpId,
       drawId: tie.drawId,
       disableAutoCalc: true,
@@ -227,7 +229,9 @@ describe.each([ROUND_ROBIN, SINGLE_ELIMINATION])('%s: a TEAM tie that is not lev
     const after = readTie(tie);
     expect(after.score.overtime).toEqual(decision);
     expect(after.winningSide).toBe(1);
-    expect(after.score.scoreStringSide1).toEqual('141-140');
+    expect(after.score.sets).toStrictEqual(sets);
+    expect(after.score.scoreStringSide1).toEqual(withStrings ? '140-140' : '141-140');
+    expect(after.score.scoreStringSide2).toEqual(withStrings ? '140-140' : '140-141');
   });
 });
 

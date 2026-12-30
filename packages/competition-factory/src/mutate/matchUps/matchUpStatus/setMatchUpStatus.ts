@@ -396,14 +396,9 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   if (!disableAutoCalc) keepDualAggregate({ enableAutoCalc, stored: callMatchUp, outcome });
   const levelDual = levelDualRefusal({ ...params, matchUpsMap, stored: callMatchUp, outcome });
   if (levelDual) return decorateResult({ result: levelDual, stack });
-  // A decision on its own keeps the points already recorded. A manual score
-  // supplied as strings must not inherit unrelated sets from the lines.
-  if (
-    disableAutoCalc &&
-    isDecidedOutsideScore(outcome?.score) &&
-    !outcome?.score?.scoreStringSide1 &&
-    !outcome?.score?.scoreStringSide2
-  )
+  // Once accepted, a decision retains the recorded sets for standings, even
+  // when it also supplies score strings. Strings alone replace the score.
+  if (disableAutoCalc && isDecidedOutsideScore(outcome?.score))
     keepDualAggregate({ enableAutoCalc, stored: callMatchUp, outcome });
 
   // the reasons the call writes on its matchUp, read against those it holds now (`writeStatusReasons`)
