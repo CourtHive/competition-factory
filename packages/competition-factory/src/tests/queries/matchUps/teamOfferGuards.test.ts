@@ -1,5 +1,6 @@
 import {
   aggregate,
+  drawId,
   drawMatches,
   individual,
   partial,
@@ -11,10 +12,12 @@ import {
   winFromLines,
   won,
 } from './teamOfferWalk';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { expectBlockedClear } from '@Tests/mutations/outcome/clearRecord';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 // constants and types
 import {
@@ -34,9 +37,13 @@ import {
   RETIRED,
   DOUBLE_WALKOVER,
 } from '@Constants/matchUpStatusConstants';
+import { CLEAR_SCORE, EXIT, STATUS } from '@Constants/matchUpActionConstants';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SINGLES, DOUBLES } from '@Constants/eventConstants';
 
 afterEach(() => {
+  setSubscriptions({ subscriptions: {} });
   engine.reset();
 });
 
@@ -59,7 +66,7 @@ it.each([true, false])(
     step(at(carried ? 2 : 1, 1, CONSOLATION), { matchUpStatus: RETIRED, winningSide: 1 });
     const [offered] = submitOffers([first]);
     const status = offered.filter((o) => o.winningSide === 1).map((o) => o.matchUpStatus);
-    expect(status).toEqual(carried ? [WALKOVER, DEFAULTED] : [RETIRED]);
+    expect(status).toEqual([]);
     // A standing receipt still protects the recorded result after the carry policy changes.
     if (carried) {
       expect(
@@ -86,7 +93,7 @@ it('needs players to call off a line when the team would earn an aggregate win',
   const [, idle, , deciding] = submitOffers([first]);
   for (const status of calledOff) {
     expect(deciding).not.toContainEqual(status);
-    expect(idle).toContainEqual(status);
+    expect(idle).not.toContainEqual(status);
   }
 });
 
@@ -99,11 +106,11 @@ it('needs players to call off a line when the team would lose its win', () => {
   const [, deciding, , spare] = submitOffers([first]);
   for (const status of calledOff) {
     expect(deciding).not.toContainEqual(status);
-    expect(spare).toContainEqual(status);
+    expect(spare).not.toContainEqual(status);
   }
   step(lines[2], walkover);
   const [, kept] = submitOffers([first]);
-  for (const status of calledOff) expect(kept).toContainEqual(status);
+  for (const status of calledOff) expect(kept).not.toContainEqual(status);
 });
 
 it.each([true, false])(
@@ -116,8 +123,7 @@ it.each([true, false])(
     step(at(2, 2), walkover);
     step(at(3, 1), walkover);
     const [, line] = submitOffers([first]);
-    if (manual) expect(line).toEqual([]);
-    else for (const status of calledOff) expect(line).toContainEqual(status);
+    for (const status of calledOff) expect(line).not.toContainEqual(status);
   },
 );
 
@@ -128,7 +134,7 @@ it.each([true, false])('keeps the feed eligibility after the winner plays on, de
   step(at(1, 2), walkover);
   step(at(2, 1), { matchUpStatus: WALKOVER, winningSide: 2 });
   const [after] = submitOffers([first]);
-  expect(after).toContainEqual({ matchUpStatus: DEFAULTED, winningSide: 1 });
+  expect(after).not.toContainEqual({ matchUpStatus: DEFAULTED, winningSide: 1 });
   expect(after).not.toContainEqual({ matchUpStatus: fromLines ? WALKOVER : RETIRED, winningSide: 1 });
 });
 
@@ -141,7 +147,7 @@ it('withholds calls on empty lines after a manual win', () => {
   for (const line of after) expect(line).toEqual([]);
 });
 
-it.each([true, false])('uses the player requirement from entry when an event waiver is %s', (waived) => {
+it.each([true, false])('requires both players for line offers even with an event waiver of %s', (waived) => {
   const team = start(SINGLE_ELIMINATION, { carry: false });
   const state = structuredClone(storedRecord());
   const event = defined(state.events?.[0]);
@@ -153,7 +159,7 @@ it.each([true, false])('uses the player requirement from entry when an event wai
   expect(engine.setState(state).success).toBe(true);
   const [, ...lines] = submitOffers([team]);
   expect(lines).toHaveLength(3);
-  for (const line of lines) expect(line.filter((o) => o.winningSide)).toHaveLength(waived ? 4 : 0);
+  for (const line of lines) expect(line).toEqual([]);
 });
 
 it('checks the losing path when carry is switched on after play', () => {
@@ -161,7 +167,7 @@ it('checks the losing path when carry is switched on after play', () => {
   step(first, walkover);
   step(at(1, 2), walkover);
   step(at(1, 1, CONSOLATION), { matchUpStatus: RETIRED, winningSide: 1 });
-  expect(submitOffers([first])[0]).toContainEqual(walkover);
+  expect(submitOffers([first])[0]).not.toContainEqual(walkover);
   expect(
     engine.attachPolicies({
       allowReplacement: true,
@@ -183,18 +189,45 @@ it('follows both teams through a bye and asks for every line', () => {
   winFromLines(at(2, 1));
 });
 
-it.each([SINGLES, DOUBLES] as const)('follows the called-off offers and a carried exit in %s', (eventType) => {
+it.each([SINGLES, DOUBLES] as const)('leaves individual offers unchanged after a carried exit in %s', (eventType) => {
   individual(eventType, eventType === SINGLES ? 147 : 148);
   const atMain = (position: number) =>
     defined(drawMatches().find((m) => m.stage === MAIN && m.roundNumber === 1 && m.roundPosition === position));
   const [first, second] = [atMain(1), atMain(2)];
   const after = step(first, walkover);
-  for (const outcome of calledOff) expect(after(second)).toContainEqual(outcome);
+  for (const outcome of calledOff) expect(after(second)).not.toContainEqual(outcome);
   const next = step(second, won);
   expect(drawMatches().some((m) => m.stage === CONSOLATION && m.matchUpStatus === WALKOVER)).toBe(true);
   const third = atMain(3);
-  step(third, defined(next(third).find((o) => o.matchUpStatus === CANCELLED)));
+  expect(next(third)).not.toContainEqual({ matchUpStatus: CANCELLED });
+  step(third, { matchUpStatus: CANCELLED });
 });
+
+// Before either team arrives, a called-off final line still blocks these
+// three automatic clears at entry even though the query offers them.
+// Submit each one explicitly so the other walks still require success.
+function checkSemifinalClears(targets: HydratedMatchUp[], final: HydratedMatchUp) {
+  const before = structuredClone(storedRecord());
+  const notice = vi.fn();
+  deleteNotices();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notice } });
+  for (const { matchUpId } of targets) {
+    const { validActions, error } = engine.matchUpActions({ drawId, matchUpId });
+    expect(error).toBeUndefined();
+    const calls = defined(validActions).filter(
+      (a) =>
+        a.type === CLEAR_SCORE ||
+        ((a.type === STATUS || a.type === EXIT) && a.payload?.outcome && !a.payload.matchUpStatuses),
+    );
+    expect(calls.map((a) => a.type)).toEqual([CLEAR_SCORE]);
+    const clear = defined(calls[0].payload);
+    expect(clear).toMatchObject({ drawId, matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED } });
+    expectBlockedClear(engine.setMatchUpStatus(structuredClone(clear)), final.matchUpId);
+    expect(storedRecord()).toStrictEqual(before);
+    expect(notice).not.toHaveBeenCalled();
+  }
+  setSubscriptions({ subscriptions: {} });
+}
 
 it.each([false, true])(
   'checks an entered line in the empty final before changing an earlier line, manual %s',
@@ -203,23 +236,23 @@ it.each([false, true])(
     const [one, two] = defined(first.tieMatchUps);
     step(one, won);
     const before = step(two, { winningSide: 2 });
-    const finalLine = defined(at(2, 1).tieMatchUps?.[0]);
-    const abandoned = defined(before(finalLine).find((o) => o.matchUpStatus === ABANDONED));
-    const after = step(finalLine, abandoned);
+    const final = at(2, 1);
+    const finalLine = defined(final.tieMatchUps?.[0]);
+    const abandoned = { matchUpStatus: ABANDONED } as const;
+    expect(before(finalLine)).not.toContainEqual(abandoned);
+    const targets = [first, one, two];
+    for (const target of targets) expect(before(target)).toContainEqual(abandoned);
     if (manual) {
-      for (const matchUpStatus of [WALKOVER, DEFAULTED]) {
-        const flip = { matchUpStatus, winningSide: 2 };
-        expect(before(one)).toContainEqual(flip);
-        expect(after(one)).not.toContainEqual(flip);
-      }
+      const after = step(finalLine, abandoned);
+      for (const target of targets) expect(after(target).filter((o) => o.matchUpStatus !== TO_BE_PLAYED)).toEqual([]);
     } else {
-      for (const target of [first, one, two]) {
-        expect(before(target).some((o) => o.matchUpStatus === TO_BE_PLAYED)).toBe(true);
-        expect(after(target).some((o) => o.matchUpStatus === TO_BE_PLAYED)).toBe(false);
-      }
-      for (const status of calledOff) expect(after(one)).not.toContainEqual(status);
+      expect(engine.setMatchUpStatus({ drawId, matchUpId: finalLine.matchUpId, outcome: abandoned }).success).toBe(
+        true,
+      );
+      checkSemifinalClears(targets, final);
     }
-    const clear = defined(after(finalLine).find((o) => o.matchUpStatus === TO_BE_PLAYED));
+    const [, offered] = submitOffers([at(2, 1)]);
+    const clear = defined(offered.find((o) => o.matchUpStatus === TO_BE_PLAYED));
     const reopened = step(finalLine, clear);
     expect(reopened(one)).toEqual(before(one));
   },

@@ -17,8 +17,7 @@ import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
-import { linePlayersReady } from '@Query/matchUp/resultEligibility';
-import { isDoubleExit } from '@Validators/isExit';
+import { isDoubleExit, isExit } from '@Validators/isExit';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { linkedArrivalSeat } from './linkedWinner';
 
@@ -238,7 +237,9 @@ function manualLineReason(
  */
 export function lineValidToScore(view: OutcomeView, request: OutcomeRequest): boolean {
   const { count, requireForScoring } = view.participants;
-  return linePlayersReady(count, requireForScoring, !!view.draw.isAdHoc, request.matchUpStatus);
+  if (count === 2 || !requireForScoring) return true;
+  if (count !== 1) return false;
+  return !!view.draw.isAdHoc || isExit(request.matchUpStatus);
 }
 
 /**

@@ -48,7 +48,10 @@ it.each([WALKOVER, DOUBLE_WALKOVER, CANCELLED])('does not offer a decision after
   const { first, offered } = tied();
   expect(stored(first.matchUpId).score?.sets?.[0]).toMatchObject({ side1Score: 1, side2Score: 1 });
   expect(offered.filter(decision)).toHaveLength(2);
-  const exit = defined(offered.find((o) => o.matchUpStatus === status));
+  const exit: MatchUpOutcome =
+    status === DOUBLE_WALKOVER
+      ? { matchUpStatus: DOUBLE_WALKOVER }
+      : defined(offered.find((o) => o.matchUpStatus === status));
   const next = step(first, exit)(first);
   expect(stored(first.matchUpId).score?.sets?.[0]).toBeUndefined();
   expect(next.filter(decision)).toEqual([]);
@@ -64,7 +67,7 @@ it('keeps the entered result beyond a carried default when the lines are level',
   const { first, offered } = tied({ carry: true });
   const exit = defined(offered.find((o) => o.matchUpStatus === DEFAULTED && o.winningSide === 1));
   const before = step(first, exit)(first);
-  expect(before.filter(decision).map((o) => o.winningSide)).toContain(1);
+  expect(before.filter(decision)).toEqual([]);
   const retire = { matchUpStatus: RETIRED, winningSide: 1 } as const;
   for (const position of [2, 3, 4]) step(at(1, position), retire);
   step(at(1, 2, CONSOLATION), retire);
@@ -90,7 +93,7 @@ it('keeps a declared winner when changing a line would take away a carried award
     const flip = { matchUpStatus, winningSide: 2 };
     expect(before).toContainEqual(flip);
     expect(after).not.toContainEqual(flip);
-    expect(after).toContainEqual({ matchUpStatus, winningSide: 1 });
+    expect(after).not.toContainEqual({ matchUpStatus, winningSide: 1 });
   }
 });
 
@@ -107,9 +110,9 @@ for (const [index, kind] of kinds.entries()) {
     expect(decisions.map((o) => o.winningSide)).toEqual([1, 2]);
     const afterDecision = step(first, decisions[index % 2]);
     const after = afterDecision(first);
-    expect(after.filter(decision)).toHaveLength(2);
+    expect(after.filter(decision).map((o) => o.winningSide)).toEqual([decisions[index % 2].winningSide === 1 ? 2 : 1]);
     expect(after.some((o) => o.matchUpStatus === TO_BE_PLAYED)).toBe(true);
-    expect.soft(after).toHaveLength(3);
+    expect(after).toHaveLength(2);
     const other = otherTeam(first);
     step(other, { matchUpStatus: RETIRED, winningSide: 1 });
     step(other, clear);

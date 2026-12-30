@@ -1,14 +1,8 @@
 import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
-import { isExit } from '@Validators/isExit';
 
 // constants and types
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
-import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
-
-// The player requirement on a line is separate from the presence of its teams.
-export function linePlayersReady(count: number, requirePlayers: boolean, adHoc: boolean, status?: MatchUpStatusUnion) {
-  return !requirePlayers || count === 2 || (count === 1 && (adHoc || isExit(status)));
-}
+import type { Score } from '@Types/tournamentTypes';
 
 // A decision outside the score can break a tie, but cannot supply the
 // points or finish a line. Read the aggregate from the standing lines.

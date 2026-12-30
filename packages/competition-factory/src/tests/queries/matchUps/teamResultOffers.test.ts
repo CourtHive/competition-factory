@@ -9,22 +9,13 @@ import engine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
 // constants and types
-import {
-  ABANDONED,
-  COMPLETED,
-  BYE,
-  CANCELLED,
-  DOUBLE_DEFAULT,
-  DOUBLE_WALKOVER,
-  DEFAULTED,
-  RETIRED,
-  WALKOVER,
-} from '@Constants/matchUpStatusConstants';
+import { ABANDONED, COMPLETED, BYE, CANCELLED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import {
   AD_HOC,
   SINGLE_ELIMINATION,
   ROUND_ROBIN,
   MAIN,
+  CONSOLATION,
   FIRST_ROUND_LOSER_CONSOLATION,
 } from '@Constants/drawDefinitionConstants';
 import { SINGLES, TEAM, DOUBLES } from '@Constants/eventConstants';
@@ -110,8 +101,6 @@ const lineExits = ([WALKOVER, DEFAULTED] as const).flatMap((matchUpStatus) =>
 const teamExits: MatchUpOutcome[] = [
   ...lineExits,
   ...[1, 2].map((winningSide): MatchUpOutcome => ({ matchUpStatus: RETIRED, winningSide })),
-  { matchUpStatus: DOUBLE_WALKOVER },
-  { matchUpStatus: DOUBLE_DEFAULT },
 ];
 
 afterEach(() => {
@@ -181,25 +170,24 @@ function offers({ matchUpId }: { matchUpId: string }, expected: MatchUpOutcome[]
   return validActions;
 }
 
-it('offers scoring on an ad hoc line with both players supplied by the line-ups', () => {
+it('offers line results on an ad hoc match with two line-ups', () => {
   start({ drawType: AD_HOC, size: 8 });
   const team = defined(matches().find((m) => m.tieMatchUps?.length));
   const line = lineOf(team);
   expect(line.sides?.filter((side) => side.participantId)).toHaveLength(2);
-  const actions = offers(line, [...stopped, ...lineExits]);
-  expect(actions?.some((action) => action.type === SCORE)).toBe(true);
-  expect(actions?.some((action) => action.type === STATUS && !action.payload)).toBe(true);
+  offers(line, [...stopped, ...lineExits]);
   send(line, { winningSide: 1 });
   offers(team, [...stopped, ...teamExits], true);
 });
 
 it.each([SINGLES, DOUBLES, TEAM] as const)(
-  'offers called-off statuses before either arrival and after the first in %s',
+  'keeps the original actions before either arrival and after the first in %s',
   (eventType) => {
     start({ eventType });
-    offers(at(2, 1), stopped, true);
+    offers(at(2, 1), [], true);
     send(at(1, 1));
-    offers(at(2, 1), stopped, true);
+    offers(at(2, 1), [], true);
+    if (eventType !== TEAM) offers(at(1, 2), []);
   },
 );
 it.each([SINGLE_ELIMINATION, ROUND_ROBIN])('offers each team exit with both teams present in %s', (drawType) => {
@@ -209,18 +197,16 @@ it.each([SINGLE_ELIMINATION, ROUND_ROBIN])('offers each team exit with both team
   send(lineOf(team), { winningSide: 1 });
   offers(team, [...stopped, ...teamExits], true);
 });
-function offersForOnlyTeam(canExit = true) {
+function offersForOnlyTeam() {
   const final = at(2, 1);
   const teams = defined(final.sides).filter((side) => side.participantId);
   expect(teams).toHaveLength(1);
-  const exits = canExit ? lineExits.filter((exit) => exit.winningSide === teams[0].sideNumber) : [];
-  expect(exits).toHaveLength(canExit ? 2 : 0);
-  offers(lineOf(final), [...stopped, ...exits]);
+  offers(lineOf(final), []);
 }
 
-it.each([true, false])('offers a line exit only to the team present, require players %s', (requirePlayers) => {
+it.each([true, false])('requires both teams before offering a line exit, require players %s', (requirePlayers) => {
   start({ requirePlayers });
-  offers(lineOf(at(2, 1)), stopped);
+  offers(lineOf(at(2, 1)), []);
   send(at(1, 1));
   offersForOnlyTeam();
   offers(lineOf(at(1, 2)), [...stopped, ...lineExits]);
@@ -230,10 +216,9 @@ it.each([true, false])('offers a line exit only to the team present, require pla
 });
 it.each([true, false])('checks a line without assigned players, require players %s', (requirePlayers) => {
   start({ requirePlayers, attach: false });
-  const expected = requirePlayers ? stopped : [...stopped, ...lineExits];
-  offers(lineOf(at(1, 2)), expected);
+  offers(lineOf(at(1, 2)), []);
   send(at(1, 1));
-  offersForOnlyTeam(!requirePlayers);
+  offersForOnlyTeam();
 });
 it('offers nothing on a team BYE or its lines', () => {
   start({ participantsCount: 3 });
@@ -241,22 +226,30 @@ it('offers nothing on a team BYE or its lines', () => {
   offers(bye, [], true);
   offers(lineOf(bye), []);
 });
-it('preserves a winner who has played on while allowing the other lines to finish', () => {
+it('withholds complete calls after either team has played on', () => {
   start();
   send(lineOf(at(1, 1)), { winningSide: 1 });
   send(lineOf(at(1, 1), 1), { winningSide: 1 });
   send(at(1, 2));
   send(lineOf(at(2, 1)), { winningSide: 2 });
-  offers(
-    at(1, 1),
-    teamExits.filter((o) => 'winningSide' in o && o.winningSide === 1),
-    true,
+  offers(at(1, 1), [], true);
+  offers(lineOf(at(1, 1)), []);
+  offers(lineOf(at(1, 1), 2), []);
+});
+
+it.each([MAIN, CONSOLATION])('follows the path through an unplayed round to an entered line in %s', (stage) => {
+  start({ drawType: FIRST_ROUND_LOSER_CONSOLATION, size: 8 });
+  const feeder = at(1, 1);
+  const line = lineOf(feeder);
+  offers(feeder, [...stopped, ...teamExits], true);
+  offers(line, [...stopped, ...lineExits]);
+  const lastRound = stage === MAIN ? 3 : 2;
+  const final = defined(
+    matches().find((m) => m.stage === stage && m.roundNumber === lastRound && m.tieMatchUps?.length),
   );
-  offers(
-    lineOf(at(1, 1)),
-    lineExits.filter((o) => o.winningSide === 1),
-  );
-  offers(lineOf(at(1, 1), 2), [...stopped, ...lineExits]);
+  send(lineOf(final), { matchUpStatus: ABANDONED });
+  offers(feeder, [], true);
+  offers(line, []);
 });
 
 function partlyPositionedTeams() {
@@ -289,7 +282,7 @@ function partlyPositionedTeams() {
 
 it('offers both called-off statuses while positions are still required', () => {
   const level = partlyPositionedTeams();
-  offers(at(2, 1), stopped, true);
+  offers(at(2, 1), [], true);
   offers(level, stopped, true);
   offers(lineOf(level), stopped, true);
 });
@@ -332,6 +325,17 @@ it('offers both official decisions only when the lines finish level and unresolv
   offers(at(1, 1), [...stopped, ...teamExits], true);
   send(lineOf(at(1, 1), 1), { winningSide: 2 });
   offers(at(1, 1), [...stopped, ...teamExits, ...decisions], true);
+});
+
+it('omits only the standing status and winner on a final with both teams present', () => {
+  start();
+  send(at(1, 1));
+  send(at(1, 2));
+  const final = at(2, 1);
+  send(final);
+  offers(final, [...stopped, ...teamExits.filter((o) => o.matchUpStatus !== WALKOVER || o.winningSide !== 1)], true);
+  send(final, { matchUpStatus: CANCELLED });
+  offers(final, [{ matchUpStatus: ABANDONED }, ...teamExits], true);
 });
 
 it('keeps changes to a carried exit at its origin', () => {

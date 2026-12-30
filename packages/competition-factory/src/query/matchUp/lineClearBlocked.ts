@@ -8,7 +8,6 @@ import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from './lineTakes
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { getProjectedDualWinningSide } from './getProjectedDualWinningSide';
 import { dualKeepsOwnDecision } from './dualKeepsOwnDecision';
-import { isDirectingMatchUpStatus } from './checkStatusType';
 import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
@@ -16,14 +15,12 @@ import type { DrawDefinition, Event, MatchUp, Structure } from '@Types/tournamen
 import type { PositionTargetsResult } from './positionTargets';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import type { MatchUpsMap, MatchUpOutcome } from '@Types/factoryTypes';
+import type { MatchUpsMap } from '@Types/factoryTypes';
 
 /** A line has no links of its own. When a later result depends on the
- * dual, ask the same tally as a write before offering to clear or change a line. */
-export function lineResultBlocked({
-  outcome = { matchUpStatus: TO_BE_PLAYED },
+ * dual, ask the same tally as a write before offering to clear the line. */
+export function lineClearBlocked({
   inContextDrawMatchUps,
-  scoringDownstream,
   drawDefinition,
   matchUpsMap,
   targetData,
@@ -33,8 +30,6 @@ export function lineResultBlocked({
 }: {
   inContextDrawMatchUps?: HydratedMatchUp[];
   targetData?: PositionTargetsResult;
-  scoringDownstream?: boolean;
-  outcome?: MatchUpOutcome;
   drawDefinition: DrawDefinition;
   matchUpsMap: MatchUpsMap;
   structure?: Structure;
@@ -43,25 +38,12 @@ export function lineResultBlocked({
 }): boolean {
   const dualMatchUp = targetData?.matchUp;
   if (!dualMatchUp) return false;
-  const automatic = winnerFromLines({ matchUp: dualMatchUp, drawDefinition, structure, event });
-  if (automatic && teamDecisionStands(dualMatchUp.matchUpStatus)) return false;
+  if (holdsTeamResult({ matchUp: dualMatchUp, drawDefinition, structure, event })) return false;
   if (isDoubleExit(dualMatchUp.matchUpStatus)) return true;
-
-  // A line which already has a winner reaches dispatch even if the team
-  // match is still level. Only a clear uses the walk for entered results.
-  const clearing = outcome.matchUpStatus === TO_BE_PLAYED;
-  const replacingLine = (clearing || scoringDownstream) && (matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus));
-  if (!replacingLine && (!automatic || !dualMatchUp.winningSide)) return false;
-  if (!automatic && outcome.winningSide === matchUp.winningSide) return false;
+  if (!dualMatchUp.winningSide || manualScoring(dualMatchUp)) return false;
   const tieFormat = resolveTieFormat({ matchUp: dualMatchUp, drawDefinition, structure, event })?.tieFormat;
   const context = { drawDefinition, dualMatchUp, matchUpsMap, tieFormat, structure, event };
-  const { projectedWinningSide } = getProjectedDualWinningSide({ ...context, matchUp, ...outcome });
-  // Dispatch checks a changed line that projects a different team winner
-  // even under manual scoring (rows 13 and 14). Without a projected winner,
-  // row 15 also checks non-directing calls on an automatically scored line.
-  if (replacingLine && projectedWinningSide) return projectedWinningSide !== dualMatchUp.winningSide;
-  if (!automatic) return false;
-  if (!dualMatchUp.winningSide) return !!replacingLine && !isDirectingMatchUpStatus(outcome);
+  const { projectedWinningSide } = getProjectedDualWinningSide({ ...context, matchUp, matchUpStatus: TO_BE_PLAYED });
   if (projectedWinningSide === dualMatchUp.winningSide) return false;
   const { lineDecided } = dualKeepsOwnDecision({ ...context, projectedWinningSide });
   return lineTakesPlayedOnDualWinner({
@@ -96,23 +78,6 @@ function manualScoring(matchUp: MatchUp & { _disableAutoCalc?: boolean }) {
     firstClassOrExtension({ element: matchUp, attribute: 'disableAutoCalc', name: DISABLE_AUTO_CALC }) ??
     matchUp._disableAutoCalc
   );
-}
-
-// Removing a line under a manual winner checks its players. With automatic
-// scoring entry checks them whenever the projected winner changes.
-export function calledOffLineNeedsPlayers(
-  { drawDefinition, matchUpsMap, structure, matchUp, event }: TeamContext<MatchUp>,
-  dualMatchUp: HydratedMatchUp,
-  outcome: MatchUpOutcome,
-) {
-  const team = { matchUp: dualMatchUp, drawDefinition, structure, event };
-  if (!winnerFromLines(team)) return !!dualMatchUp.winningSide;
-  if (teamDecisionStands(dualMatchUp.matchUpStatus)) return false;
-  const tieFormat = resolveTieFormat(team)?.tieFormat;
-  const context = { drawDefinition, dualMatchUp, matchUpsMap, tieFormat, structure, event };
-  const { projectedWinningSide } = getProjectedDualWinningSide({ ...context, matchUp, ...outcome });
-  if (projectedWinningSide === dualMatchUp.winningSide) return false;
-  return !dualKeepsOwnDecision({ ...context, projectedWinningSide }).keepsDecision;
 }
 
 // The team result and the actions offered for it use the same scoring source.

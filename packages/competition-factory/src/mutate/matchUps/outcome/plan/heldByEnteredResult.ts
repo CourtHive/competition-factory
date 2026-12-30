@@ -1,7 +1,6 @@
-import { entered, enteredFrom } from '@Query/matchUp/enteredFrom';
 import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
-import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import { heldByPlayedLine, linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { indexed, propagatesSingleExit, SINGLE_EXITS } from './planShared';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 
@@ -11,7 +10,26 @@ import type { OutcomeRequest, OutcomeView } from '../types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUp } from '@Types/tournamentTypes';
 
-export { enteredFrom } from '@Query/matchUp/enteredFrom';
+/**
+ * A result somebody entered: on the matchUp, or on a line of a team's, also where the team still waits there for its
+ * opponent. A produced or carried exit is not one.
+ */
+const entered = (matchUp: HydratedMatchUp) =>
+  heldByPlayedLine(matchUp) ||
+  (matchUp.matchUpStatus === IN_PROGRESS && linesInPlay(matchUp.tieMatchUps)) ||
+  (matchUp.matchUpStatus !== BYE && hasEarnedResult(matchUp));
+
+/** the first entered result met from `matchUp` on, past what was only awarded */
+export function enteredFrom(view: OutcomeView, matchUp?: HydratedMatchUp): string | undefined {
+  const seen = new Set<string>();
+  while (matchUp && !seen.has(matchUp.matchUpId)) {
+    if (entered(matchUp)) return matchUp.matchUpId;
+    if (!matchUp.winningSide && !isAnyExit(matchUp.matchUpStatus) && matchUp.matchUpStatus !== BYE) return undefined;
+    seen.add(matchUp.matchUpId);
+    matchUp = indexed(view, matchUp.winnerMatchUpId);
+  }
+  return undefined;
+}
 
 // A played result in place of an exit separates two losses. Follow
 // the award that the pair produced to the first result entered on it.
@@ -69,7 +87,21 @@ export function heldByWithdrawnAward(request: OutcomeRequest, view: OutcomeView)
   return enteredFrom(view, indexed(view, match.winnerMatchUpId));
 }
 
-export { enteredWhereCarried } from '@Query/matchUp/repeatedCarry';
+/** A match of two teams on the loser's way, past any BYE, whose entered result an exit entered here would replace. */
+export function enteredWhereCarried(request: OutcomeRequest, view: OutcomeView): string | undefined {
+  if (!view.isTeam || !propagatesSingleExit(request)) return undefined;
+  const seen = new Set<string>();
+  let target = indexed(view, view.targets.loserMatchUpId);
+  while (target?.matchUpStatus === BYE && !seen.has(target.matchUpId)) {
+    seen.add(target.matchUpId);
+    target = indexed(view, target.winnerMatchUpId);
+  }
+  const loser = request.winningSide && view.targets.sideParticipantIds[request.winningSide === 1 ? 2 : 1];
+  const teams = target?.sides?.flatMap((side) => side.participantId ?? []) ?? [];
+  return target && loser && teams.length === 2 && teams.includes(loser) && entered(target)
+    ? target.matchUpId
+    : undefined;
+}
 
 /** The match of two teams, with a line one of them has won, that an exit would now decide over it. */
 function carriedOverPlayedLine({ matchUpId }: OutcomeRequest, view: OutcomeView, after: MatchUp[]) {

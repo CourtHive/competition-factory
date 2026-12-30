@@ -16,7 +16,6 @@ import {
   SCHEDULE_TIME,
   SCORE,
   SCOREKEEPER,
-  STATUS,
 } from '@Constants/matchUpActionConstants';
 import { ASSIGN_PARTICIPANT } from '@Constants/positionActionConstants';
 import { AD_HOC, WIN_RATIO } from '@Constants/drawDefinitionConstants';
@@ -243,8 +242,6 @@ it('can generate AD_HOC with arbitrary drawSizes and assign positions', () => {
     REFEREE,
     SCHEDULE,
     PENALTY,
-    STATUS,
-    STATUS,
     SCHEDULE_DATE,
     SCHEDULE_TIME,
     CHECK_IN,

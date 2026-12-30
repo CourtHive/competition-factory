@@ -1,8 +1,8 @@
-import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
 import { resultActions } from './resultActions';
+import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { TEAM } from '@Constants/matchUpTypes';
-import { lineResultBlocked, tallyAfterTeamClear, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
+import { lineClearBlocked, tallyAfterTeamClear, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { exitCarriedFrom, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -38,11 +38,7 @@ import {
 } from '@Query/drawDefinition/positionActions/actionPolicyUtils';
 
 // constants, fixtures and types
-import {
-  POLICY_TYPE_MATCHUP_ACTIONS,
-  POLICY_TYPE_POSITION_ACTIONS,
-  POLICY_TYPE_SCORING,
-} from '@Constants/policyConstants';
+import { POLICY_TYPE_MATCHUP_ACTIONS, POLICY_TYPE_POSITION_ACTIONS } from '@Constants/policyConstants';
 import { MatchUpsMap, PolicyDefinitions, TournamentRecords, ResultType } from '@Types/factoryTypes';
 import POLICY_MATCHUP_ACTIONS_DEFAULT from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
 import { ADD_PENALTY, ADD_PENALTY_METHOD } from '@Constants/positionActionConstants';
@@ -68,7 +64,6 @@ import {
 } from '@Constants/matchUpStatusConstants';
 import {
   CANNOT_CHANGE_OUTCOME,
-  RESULTS_DOWNSTREAM,
   INVALID_VALUES,
   MATCHUP_NOT_FOUND,
   MISSING_DRAW_DEFINITION,
@@ -233,19 +228,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
 
   const isDoubleExit = matchUp.matchUpStatus && [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(matchUp.matchUpStatus);
 
-  // Complete calls carry no override. Entry reads the line player
-  // requirement through the draw, before structure policies apply.
-  const requirePlayers =
-    isCollectionMatchUp &&
-    getAppliedPolicies({
-      policyTypes: [POLICY_TYPE_SCORING],
-      tournamentRecord,
-      drawDefinition,
-      event,
-    }).appliedPolicies?.scoring?.requireParticipantsForScoring !== false;
   const standard = addStandardActions({
-    tournamentRecord,
-    requirePlayers,
     event,
     validActions,
     withheldActions,
@@ -373,31 +356,7 @@ function automaticTeam(context: Parameters<typeof winnerFromLines>[0]) {
   return isMatchUpEventType(TEAM)(context.matchUp.matchUpType) && winnerFromLines(context);
 }
 
-function bothParticipantsAssigned(
-  matchUp: MatchUp,
-  inContextMatchUp?: HydratedMatchUp,
-  positionAssignments?: PositionAssignment[],
-) {
-  const hasParticipants = matchUp.sides?.filter((s) => s?.participantId).length === 2;
-
-  const participantAssignedDrawPositions = positionAssignments
-    ?.filter((assignment: PositionAssignment) => assignment.participantId)
-    .map((assignment: PositionAssignment) => assignment.drawPosition);
-
-  // A line gets its players from the team line-ups, even when no draw positions exist.
-  const playersAssigned =
-    inContextMatchUp?.sides?.length === 2 &&
-    inContextMatchUp.sides.every(({ participantId: pid }: HydratedSide) => pid);
-  const positionsAssigned =
-    inContextMatchUp?.drawPositions?.length === 2 &&
-    inContextMatchUp.drawPositions.every((dp: number) => participantAssignedDrawPositions?.includes(dp));
-
-  return hasParticipants || (playersAssigned && (!!inContextMatchUp.matchUpTieId || positionsAssigned));
-}
-
 function addStandardActions({
-  tournamentRecord,
-  requirePlayers,
   event,
   validActions,
   withheldActions,
@@ -421,8 +380,6 @@ function addStandardActions({
   drawDefinition,
   side,
 }: {
-  tournamentRecord: Tournament;
-  requirePlayers: boolean;
   event?: Event;
   matchUpActionsPolicy: MatchUpActionsPolicy;
   inContextDrawMatchUps?: HydratedMatchUp[];
@@ -462,14 +419,24 @@ function addStandardActions({
   const isInComplete = !isDirectingMatchUpStatus({ matchUpStatus: matchUp.matchUpStatus });
 
   const scoringActive = positionsReadyForResult({ structure, appliedPolicies });
-  const canEnterResult = scoringActive && !carriedExit;
+  const hasParticipants = matchUp.sides?.filter((s) => s?.participantId).length === 2;
+
   // a malformed round link is an error: the matchUp's actions are not offered over it
   const targets = getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId });
   if (targets.error) return decorateResult({ result: targets, stack: 'matchUpActions' });
   const { targetData, activeDownstream } = targets;
 
-  const readyToScore =
-    bothParticipantsAssigned(matchUp, inContextMatchUp, positionAssignments) && !(isDoubleExit && activeDownstream);
+  const participantAssignedDrawPositions = positionAssignments
+    ?.filter((assignment: PositionAssignment) => assignment.participantId)
+    .map((assignment: PositionAssignment) => assignment.drawPosition);
+
+  const matchUpDrawPositionsAreAssigned =
+    inContextMatchUp?.drawPositions?.length === 2 &&
+    inContextMatchUp.drawPositions.every((dp: number) => participantAssignedDrawPositions?.includes(dp)) &&
+    inContextMatchUp?.sides?.length === 2 &&
+    inContextMatchUp.sides.every(({ participantId: pid }: HydratedSide) => pid);
+
+  const readyToScore = (matchUpDrawPositionsAreAssigned || hasParticipants) && !(isDoubleExit && activeDownstream);
 
   if (isInComplete) {
     validActions.push({ payload: { drawId, matchUpId, schedule: {} }, method: SCHEDULE_ITEMS_METHOD, type: SCHEDULE });
@@ -495,7 +462,7 @@ function addStandardActions({
 
   if (isInComplete && readyToScore) validActions.push({ type: STATUS });
 
-  if (canEnterResult && readyToScore && !automaticTeam({ matchUp, structure, drawDefinition, event })) {
+  if (scoringActive && readyToScore && !carriedExit && !automaticTeam({ matchUp, structure, drawDefinition, event })) {
     validActions.push({
       info: 'set outcome and winningSide',
       method: SCORE_METHOD,
@@ -514,6 +481,22 @@ function addStandardActions({
       },
     });
   }
+
+  validActions.push(
+    ...resultActions({
+      carriedExit,
+      matchUp,
+      inContextMatchUp,
+      inContextDrawMatchUps,
+      matchUpsMap,
+      drawId,
+      drawDefinition,
+      structure,
+      event,
+      scoringActive,
+      policyActions,
+    }),
+  );
 
   // CLEAR_SCORE — the affordance for REMOVING an outcome, which SCORE cannot express.
   //
@@ -536,14 +519,8 @@ function addStandardActions({
     score: { scoreStringSide1: '', scoreStringSide2: '' },
     winningSide: undefined,
   } as const;
-  const dualId = isCollectionMatchUp && inContextMatchUp?.matchUpTieId;
-  const { scoringTargets, clearTargets } = resultTargets(
-    targets,
-    drawDefinition,
-    inContextDrawMatchUps,
-    matchUpId,
-    dualId,
-  );
+  const dualId = isCollectionMatchUp && hasOutcomeToRemove && inContextMatchUp?.matchUpTieId;
+  const clearTargets = targetsForClear(targets, drawDefinition, inContextDrawMatchUps, dualId || matchUpId);
   if (clearTargets.error) return decorateResult({ result: clearTargets, stack: 'matchUpActions' });
   const held = heldClear({
     isLine: !!dualId,
@@ -556,28 +533,7 @@ function addStandardActions({
     matchUp,
     event,
   });
-  validActions.push(
-    ...resultActions({
-      tournamentRecord,
-      drawDefinition,
-      event,
-      structure,
-      matchUpsMap,
-      inContextDrawMatchUps,
-      matchUp,
-      inContextMatchUp,
-      drawId,
-      matchUpId,
-      targets: scoringTargets,
-      clearTargets,
-      policyActions,
-      carriedExit,
-      scoringActive,
-      requirePlayers,
-    }),
-  );
-
-  const clearable = hasOutcomeToRemove && !carriedExit;
+  const clearable = scoringActive && hasOutcomeToRemove && !carriedExit;
   if (clearable && held) withheldActions.push(withheldClear(held));
   else if (clearable) {
     validActions.push({
@@ -601,7 +557,7 @@ function addStandardActions({
   // change WALKOVER <-> DEFAULTED and its reason, or clear it (CLEAR_SCORE); once they arrive it is a decided
   // walkover like any other. `recorded` names what stands, so a form can start from it.
   const loneExit =
-    canEnterResult && !isCollectionMatchUp
+    scoringActive && !isCollectionMatchUp && !carriedExit
       ? exitBeforeTheOpponentArrives({ inContextMatchUp, structure, drawDefinition, hasOutcomeToRemove })
       : undefined;
   if (loneExit) {
@@ -648,21 +604,13 @@ function heldClear({
   targetData,
   clearTargets,
   ...params
-}: Omit<Parameters<typeof lineResultBlocked>[0], 'targetData'> & {
+}: Omit<Parameters<typeof lineClearBlocked>[0], 'targetData'> & {
   targetData: ReturnType<typeof getTargetsDownstream>['targetData'];
   clearTargets: ReturnType<typeof getTargetsDownstream>;
   isLine: boolean;
 }): ClearRefusal | undefined {
   const { activeDownstream, blockingMatchUpId, targetData: clearTarget } = clearTargets;
-  const lineHeld = isLine && !!activeDownstream && lineResultBlocked({ ...params, targetData: clearTarget });
-  // A later line can have an entered result before either team arrives.
-  // Entry checks the pending team match and each decided line separately.
-  if (
-    blockingMatchUpId &&
-    !clearTarget?.matchUp?.winningSide &&
-    (isLine ? lineHeld : params.matchUp.tieMatchUps?.length)
-  )
-    return { error: RESULTS_DOWNSTREAM, context: { blockingMatchUpId } };
+  const lineHeld = isLine && !!activeDownstream && lineClearBlocked({ ...params, targetData: clearTarget });
   const team = !isLine && activeDownstream && params.matchUp.winningSide && clearTarget?.matchUp;
   const remainingWinner = team ? tallyAfterTeamClear({ ...params, matchUp: team })?.projectedWinningSide : undefined;
   // Keeping the winner leaves its path intact. The loser can still lose a
@@ -697,22 +645,18 @@ const withheldClear = ({ error, context }: ClearRefusal): WithheldAction => ({
   type: CLEAR_SCORE,
 });
 
-// Lines follow their team's links. A clear can withdraw a carried exit,
-// and a line played further on can hold a team in place before it wins.
-function resultTargets(
+// Reuse the scoring walk when nothing further on is active. Otherwise ask as a clear does: it can withdraw an exit the
+// source sent on, and it names the result that holds it.
+function targetsForClear(
   targets: ReturnType<typeof getTargetsDownstream>,
   drawDefinition: DrawDefinition,
   inContextDrawMatchUps: HydratedMatchUp[] | undefined,
   matchUpId: string,
-  dualId?: string | false,
 ) {
-  const walk = { inContextDrawMatchUps, drawDefinition, matchUpId: dualId || matchUpId };
-  const scoringTargets = dualId ? getTargetsDownstream(walk) : targets;
-  const source = scoringTargets.targetData?.matchUp;
-  const reuse = !scoringTargets.activeDownstream && source?.matchUpId === walk.matchUpId && !source.tieMatchUps;
-  const clearTargets =
-    scoringTargets.error || reuse ? scoringTargets : getTargetsDownstream({ ...walk, clearing: true });
-  return { scoringTargets, clearTargets };
+  const source = targets.targetData?.matchUp;
+  // a line played further on holds a team match's clear while its score can still change
+  if (!targets.activeDownstream && source?.matchUpId === matchUpId && !source.tieMatchUps) return targets;
+  return getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId, clearing: true });
 }
 
 type LoneExit = {

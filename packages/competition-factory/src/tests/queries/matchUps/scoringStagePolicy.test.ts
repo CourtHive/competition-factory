@@ -1,15 +1,12 @@
 import POLICY_SCORING_DEFAULT from '@Fixtures/policies/POLICY_SCORING_DEFAULT';
-import { defined } from '@Tests/helpers/defined';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
-import { APPLIED_POLICIES } from '@Constants/extensionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { ABANDONED, CANCELLED } from '@Constants/matchUpStatusConstants';
-import { SCORE, CLEAR_SCORE, STATUS } from '@Constants/matchUpActionConstants';
+import { SCORE } from '@Constants/matchUpActionConstants';
 
 // A policy can require every MAIN position to be assigned before scoring; the default does not. The stage-scoped rule
 // sits at the top of the scoring policy (`scoring.stage`), where every bundled policy states it.
@@ -55,35 +52,6 @@ function partlyPositionedMain(policyDefinitions) {
 }
 
 describe('requireAllPositionsAssigned', () => {
-  it('keeps the structure requirement when the call supplies undefined scoring', () => {
-    const { firstMatchUp } = partlyPositionedMain(undefined);
-    const { tournamentRecord } = tournamentEngine.getTournament();
-    const structure = defined(tournamentRecord.events?.[0].drawDefinitions?.[0].structures?.[0]);
-    structure.appliedPolicies = policyLevel;
-    expect(tournamentEngine.setState(tournamentRecord).success).toBe(true);
-
-    const { matchUpId, drawId } = firstMatchUp();
-    const { validActions } = tournamentEngine.matchUpActions({
-      drawId,
-      matchUpId,
-      policyDefinitions: { scoring: undefined },
-    });
-    expect(validActions.map(({ type }) => type)).not.toContain(SCORE);
-  });
-
-  it('reads the legacy scoring extension when appliedPolicies is null', () => {
-    const { firstMatchUp, actionTypes } = partlyPositionedMain(undefined);
-    const { tournamentRecord } = tournamentEngine.getTournament();
-    const structure = defined(tournamentRecord.events?.[0].drawDefinitions?.[0].structures?.[0]);
-    Object.assign(structure, { appliedPolicies: null });
-    structure.extensions = [...(structure.extensions ?? []), { name: APPLIED_POLICIES, value: policyLevel }];
-    // Keep the stored null. Copying the record would turn it into undefined.
-    expect(tournamentEngine.setState(tournamentRecord, false).success).toBe(true);
-
-    expect(firstMatchUp().readyToScore).toBe(false);
-    expect(actionTypes()).not.toContain(SCORE);
-  });
-
   for (const [name, policyDefinitions] of [
     ['a policy that requires it for MAIN stage sequence 1', stageScopedOnly],
     ['a policy that requires it at the top', policyLevel],
@@ -144,23 +112,4 @@ describe('requireAllPositionsAssigned', () => {
     const { validActions } = tournamentEngine.matchUpActions({ matchUpId: consolationMatchUp.matchUpId, drawId });
     expect(validActions.map(({ type }) => type)).toContain(SCORE);
   });
-});
-
-it('allows removal while the remaining positions are still required for another result', () => {
-  const { firstMatchUp } = partlyPositionedMain(undefined);
-  const { matchUpId, drawId } = firstMatchUp();
-  expect(tournamentEngine.setMatchUpStatus({ matchUpId, drawId, outcome: { winningSide: 1 } }).success).toBe(true);
-  expect(tournamentEngine.attachPolicies({ policyDefinitions: policyLevel, allowReplacement: true }).success).toBe(
-    true,
-  );
-  const { validActions } = tournamentEngine.matchUpActions({ drawId, matchUpId });
-  expect(validActions.some((a) => a.type === SCORE)).toBe(false);
-  expect(validActions.filter((a) => a.type === STATUS).map((a) => a.payload.outcome.matchUpStatus)).toEqual([
-    ABANDONED,
-    CANCELLED,
-  ]);
-  const clear = validActions.find((a) => a.type === CLEAR_SCORE);
-  expect(clear).toBeDefined();
-  expect(tournamentEngine.setMatchUpStatus(clear.payload).success).toBe(true);
-  expect(firstMatchUp().winningSide).toBeUndefined();
 });

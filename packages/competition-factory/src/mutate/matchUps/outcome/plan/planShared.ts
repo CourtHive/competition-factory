@@ -1,4 +1,3 @@
-import { indexed } from '@Query/matchUp/enteredFrom';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -162,7 +161,8 @@ export const sideOf = (matchUp: HydratedMatchUp | undefined, drawPosition?: numb
   return sideNumber === 1 || sideNumber === 2 ? sideNumber : undefined;
 };
 
-export { indexed } from '@Query/matchUp/enteredFrom';
+export const indexed = (view: OutcomeView, matchUpId?: string) =>
+  view.inContextDrawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
 
 /**
  * The stored winner's drawPosition stands in a LATER round than the next matchUp, which is not decided (no winner, no
@@ -855,4 +855,12 @@ export function deciderSeats(view: OutcomeView, write: MatchUpWrite, direction?:
   return { winner: seat, loserDrawPosition: other, decider: direction.decider };
 }
 
-export { propagatesSingleExit } from '@Query/matchUp/repeatedCarry';
+/** the call writes a single exit that v1 would carry across a loser link (`directLoser`'s `validExitToPropagate`) */
+export function propagatesSingleExit({ matchUpStatus, flags }: OutcomeRequest): boolean {
+  if (!flags.propagateExitStatus) return false;
+  return (
+    matchUpStatus === WALKOVER ||
+    matchUpStatus === DEFAULTED ||
+    (matchUpStatus === RETIRED && flags.propagateRetirementAsExit)
+  );
+}
