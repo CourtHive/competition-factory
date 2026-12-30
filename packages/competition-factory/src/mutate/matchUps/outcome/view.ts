@@ -2064,18 +2064,13 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
 
   // Only the submitted clear substitutes the result earned on the lines.
   // A temporary clear inside a correction must remain a bare clear.
-  const releasedExit = resultAfterClear(
-    request,
-    inContextMatchUp,
-    { drawDefinition, matchUpsMap, structure, event },
-    submitted,
-  );
+  const teamContext = { drawDefinition, matchUpsMap, structure, event };
+  const releasedExit = resultAfterClear(request, inContextMatchUp, teamContext, submitted);
   let dualProjection: OutcomeView['dualProjection'];
   if (isTeam && request.flags.enableAutoCalc) {
-    dualProjection = projectTeamOutcome(
-      { matchUp: matchUp as HydratedMatchUp, drawDefinition, matchUpsMap, structure, event },
-      request,
-    );
+    dualProjection = projectTeamOutcome({ matchUp: matchUp as HydratedMatchUp, ...teamContext }, request);
+    if (!releasedExit && dualProjection.score)
+      dualProjection.onClear = resultAfterClear(request, inContextMatchUp, teamContext, submitted, dualProjection);
   }
 
   return {
@@ -2548,6 +2543,7 @@ function resultAfterClear(
   dualMatchUp: HydratedMatchUp | undefined,
   context: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'>,
   submitted: boolean,
+  projection?: OutcomeView['dualProjection'],
 ): OutcomeView['releasedExit'] {
   if (
     !submitted ||
@@ -2558,8 +2554,10 @@ function resultAfterClear(
   )
     return;
   const { structure } = context;
-  const tally = tallyAfterTeamClear({ ...context, matchUp: dualMatchUp });
-  if (!tally?.score) return;
+  // When the clear restores automatic scoring, the standing lines count
+  // even if the previous decision was entered by hand.
+  const tally = projection ?? tallyAfterTeamClear({ ...context, matchUp: dualMatchUp });
+  if (!tally?.score || tally.missingTeams) return;
   const matchUpStatus = projectedDualStatus({
     dualMatchUp,
     structure,
