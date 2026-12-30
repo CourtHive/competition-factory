@@ -289,8 +289,8 @@ tournamentEngine.attachPolicies({
 ### Limit the Governed Actions to Scheduling
 
 ```ts
-// Of the governed actions, offer only date and time scheduling: no referee, scorekeeper, check-in, start/end or
-// penalty. SCHEDULE, SCORE and STATUS are not governed and are still offered.
+// Offer date and time scheduling. Omit complete STATUS and EXIT entries.
+// The general SCHEDULE, SCORE and STATUS forms remain available where applicable.
 const schedulingPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
     policyName: 'Scheduling',
@@ -414,8 +414,8 @@ const clubTeamPolicy = {
 ### Live Scoring Only
 
 ```ts
-// Live scoring: penalties and start/end times; no referee, scorekeeper or check-in.
-// SCORE and STATUS (and SCHEDULE) are not governed: they are offered whatever this list says.
+// Include complete STATUS entries, penalties and start/end times.
+// Add EXIT to include team and line exits. The general forms remain available.
 const liveScoringPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
     policyName: 'Live Scoring',
@@ -438,8 +438,8 @@ const liveScoringPolicy = {
 
 ### No "View Only" Policy
 
-A matchUp actions policy cannot make a matchUp read-only: `enabledActions: []` enables every governed action, and
-SCHEDULE, SCORE and STATUS are offered under any policy. To prevent changes, use a
+An empty `enabledActions` list enables every governed action. Even a restricted list leaves the general
+SCHEDULE, SCORE and STATUS forms available where applicable. To prevent changes, use a
 [mutation lock](/docs/concepts/mutation-locks).
 
 ---
@@ -562,7 +562,7 @@ MatchUp actions availability depends on matchUp state:
 
 **Available Actions (no participants assigned yet):**
 
-- When policy permits, two `STATUS` actions supply complete calls to record `ABANDONED` or `CANCELLED`. These calls can still be offered while the draw requires more positions to be filled.
+- When policy permits, two `STATUS` actions supply complete calls to record `ABANDONED` or `CANCELLED`. These calls can still be offered while the draw requires more positions to be filled. On a team line under a manual winner, the player requirement still applies.
 - `SCHEDULE`, `SCHEDULE_DATE`, `SCHEDULE_TIME` - Set court/date/time
 - `REFEREE` - Assign referee
 
@@ -611,6 +611,8 @@ recorded, it is removed with `CLEAR_SCORE`.
 **Available Actions:**
 
 - `SCORE` - Modify score (unless restricted)
+- `CLEAR_SCORE` - Remove an eligible result even if other draw positions still need to be filled.
+- A team exit can keep the same winner and still change eligibility for the consolation draw. The engine withholds that exit when a later result depends on eligibility.
 - `PENALTY` - Add penalties
 - `REFEREE`, `SCHEDULE_DATE`, `SCHEDULE_TIME`, `START`, `END` - correct the date, time, official and recorded times
   (no clear, lock, check-in or scorekeeper)
@@ -1086,8 +1088,10 @@ expect(validActions.map((a) => a.type)).toEqual(
 ### Scenario 3: Completed MatchUp
 
 ```ts
-// MatchUp already has score and winningSide
-const completed = matchUps.find((m) => m.drawId === drawId && m.winningSide);
+// In this singles draw, the first match has finished and the next round has yet to start.
+const completed = matchUps.find(
+  (m) => m.drawId === drawId && m.roundNumber === 1 && m.roundPosition === 1 && m.winningSide,
+);
 const { validActions } = tournamentEngine.matchUpActions({ matchUpId: completed.matchUpId, drawId });
 expect(validActions.map((a) => a.type)).toEqual([
   'REFEREE',

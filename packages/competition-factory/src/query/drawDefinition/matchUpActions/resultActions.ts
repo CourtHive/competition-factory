@@ -1,5 +1,6 @@
 import type { OvertimeScoreContext } from '@Types/scoring/types';
 import { decidesLevelTeamMatch, linePlayersReady } from '@Query/matchUp/resultEligibility';
+import { feedEligibilityChange } from '@Query/matchUp/feedEligibilityGuard';
 import { lineResultBlocked, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
@@ -33,6 +34,7 @@ import { TEAM } from '@Constants/matchUpTypes';
 
 type ResultContext = {
   targets: ReturnType<typeof getTargetsDownstream>;
+  clearTargets: ReturnType<typeof getTargetsDownstream>;
   inContextDrawMatchUps?: HydratedMatchUp[];
   inContextMatchUp?: HydratedMatchUp;
   carriedExit: boolean;
@@ -68,32 +70,41 @@ export function resultActions(context: ResultContext): MatchUpAction[] {
 
   function offer(type: string, outcome: OfferedOutcome) {
     if (!isAvailableAction({ action: type, policyActions: context.policyActions })) return;
-    if (targets.activeDownstream) {
-      if (line) {
-        if (lineResultBlocked({ ...context, targetData: targets.targetData, outcome })) return;
-      } else if (!outcome.winningSide || outcome.winningSide !== matchUp.winningSide) return;
+    if (line) {
+      // A played line can hold the team in its next match before that match has a winner.
+      if (
+        (targets.activeDownstream || context.clearTargets.activeDownstream) &&
+        lineResultBlocked({ ...context, targetData: targets.targetData, outcome })
+      )
+        return;
+    } else {
+      const changesWinner = matchUp.winningSide && outcome.winningSide && outcome.winningSide !== matchUp.winningSide;
+      const downstream = changesWinner ? context.clearTargets : targets;
+      if (downstream.activeDownstream && (!outcome.winningSide || outcome.winningSide !== matchUp.winningSide)) return;
+      if (matchUp.winningSide && outcome.winningSide && feedEligibilityChange({ ...context, ...outcome })) return;
     }
     actions.push({ type, method: SCORE_METHOD, payload: { drawId, matchUpId, outcome } });
   }
 
-  offer(STATUS, { matchUpStatus: ABANDONED });
-  offer(STATUS, { matchUpStatus: CANCELLED });
+  // Under a manual winner the line's own score is removed. Entry
+  // checks its players even for a called-off status in that case.
+  const players = current.sides?.filter((side) => side.participantId).length ?? 0;
+  const adHoc = line && isAdHoc({ structure: context.structure });
+  const manualWinner = line && dual?.winningSide && !winnerFromLines({ ...context, matchUp: dual });
+  if (!manualWinner || linePlayersReady(players, context.requirePlayers, adHoc)) {
+    offer(STATUS, { matchUpStatus: ABANDONED });
+    offer(STATUS, { matchUpStatus: CANCELLED });
+  }
   if (!context.scoringActive) return actions;
 
   if (line) {
     const winners = [1, 2].filter((winningSide) => !lineWinnerSeatEmpty({ dualMatchUp: dual, winningSide }));
     if (!winners.length) return actions;
-    const players = current.sides?.filter((side) => side.participantId).length ?? 0;
-    const requirePlayers = context.requirePlayers && !!dual && winnerFromLines({ ...context, matchUp: dual });
     for (const matchUpStatus of [WALKOVER, DEFAULTED] as const) {
-      if (!linePlayersReady(players, requirePlayers, isAdHoc({ structure: context.structure }), matchUpStatus))
-        continue;
+      if (!linePlayersReady(players, context.requirePlayers, adHoc, matchUpStatus)) continue;
       for (const winningSide of winners) offer(EXIT, { matchUpStatus, winningSide });
     }
-  } else if (
-    isMatchUpEventType(TEAM)(matchUp.matchUpType) &&
-    current.sides?.filter((side) => side.participantId).length === 2
-  ) {
+  } else if (isMatchUpEventType(TEAM)(matchUp.matchUpType) && players === 2) {
     offerTeamResults(context, offer);
   }
   return actions;
