@@ -4,6 +4,8 @@ import { resolveParticipantTemplate } from './participantPrivacy';
 import { plainParticipantMap } from './getParticipantMap';
 import { getParticipantEntries } from '@Query/participants/getParticipantEntries';
 import { filterParticipants } from '@Query/participants/filterParticipants';
+import { withPublishedSeedingScales } from '@Query/publishing/publishedSeedingScales';
+import { getPublishedEvent } from '@Query/publishing/getPublishedEventView';
 import { getParticipantMap } from '@Query/participants/getParticipantMap';
 import type { AttributeFilterTemplate } from '@Types/policyShapes';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -70,6 +72,12 @@ type GetParticipantsArgs = {
   withISO2?: boolean;
   withIOC?: boolean;
 };
+/** the record with only its published events, each with only what is published of its draws and flights */
+function publishedRecordView(tournamentRecord: Tournament): Tournament {
+  const events = (tournamentRecord.events ?? []).flatMap((event) => getPublishedEvent({ event }) ?? []);
+  return { ...tournamentRecord, events };
+}
+
 export function getParticipants(params: GetParticipantsArgs): {
   eventsPublishStatuses?: EventsPublishStatuses;
   participantIdsWithConflicts?: string[];
@@ -91,7 +99,6 @@ export function getParticipants(params: GetParticipantsArgs): {
     convertExtensions,
     policyDefinitions,
     withScheduleItems,
-    tournamentRecord,
     scheduleAnalysis,
     withSignInStatus,
     withTeamMatchUps,
@@ -113,14 +120,28 @@ export function getParticipants(params: GetParticipantsArgs): {
 
   const stack = 'getParticipants';
 
-  if (!tournamentRecord) return decorateResult({ stack, result: { error: MISSING_TOURNAMENT_RECORD } });
+  if (!params.tournamentRecord) return decorateResult({ stack, result: { error: MISSING_TOURNAMENT_RECORD } });
+
+  // In the published view a participant is read without the seeding of an event or draw whose seeding is not
+  // published: the scale item would name the event and tell the seed.
+  const tournamentRecord = usePublishState
+    ? withPublishedSeedingScales(params.tournamentRecord)
+    : params.tournamentRecord;
+
+  // In the published view a filter reads entries and positions from published events and what is published of
+  // their draws alone, so whom it keeps tells nothing of the others.
+  const filters = usePublishState && Object.keys(participantFilters).length > 0;
+  const filterRecord = filters ? publishedRecordView(tournamentRecord) : tournamentRecord;
 
   // when the map is not returned, only the participants the filters can keep are built (with their groupings); the
   // filters below still decide, so what is returned is what building the whole pool returned
   const preFilter = canPreFilter(params);
   const mapResult = getParticipantMap({
     tournamentRecord: preFilter
-      ? { ...tournamentRecord, participants: getPreFilteredParticipants({ participantFilters, tournamentRecord }) }
+      ? {
+          ...tournamentRecord,
+          participants: getPreFilteredParticipants({ participantFilters, tournamentRecord: filterRecord }),
+        }
       : tournamentRecord,
     convertExtensions,
     withSignInStatus,
@@ -213,8 +234,8 @@ export function getParticipants(params: GetParticipantsArgs): {
   // filter must be last so attributes can be used for reporting & etc.
   const filteredParticipants = filterParticipants({
     participants: processedParticipants,
+    tournamentRecord: filterRecord,
     participantFilters,
-    tournamentRecord,
   });
 
   if (withIndividualParticipants) {
