@@ -1,0 +1,2878 @@
+{
+  "tournamentName": "Stats Fail",
+  "startDate": "2026-09-12",
+  "endDate": "2026-09-19",
+  "isMock": true,
+  "tournamentId": "ee3489cd-93ec-47ec-bc9f-0354bffafd86",
+  "factory": {
+    "createdVersion": "8.8.0",
+    "version": "8.8.0",
+    "timeStamp": 1798621115135,
+    "defaultsHash": "c17d3e0aeedc0d18"
+  },
+  "participants": [
+    {
+      "participantId": "c0d92dff-a330-4bb7-adee-0838d757a415",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Shannon Jeffers",
+      "person": {
+        "personId": "32973134-0012-4d51-a461-eab45b093093",
+        "addresses": [
+          {
+            "postalCode": "05594",
+            "state": "SA",
+            "city": "Springfield",
+            "countryCode": "NIC"
+          }
+        ],
+        "standardFamilyName": "Jeffers",
+        "standardGivenName": "Shannon",
+        "nationalityCode": "NIC",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 1
+          }
+        ],
+        "sex": "MALE"
+      },
+      "timeItems": [
+        {
+          "itemValue": 1,
+          "itemDate": "2026-09-12",
+          "createdAt": "2026-12-30T08:58:34.984Z",
+          "itemType": "SCALE.SEEDING.SINGLES.Generated SINGLES"
+        }
+      ]
+    },
+    {
+      "participantId": "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Barda Bukowski",
+      "person": {
+        "personId": "8206ac38-acd7-4390-b0d9-d36c5bba49fd",
+        "addresses": [
+          {
+            "postalCode": "73193",
+            "state": "GL",
+            "city": "Inverness",
+            "countryCode": "RWA"
+          }
+        ],
+        "standardFamilyName": "Bukowski",
+        "standardGivenName": "Barda",
+        "nationalityCode": "RWA",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 2
+          }
+        ],
+        "sex": "MALE"
+      },
+      "timeItems": [
+        {
+          "itemValue": 2,
+          "itemDate": "2026-09-12",
+          "createdAt": "2026-12-30T08:58:34.984Z",
+          "itemType": "SCALE.SEEDING.SINGLES.Generated SINGLES"
+        }
+      ]
+    },
+    {
+      "participantId": "be179a2e-c6b5-4730-ad72-3f493c4c553f",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Mustapha Deckard",
+      "person": {
+        "personId": "043f9ffe-41db-43c5-98d5-accbeba4cca6",
+        "addresses": [
+          {
+            "postalCode": "76840",
+            "state": "FN",
+            "city": "Pseudopolis",
+            "countryCode": "SYC"
+          }
+        ],
+        "standardFamilyName": "Deckard",
+        "standardGivenName": "Mustapha",
+        "nationalityCode": "SYC",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 3
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "09401340-d588-4d97-a326-0a180a3d9fba",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Johann Ripley",
+      "person": {
+        "personId": "59614eea-6781-4772-84a6-53a81e166fca",
+        "addresses": [
+          {
+            "postalCode": "79852",
+            "state": "KS",
+            "city": "Lys",
+            "countryCode": "GBR"
+          }
+        ],
+        "standardFamilyName": "Ripley",
+        "standardGivenName": "Johann",
+        "nationalityCode": "GBR",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 4
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "97b9a97f-2f10-4fa9-be5d-cafeca4a080a",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Lilith Diamond",
+      "person": {
+        "personId": "602e784d-fa36-421e-bfb7-607d20e30a9d",
+        "addresses": [
+          {
+            "postalCode": "01820",
+            "state": "OS",
+            "city": "Damanhur",
+            "countryCode": "TUV"
+          }
+        ],
+        "standardFamilyName": "Diamond",
+        "standardGivenName": "Lilith",
+        "nationalityCode": "TUV",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 5
+          }
+        ],
+        "sex": "FEMALE"
+      }
+    },
+    {
+      "participantId": "880d75c2-c2b9-4b27-8422-591d75134d71",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Frito Ampleforth",
+      "person": {
+        "personId": "38e39b14-9b46-45e9-b5a5-1602fcc7a56f",
+        "addresses": [
+          {
+            "postalCode": "64281",
+            "state": "NV",
+            "city": "Hadleyburg",
+            "countryCode": "IRN"
+          }
+        ],
+        "standardFamilyName": "Ampleforth",
+        "standardGivenName": "Frito",
+        "nationalityCode": "IRN",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 6
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "c2739c4d-481a-40cc-938f-00c97583b9da",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Meg Fukuoka",
+      "person": {
+        "personId": "4c9a4f10-bc84-4931-8d9b-288e09168b27",
+        "addresses": [
+          {
+            "postalCode": "27791",
+            "state": "SY",
+            "city": "Zion",
+            "countryCode": "TKM"
+          }
+        ],
+        "standardFamilyName": "Fukuoka",
+        "standardGivenName": "Meg",
+        "nationalityCode": "TKM",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 7
+          }
+        ],
+        "sex": "FEMALE"
+      }
+    },
+    {
+      "participantId": "961b354a-c063-49a4-b394-d8d7c2e1cabd",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Evelyn Fulcher",
+      "person": {
+        "personId": "a37ef4c3-669c-4b87-a08c-511034b5fb54",
+        "addresses": [
+          {
+            "postalCode": "25646",
+            "state": "MR",
+            "city": "New New York",
+            "countryCode": "MRT"
+          }
+        ],
+        "standardFamilyName": "Fulcher",
+        "standardGivenName": "Evelyn",
+        "nationalityCode": "MRT",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 8
+          }
+        ],
+        "sex": "FEMALE"
+      }
+    },
+    {
+      "participantId": "6133f3a1-e46d-4f6f-a566-a99bcf6c12d2",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Lief Waschuk",
+      "person": {
+        "personId": "0ceb7a24-089c-45e0-83e5-2572348f474e",
+        "addresses": [
+          {
+            "postalCode": "13032",
+            "state": "BI",
+            "city": "Rivendell",
+            "countryCode": "CRI"
+          }
+        ],
+        "standardFamilyName": "Waschuk",
+        "standardGivenName": "Lief",
+        "nationalityCode": "CRI",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 9
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "4ff6bae9-133b-4328-a13d-a7cd3b0b194b",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Ada Rumfoord",
+      "person": {
+        "personId": "dc407f7c-7c03-434f-8e35-16165aaca4e5",
+        "addresses": [
+          {
+            "postalCode": "45014",
+            "state": "BO",
+            "city": "Castle Rock",
+            "countryCode": "DNK"
+          }
+        ],
+        "standardFamilyName": "Rumfoord",
+        "standardGivenName": "Ada",
+        "nationalityCode": "DNK",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 10
+          }
+        ],
+        "sex": "FEMALE"
+      }
+    },
+    {
+      "participantId": "2c522f50-6e07-4fb7-aaf8-9974e23deb46",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "George Fuller",
+      "person": {
+        "personId": "2c3fb2cf-639d-4ce0-a8ac-d70460941449",
+        "addresses": [
+          {
+            "postalCode": "13672",
+            "state": "GT",
+            "city": "Atlantis",
+            "countryCode": "POL"
+          }
+        ],
+        "standardFamilyName": "Fuller",
+        "standardGivenName": "George",
+        "nationalityCode": "POL",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 11
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "02dafd60-da12-44b0-873d-bed840b55548",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Pierre Crowne",
+      "person": {
+        "personId": "9f3436da-c965-43dd-b0ee-3950f8ba7a9b",
+        "addresses": [
+          {
+            "postalCode": "19302",
+            "state": "EP",
+            "city": "Chronopolis",
+            "countryCode": "PRT"
+          }
+        ],
+        "standardFamilyName": "Crowne",
+        "standardGivenName": "Pierre",
+        "nationalityCode": "PRT",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 12
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "6d364a91-6a4a-49d2-8c20-400d9908fc31",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Helmholtz Bonaparte",
+      "person": {
+        "personId": "a78a5503-d5ff-4458-b47a-56535a5d84be",
+        "addresses": [
+          {
+            "postalCode": "06640",
+            "state": "CH",
+            "city": "Nimbin",
+            "countryCode": "NIC"
+          }
+        ],
+        "standardFamilyName": "Bonaparte",
+        "standardGivenName": "Helmholtz",
+        "nationalityCode": "NIC",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 13
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "b0108aca-9cb3-4823-af30-4e14a6f6efc7",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Winston Postman",
+      "person": {
+        "personId": "9dd20555-5761-4ec2-8777-d215c2e31510",
+        "addresses": [
+          {
+            "postalCode": "73688",
+            "state": "VA",
+            "city": "Diaspar",
+            "countryCode": "VNM"
+          }
+        ],
+        "standardFamilyName": "Postman",
+        "standardGivenName": "Winston",
+        "nationalityCode": "VNM",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 14
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "484377b3-2d73-4640-85fd-2bc4d18be90d",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Ola Swift",
+      "person": {
+        "personId": "afcf83d0-ab58-4bd4-8620-6eb712e85a7a",
+        "addresses": [
+          {
+            "postalCode": "12402",
+            "state": "IL",
+            "city": "Maycomb",
+            "countryCode": "YEM"
+          }
+        ],
+        "standardFamilyName": "Swift",
+        "standardGivenName": "Ola",
+        "nationalityCode": "YEM",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 15
+          }
+        ],
+        "sex": "FEMALE"
+      }
+    },
+    {
+      "participantId": "21954565-f9d3-48cb-aa62-4ad157e757e5",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Robinson Barrington",
+      "person": {
+        "personId": "28b4fae2-6e69-449e-9bc5-e74491981860",
+        "addresses": [
+          {
+            "postalCode": "51384",
+            "state": "LT",
+            "city": "Miyake-jima",
+            "countryCode": "GNQ"
+          }
+        ],
+        "standardFamilyName": "Barrington",
+        "standardGivenName": "Robinson",
+        "nationalityCode": "GNQ",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 16
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "dc502755-a7a5-44c2-8e14-291fc9ef55ca",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Rick Humperdinck",
+      "person": {
+        "personId": "6e8c7968-983d-4785-a503-06488dbac965",
+        "addresses": [
+          {
+            "postalCode": "10646",
+            "state": "GU",
+            "city": "Xanadu",
+            "countryCode": "TLS"
+          }
+        ],
+        "standardFamilyName": "Humperdinck",
+        "standardGivenName": "Rick",
+        "nationalityCode": "TLS",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 17
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "280eb5fb-eeff-4965-8ed1-b38caf8f00e0",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Bill Midgely",
+      "person": {
+        "personId": "068d2be9-feff-4792-8a43-df77eb566b9f",
+        "addresses": [
+          {
+            "postalCode": "87823",
+            "state": "ZK",
+            "city": "Yonwood",
+            "countryCode": "CHE"
+          }
+        ],
+        "standardFamilyName": "Midgely",
+        "standardGivenName": "Bill",
+        "nationalityCode": "CHE",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 18
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "b7f3623e-5ae1-4d98-91c9-358a329fc566",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Jasmine Stewart",
+      "person": {
+        "personId": "ded29c8f-f3d4-4cb8-b246-6991d3407aee",
+        "addresses": [
+          {
+            "postalCode": "75368",
+            "state": "BZ",
+            "city": "Shangri-La",
+            "countryCode": "ABW"
+          }
+        ],
+        "standardFamilyName": "Stewart",
+        "standardGivenName": "Jasmine",
+        "nationalityCode": "ABW",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 19
+          }
+        ],
+        "sex": "FEMALE"
+      }
+    },
+    {
+      "participantId": "c25e5d4e-a33d-48c1-a04a-121efd4ead1b",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Hypatia Perfect",
+      "person": {
+        "personId": "7ab5043f-8575-4a50-9291-02d8af25d27d",
+        "addresses": [
+          {
+            "postalCode": "25896",
+            "state": "WX",
+            "city": "Laputa",
+            "countryCode": "LTU"
+          }
+        ],
+        "standardFamilyName": "Perfect",
+        "standardGivenName": "Hypatia",
+        "nationalityCode": "LTU",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 20
+          }
+        ],
+        "sex": "FEMALE"
+      }
+    },
+    {
+      "participantId": "f3858d97-6803-4288-bd6d-11734f1a984f",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Fezzik Yeats",
+      "person": {
+        "personId": "1c74f36f-42c6-4916-bc1d-0a20c3245d40",
+        "addresses": [
+          {
+            "postalCode": "31933",
+            "state": "WA",
+            "city": "Amber",
+            "countryCode": "FRO"
+          }
+        ],
+        "standardFamilyName": "Yeats",
+        "standardGivenName": "Fezzik",
+        "nationalityCode": "FRO",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 21
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "68860906-c724-471a-814b-21a809931323",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Charles Pevensie",
+      "person": {
+        "personId": "4e9b86c5-b119-45d5-a983-bd77f5a7920c",
+        "addresses": [
+          {
+            "postalCode": "40271",
+            "state": "BA",
+            "city": "Coober Pedy",
+            "countryCode": "KHM"
+          }
+        ],
+        "standardFamilyName": "Pevensie",
+        "standardGivenName": "Charles",
+        "nationalityCode": "KHM",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 22
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "55ea92c8-fc00-4062-b683-21859f273cbf",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "Barry Brockovich",
+      "person": {
+        "personId": "1e8b5c0f-9e92-4500-b94c-4d7a99dc30d4",
+        "addresses": [
+          {
+            "postalCode": "33645",
+            "state": "HO",
+            "city": "Hallstatt",
+            "countryCode": "MSR"
+          }
+        ],
+        "standardFamilyName": "Brockovich",
+        "standardGivenName": "Barry",
+        "nationalityCode": "MSR",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 23
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "fa2bde8f-8dd0-4afe-9e80-8488a658c3b8",
+      "participantRole": "COMPETITOR",
+      "participantType": "INDIVIDUAL",
+      "participantName": "August Faulkner",
+      "person": {
+        "personId": "cf4a6d6f-0b1a-4b1f-b8ca-eb8b11d6f147",
+        "addresses": [
+          {
+            "postalCode": "47356",
+            "state": "KA",
+            "city": "Braavos",
+            "countryCode": "UGA"
+          }
+        ],
+        "standardFamilyName": "Faulkner",
+        "standardGivenName": "August",
+        "nationalityCode": "UGA",
+        "extensions": [
+          {
+            "name": "regionCode",
+            "value": 24
+          }
+        ],
+        "sex": "MALE"
+      }
+    },
+    {
+      "participantId": "492fbcbc-eddb-4b03-bd58-1c0fda5e0af8",
+      "participantName": "Jeffers/Bukowski",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["c0d92dff-a330-4bb7-adee-0838d757a415", "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2"],
+      "participantType": "PAIR",
+      "timeItems": [
+        {
+          "itemValue": 1,
+          "itemDate": "2026-09-12",
+          "createdAt": "2026-12-30T08:58:34.984Z",
+          "itemType": "SCALE.SEEDING.DOUBLES.Generated DOUBLES"
+        }
+      ]
+    },
+    {
+      "participantId": "46bb8252-90f6-4f65-9bfd-1891a764c5db",
+      "participantName": "Deckard/Ripley",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["be179a2e-c6b5-4730-ad72-3f493c4c553f", "09401340-d588-4d97-a326-0a180a3d9fba"],
+      "participantType": "PAIR"
+    },
+    {
+      "participantId": "b1034d78-9430-49d9-9970-6775cba6bb5c",
+      "participantName": "Diamond/Ampleforth",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["97b9a97f-2f10-4fa9-be5d-cafeca4a080a", "880d75c2-c2b9-4b27-8422-591d75134d71"],
+      "participantType": "PAIR"
+    },
+    {
+      "participantId": "9dca0a91-c5d0-4599-ab01-bb1f9239e1bc",
+      "participantName": "Fukuoka/Fulcher",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["c2739c4d-481a-40cc-938f-00c97583b9da", "961b354a-c063-49a4-b394-d8d7c2e1cabd"],
+      "participantType": "PAIR"
+    },
+    {
+      "participantId": "7afd3aec-08e6-43c6-a889-6ec1a50ea46c",
+      "participantName": "Waschuk/Rumfoord",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["6133f3a1-e46d-4f6f-a566-a99bcf6c12d2", "4ff6bae9-133b-4328-a13d-a7cd3b0b194b"],
+      "participantType": "PAIR"
+    },
+    {
+      "participantId": "fe51fc30-27b7-4b8b-a4a4-68b3547bb5c3",
+      "participantName": "Fuller/Crowne",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["2c522f50-6e07-4fb7-aaf8-9974e23deb46", "02dafd60-da12-44b0-873d-bed840b55548"],
+      "participantType": "PAIR"
+    },
+    {
+      "participantId": "d2ca4791-e156-407d-b75c-641f1bf8c8bb",
+      "participantName": "Bonaparte/Postman",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["6d364a91-6a4a-49d2-8c20-400d9908fc31", "b0108aca-9cb3-4823-af30-4e14a6f6efc7"],
+      "participantType": "PAIR"
+    },
+    {
+      "participantId": "e7805f7a-8ebb-4f0f-bc00-eebdd6d961e7",
+      "participantName": "Swift/Barrington",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["484377b3-2d73-4640-85fd-2bc4d18be90d", "21954565-f9d3-48cb-aa62-4ad157e757e5"],
+      "participantType": "PAIR"
+    },
+    {
+      "participantId": "baed5327-1d22-49ea-bb42-8708769063d7",
+      "participantName": "Humperdinck/Midgely",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["dc502755-a7a5-44c2-8e14-291fc9ef55ca", "280eb5fb-eeff-4965-8ed1-b38caf8f00e0"],
+      "participantType": "PAIR"
+    },
+    {
+      "participantId": "907650a0-e72a-4d21-a747-c8c29fd61c1a",
+      "participantName": "Stewart/Perfect",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["b7f3623e-5ae1-4d98-91c9-358a329fc566", "c25e5d4e-a33d-48c1-a04a-121efd4ead1b"],
+      "participantType": "PAIR"
+    },
+    {
+      "participantId": "497acd54-1959-4b04-b326-3a1fb4b9413c",
+      "participantName": "Yeats/Pevensie",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["f3858d97-6803-4288-bd6d-11734f1a984f", "68860906-c724-471a-814b-21a809931323"],
+      "participantType": "PAIR"
+    },
+    {
+      "participantId": "e7d12240-f352-421b-bf8a-4b5caa64768d",
+      "participantName": "Brockovich/Faulkner",
+      "participantRole": "COMPETITOR",
+      "individualParticipantIds": ["55ea92c8-fc00-4062-b683-21859f273cbf", "fa2bde8f-8dd0-4afe-9e80-8488a658c3b8"],
+      "participantType": "PAIR"
+    }
+  ],
+  "events": [
+    {
+      "eventType": "SINGLES",
+      "drawDefinitions": [
+        {
+          "drawName": "First Match Loser Consolation",
+          "drawId": "fmlc",
+          "structures": [
+            {
+              "structureId": "0c77b7a7-19b0-49a1-8418-1ddb27c3d33d",
+              "finishingPosition": "ROUND_OUTCOME",
+              "seedAssignments": [
+                {
+                  "participantId": "c0d92dff-a330-4bb7-adee-0838d757a415",
+                  "seedNumber": 1,
+                  "seedValue": 1
+                },
+                {
+                  "participantId": "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2",
+                  "seedNumber": 2,
+                  "seedValue": 2
+                }
+              ],
+              "stageSequence": 1,
+              "structureName": "Main",
+              "matchUpType": "SINGLES",
+              "stage": "MAIN",
+              "matchUps": [
+                {
+                  "drawPositions": [1, 2],
+                  "matchUpStatus": "COMPLETED",
+                  "matchUpId": "5bbe10d0-21f5-48a5-a1ef-b643d2824e89",
+                  "roundPosition": 1,
+                  "roundNumber": 1,
+                  "isMock": true,
+                  "finishingRound": 3,
+                  "finishingPositionRange": {
+                    "loser": [5, 8],
+                    "winner": [1, 4]
+                  },
+                  "winnerMatchUpId": "2394e77b-c2f4-40e1-949e-0a148a32d738",
+                  "loserMatchUpId": "e1b85370-b2e2-4ff5-9e94-1b6598ccafae",
+                  "updatedAt": "2026-12-30T08:58:35.047Z",
+                  "schedule": {
+                    "scheduledDate": "2026-09-12",
+                    "scheduledTime": "08:00",
+                    "scoredTime": "2026-12-30T08:58:35.047Z"
+                  },
+                  "score": {
+                    "sets": [
+                      {
+                        "side1Score": 6,
+                        "side2Score": 1,
+                        "winningSide": 1,
+                        "setNumber": 1
+                      },
+                      {
+                        "side1Score": 6,
+                        "side2Score": 2,
+                        "winningSide": 1,
+                        "setNumber": 2
+                      }
+                    ],
+                    "scoreStringSide1": "6-1 6-2",
+                    "scoreStringSide2": "1-6 2-6"
+                  },
+                  "winningSide": 1
+                },
+                {
+                  "drawPositions": [3, 4],
+                  "matchUpStatus": "COMPLETED",
+                  "matchUpId": "1ce021de-d1b1-4510-af49-a985fb5fafc5",
+                  "roundPosition": 2,
+                  "roundNumber": 1,
+                  "isMock": true,
+                  "finishingRound": 3,
+                  "finishingPositionRange": {
+                    "loser": [5, 8],
+                    "winner": [1, 4]
+                  },
+                  "winnerMatchUpId": "2394e77b-c2f4-40e1-949e-0a148a32d738",
+                  "loserMatchUpId": "e1b85370-b2e2-4ff5-9e94-1b6598ccafae",
+                  "updatedAt": "2026-12-30T08:58:35.067Z",
+                  "schedule": {
+                    "scheduledDate": "2026-09-12",
+                    "scheduledTime": "09:00",
+                    "scoredTime": "2026-12-30T08:58:35.067Z"
+                  },
+                  "score": {
+                    "sets": [
+                      {
+                        "side1Score": 1,
+                        "side2Score": 6,
+                        "winningSide": 2,
+                        "setNumber": 1
+                      },
+                      {
+                        "side1Score": 2,
+                        "side2Score": 6,
+                        "winningSide": 2,
+                        "setNumber": 2
+                      }
+                    ],
+                    "scoreStringSide1": "1-6 2-6",
+                    "scoreStringSide2": "6-1 6-2"
+                  },
+                  "winningSide": 2
+                },
+                {
+                  "drawPositions": [5, 6],
+                  "matchUpStatus": "COMPLETED",
+                  "matchUpId": "cd586d95-1bb1-4cf5-bbdf-329f1915717b",
+                  "roundPosition": 3,
+                  "roundNumber": 1,
+                  "isMock": true,
+                  "finishingRound": 3,
+                  "finishingPositionRange": {
+                    "loser": [5, 8],
+                    "winner": [1, 4]
+                  },
+                  "winnerMatchUpId": "3c7c50fa-7d14-45b3-9744-64aea960496e",
+                  "loserMatchUpId": "4f9fa401-79bf-419d-9110-a79cd49dabe1",
+                  "updatedAt": "2026-12-30T08:58:35.072Z",
+                  "score": {
+                    "sets": [
+                      {
+                        "side1Score": 6,
+                        "side2Score": 1,
+                        "winningSide": 1,
+                        "setNumber": 1
+                      },
+                      {
+                        "side1Score": 6,
+                        "side2Score": 2,
+                        "winningSide": 1,
+                        "setNumber": 2
+                      }
+                    ],
+                    "scoreStringSide1": "6-1 6-2",
+                    "scoreStringSide2": "1-6 2-6"
+                  },
+                  "winningSide": 1,
+                  "schedule": {
+                    "scoredTime": "2026-12-30T08:58:35.072Z"
+                  }
+                },
+                {
+                  "drawPositions": [7, 8],
+                  "matchUpStatus": "TO_BE_PLAYED",
+                  "matchUpId": "1f148446-30b8-4ffd-b887-8b389948cb81",
+                  "roundPosition": 4,
+                  "roundNumber": 1,
+                  "isMock": true,
+                  "finishingRound": 3,
+                  "finishingPositionRange": {
+                    "loser": [5, 8],
+                    "winner": [1, 4]
+                  },
+                  "winnerMatchUpId": "3c7c50fa-7d14-45b3-9744-64aea960496e",
+                  "loserMatchUpId": "4f9fa401-79bf-419d-9110-a79cd49dabe1",
+                  "updatedAt": "2026-12-30T08:58:35.036Z",
+                  "schedule": {
+                    "scheduledDate": "2026-09-12",
+                    "scheduledTime": "11:00"
+                  }
+                },
+                {
+                  "drawPositions": [1, 4],
+                  "matchUpStatus": "TO_BE_PLAYED",
+                  "matchUpId": "2394e77b-c2f4-40e1-949e-0a148a32d738",
+                  "roundPosition": 1,
+                  "roundNumber": 2,
+                  "isMock": true,
+                  "finishingRound": 2,
+                  "finishingPositionRange": {
+                    "loser": [3, 8],
+                    "winner": [1, 2]
+                  },
+                  "winnerMatchUpId": "dc010e30-bec1-4c0f-893b-02b9663681b5",
+                  "loserMatchUpId": "a170a508-7845-4f95-861a-5875ef66842a",
+                  "updatedAt": "2026-12-30T08:58:35.067Z",
+                  "schedule": {
+                    "scheduledDate": "2026-09-12",
+                    "scheduledTime": "14:00"
+                  }
+                },
+                {
+                  "drawPositions": [5],
+                  "matchUpStatus": "TO_BE_PLAYED",
+                  "matchUpId": "3c7c50fa-7d14-45b3-9744-64aea960496e",
+                  "roundPosition": 2,
+                  "roundNumber": 2,
+                  "isMock": true,
+                  "finishingRound": 2,
+                  "finishingPositionRange": {
+                    "loser": [3, 8],
+                    "winner": [1, 2]
+                  },
+                  "winnerMatchUpId": "dc010e30-bec1-4c0f-893b-02b9663681b5",
+                  "loserMatchUpId": "c9409293-2b60-4ede-80af-dff91a80a26d",
+                  "updatedAt": "2026-12-30T08:58:35.072Z",
+                  "schedule": {
+                    "scheduledDate": "2026-09-12",
+                    "scheduledTime": "15:00"
+                  }
+                },
+                {
+                  "drawPositions": [],
+                  "matchUpStatus": "TO_BE_PLAYED",
+                  "matchUpId": "dc010e30-bec1-4c0f-893b-02b9663681b5",
+                  "roundPosition": 1,
+                  "roundNumber": 3,
+                  "isMock": true,
+                  "finishingRound": 1,
+                  "finishingPositionRange": {
+                    "loser": [2, 2],
+                    "winner": [1, 1]
+                  },
+                  "updatedAt": "2026-12-30T08:58:34.984Z"
+                }
+              ],
+              "positionAssignments": [
+                {
+                  "drawPosition": 1,
+                  "participantId": "c0d92dff-a330-4bb7-adee-0838d757a415"
+                },
+                {
+                  "drawPosition": 2,
+                  "participantId": "09401340-d588-4d97-a326-0a180a3d9fba"
+                },
+                {
+                  "drawPosition": 3,
+                  "participantId": "97b9a97f-2f10-4fa9-be5d-cafeca4a080a"
+                },
+                {
+                  "drawPosition": 4,
+                  "participantId": "880d75c2-c2b9-4b27-8422-591d75134d71"
+                },
+                {
+                  "drawPosition": 5,
+                  "participantId": "be179a2e-c6b5-4730-ad72-3f493c4c553f"
+                },
+                {
+                  "drawPosition": 6,
+                  "participantId": "961b354a-c063-49a4-b394-d8d7c2e1cabd"
+                },
+                {
+                  "drawPosition": 7,
+                  "participantId": "c2739c4d-481a-40cc-938f-00c97583b9da"
+                },
+                {
+                  "drawPosition": 8,
+                  "participantId": "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2"
+                }
+              ],
+              "updatedAt": "2026-12-30T08:58:35.072Z",
+              "seedLimit": 2
+            },
+            {
+              "structureId": "d61d6e93-f603-4f7b-bf57-6d081b34c608",
+              "finishingPosition": "ROUND_OUTCOME",
+              "seedAssignments": [],
+              "stageSequence": 1,
+              "structureName": "Consolation",
+              "matchUpType": "SINGLES",
+              "stage": "CONSOLATION",
+              "matchUps": [
+                {
+                  "drawPositions": [3, 4],
+                  "matchUpStatus": "TO_BE_PLAYED",
+                  "matchUpId": "e1b85370-b2e2-4ff5-9e94-1b6598ccafae",
+                  "roundPosition": 1,
+                  "roundNumber": 1,
+                  "isMock": true,
+                  "finishingRound": 3,
+                  "finishingPositionRange": {
+                    "loser": [7, 8],
+                    "winner": [3, 6]
+                  },
+                  "winnerMatchUpId": "a170a508-7845-4f95-861a-5875ef66842a",
+                  "updatedAt": "2026-12-30T08:58:35.036Z",
+                  "schedule": {
+                    "scheduledDate": "2026-09-12",
+                    "scheduledTime": "12:00"
+                  }
+                },
+                {
+                  "drawPositions": [5, 6],
+                  "matchUpStatus": "TO_BE_PLAYED",
+                  "matchUpId": "4f9fa401-79bf-419d-9110-a79cd49dabe1",
+                  "roundPosition": 2,
+                  "roundNumber": 1,
+                  "isMock": true,
+                  "finishingRound": 3,
+                  "finishingPositionRange": {
+                    "loser": [7, 8],
+                    "winner": [3, 6]
+                  },
+                  "winnerMatchUpId": "c9409293-2b60-4ede-80af-dff91a80a26d",
+                  "updatedAt": "2026-12-30T08:58:34.984Z"
+                },
+                {
+                  "drawPositions": [1],
+                  "roundPosition": 1,
+                  "matchUpStatus": "BYE",
+                  "roundNumber": 2,
+                  "matchUpId": "a170a508-7845-4f95-861a-5875ef66842a",
+                  "isMock": true,
+                  "finishingRound": 2,
+                  "finishingPositionRange": {
+                    "loser": [7, 8],
+                    "winner": [5, 6]
+                  },
+                  "winnerMatchUpId": "525e532e-df34-4203-9e10-98797aa59b65",
+                  "updatedAt": "2026-12-30T08:58:35.067Z",
+                  "schedule": {
+                    "scheduledDate": "2026-09-12",
+                    "scheduledTime": "17:00"
+                  }
+                },
+                {
+                  "drawPositions": [2],
+                  "roundPosition": 2,
+                  "matchUpStatus": "TO_BE_PLAYED",
+                  "roundNumber": 2,
+                  "matchUpId": "c9409293-2b60-4ede-80af-dff91a80a26d",
+                  "isMock": true,
+                  "finishingRound": 2,
+                  "finishingPositionRange": {
+                    "loser": [7, 8],
+                    "winner": [5, 6]
+                  },
+                  "winnerMatchUpId": "525e532e-df34-4203-9e10-98797aa59b65",
+                  "updatedAt": "2026-12-30T08:58:34.984Z"
+                },
+                {
+                  "drawPositions": [],
+                  "matchUpStatus": "TO_BE_PLAYED",
+                  "matchUpId": "525e532e-df34-4203-9e10-98797aa59b65",
+                  "roundPosition": 1,
+                  "roundNumber": 3,
+                  "isMock": true,
+                  "finishingRound": 1,
+                  "finishingPositionRange": {
+                    "loser": [6, 6],
+                    "winner": [5, 5]
+                  },
+                  "updatedAt": "2026-12-30T08:58:34.984Z"
+                }
+              ],
+              "positionAssignments": [
+                {
+                  "drawPosition": 1,
+                  "bye": true,
+                  "byeFromPropagation": true
+                },
+                {
+                  "drawPosition": 2
+                },
+                {
+                  "drawPosition": 3,
+                  "participantId": "09401340-d588-4d97-a326-0a180a3d9fba"
+                },
+                {
+                  "drawPosition": 4,
+                  "participantId": "97b9a97f-2f10-4fa9-be5d-cafeca4a080a"
+                },
+                {
+                  "drawPosition": 5,
+                  "participantId": "961b354a-c063-49a4-b394-d8d7c2e1cabd"
+                },
+                {
+                  "drawPosition": 6
+                }
+              ],
+              "updatedAt": "2026-12-30T08:58:35.072Z"
+            }
+          ],
+          "entries": [
+            {
+              "participantId": "c0d92dff-a330-4bb7-adee-0838d757a415",
+              "entryPosition": 1,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2",
+              "entryPosition": 2,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "be179a2e-c6b5-4730-ad72-3f493c4c553f",
+              "entryPosition": 3,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "09401340-d588-4d97-a326-0a180a3d9fba",
+              "entryPosition": 4,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "97b9a97f-2f10-4fa9-be5d-cafeca4a080a",
+              "entryPosition": 5,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "880d75c2-c2b9-4b27-8422-591d75134d71",
+              "entryPosition": 6,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "c2739c4d-481a-40cc-938f-00c97583b9da",
+              "entryPosition": 7,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "961b354a-c063-49a4-b394-d8d7c2e1cabd",
+              "entryPosition": 8,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            }
+          ],
+          "links": [
+            {
+              "linkType": "LOSER",
+              "source": {
+                "roundNumber": 1,
+                "structureId": "0c77b7a7-19b0-49a1-8418-1ddb27c3d33d"
+              },
+              "target": {
+                "feedProfile": "TOP_DOWN",
+                "roundNumber": 1,
+                "structureId": "d61d6e93-f603-4f7b-bf57-6d081b34c608"
+              }
+            },
+            {
+              "linkType": "LOSER",
+              "source": {
+                "roundNumber": 2,
+                "structureId": "0c77b7a7-19b0-49a1-8418-1ddb27c3d33d"
+              },
+              "target": {
+                "feedProfile": "TOP_DOWN",
+                "roundNumber": 2,
+                "structureId": "d61d6e93-f603-4f7b-bf57-6d081b34c608"
+              },
+              "linkCondition": "FIRST_MATCHUP"
+            }
+          ],
+          "drawType": "FIRST_MATCH_LOSER_CONSOLATION",
+          "matchUpFormat": "SET3-S:6/TB7",
+          "updatedAt": "2026-12-30T08:58:35.072Z",
+          "matchUpType": "SINGLES",
+          "extensions": [],
+          "appliedPolicies": {
+            "seeding": {
+              "validSeedPositions": {
+                "ignore": true
+              },
+              "duplicateSeedNumbers": true,
+              "drawSizeProgression": true,
+              "seedingProfile": {
+                "drawTypes": {
+                  "ROUND_ROBIN_WITH_PLAYOFF": {
+                    "positioning": "WATERFALL"
+                  },
+                  "ROUND_ROBIN": {
+                    "positioning": "WATERFALL"
+                  }
+                },
+                "positioning": "SEPARATE"
+              },
+              "policyName": "USTA SEEDING",
+              "seedsCountThresholds": [
+                {
+                  "drawSize": 4,
+                  "minimumParticipantCount": 3,
+                  "seedsCount": 2
+                },
+                {
+                  "drawSize": 16,
+                  "minimumParticipantCount": 12,
+                  "seedsCount": 4
+                },
+                {
+                  "drawSize": 32,
+                  "minimumParticipantCount": 24,
+                  "seedsCount": 8
+                },
+                {
+                  "drawSize": 64,
+                  "minimumParticipantCount": 48,
+                  "seedsCount": 16
+                },
+                {
+                  "drawSize": 128,
+                  "minimumParticipantCount": 96,
+                  "seedsCount": 32
+                },
+                {
+                  "drawSize": 256,
+                  "minimumParticipantCount": 192,
+                  "seedsCount": 64
+                }
+              ]
+            }
+          },
+          "drawOrder": 1,
+          "factory": {
+            "version": "8.8.0",
+            "timeStamp": 1798621115072
+          }
+        }
+      ],
+      "entries": [
+        {
+          "participantId": "c0d92dff-a330-4bb7-adee-0838d757a415",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 1
+        },
+        {
+          "participantId": "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 2
+        },
+        {
+          "participantId": "be179a2e-c6b5-4730-ad72-3f493c4c553f",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 3
+        },
+        {
+          "participantId": "09401340-d588-4d97-a326-0a180a3d9fba",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 4
+        },
+        {
+          "participantId": "97b9a97f-2f10-4fa9-be5d-cafeca4a080a",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 5
+        },
+        {
+          "participantId": "880d75c2-c2b9-4b27-8422-591d75134d71",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 6
+        },
+        {
+          "participantId": "c2739c4d-481a-40cc-938f-00c97583b9da",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 7
+        },
+        {
+          "participantId": "961b354a-c063-49a4-b394-d8d7c2e1cabd",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 8
+        }
+      ],
+      "startDate": "2026-09-12",
+      "endDate": "2026-09-19",
+      "eventName": "Generated SINGLES",
+      "eventId": "singles",
+      "flightProfile": {
+        "flights": [
+          {
+            "manuallyAdded": true,
+            "flightNumber": 1,
+            "drawEntries": [
+              {
+                "participantId": "c0d92dff-a330-4bb7-adee-0838d757a415",
+                "entryPosition": 1,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2",
+                "entryPosition": 2,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "be179a2e-c6b5-4730-ad72-3f493c4c553f",
+                "entryPosition": 3,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "09401340-d588-4d97-a326-0a180a3d9fba",
+                "entryPosition": 4,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "97b9a97f-2f10-4fa9-be5d-cafeca4a080a",
+                "entryPosition": 5,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "880d75c2-c2b9-4b27-8422-591d75134d71",
+                "entryPosition": 6,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "c2739c4d-481a-40cc-938f-00c97583b9da",
+                "entryPosition": 7,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "961b354a-c063-49a4-b394-d8d7c2e1cabd",
+                "entryPosition": 8,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              }
+            ],
+            "drawName": "First Match Loser Consolation",
+            "drawId": "fmlc"
+          }
+        ]
+      },
+      "timeItems": [
+        {
+          "itemValue": {
+            "PUBLIC": {
+              "drawDetails": {
+                "fmlc": {
+                  "publishingDetail": {
+                    "published": true
+                  },
+                  "structureDetails": {
+                    "0c77b7a7-19b0-49a1-8418-1ddb27c3d33d": {
+                      "published": true
+                    }
+                  },
+                  "stageDetails": {}
+                }
+              }
+            }
+          },
+          "itemType": "PUBLISH.STATUS",
+          "createdAt": "2026-12-30T08:58:35.134Z"
+        }
+      ]
+    },
+    {
+      "eventType": "DOUBLES",
+      "drawDefinitions": [
+        {
+          "drawName": "Single Elimination",
+          "drawId": "pairs",
+          "structures": [
+            {
+              "structureId": "pairs-s-0",
+              "finishingPosition": "ROUND_OUTCOME",
+              "seedAssignments": [
+                {
+                  "participantId": "492fbcbc-eddb-4b03-bd58-1c0fda5e0af8",
+                  "seedNumber": 1,
+                  "seedValue": 1
+                }
+              ],
+              "stageSequence": 1,
+              "structureName": "Main",
+              "matchUpType": "DOUBLES",
+              "stage": "MAIN",
+              "matchUps": [
+                {
+                  "drawPositions": [1, 2],
+                  "matchUpStatus": "COMPLETED",
+                  "matchUpId": "df6a1442-a355-43a8-85e5-aa700f9f769d",
+                  "roundPosition": 1,
+                  "roundNumber": 1,
+                  "isMock": true,
+                  "finishingRound": 2,
+                  "finishingPositionRange": {
+                    "loser": [3, 4],
+                    "winner": [1, 2]
+                  },
+                  "winnerMatchUpId": "7e500af3-285e-4af4-a3d5-27d9300c44d0",
+                  "updatedAt": "2026-12-30T08:58:35.076Z",
+                  "schedule": {
+                    "scheduledDate": "2026-09-12",
+                    "scheduledTime": "10:00",
+                    "scoredTime": "2026-12-30T08:58:35.076Z"
+                  },
+                  "score": {
+                    "sets": [
+                      {
+                        "side1Score": 6,
+                        "side2Score": 1,
+                        "winningSide": 1,
+                        "setNumber": 1
+                      },
+                      {
+                        "side1Score": 6,
+                        "side2Score": 2,
+                        "winningSide": 1,
+                        "setNumber": 2
+                      }
+                    ],
+                    "scoreStringSide1": "6-1 6-2",
+                    "scoreStringSide2": "1-6 2-6"
+                  },
+                  "winningSide": 1
+                },
+                {
+                  "drawPositions": [3, 4],
+                  "matchUpStatus": "COMPLETED",
+                  "matchUpId": "cfb44594-2251-4374-ac91-0ebf1302dd50",
+                  "roundPosition": 2,
+                  "roundNumber": 1,
+                  "isMock": true,
+                  "finishingRound": 2,
+                  "finishingPositionRange": {
+                    "loser": [3, 4],
+                    "winner": [1, 2]
+                  },
+                  "winnerMatchUpId": "7e500af3-285e-4af4-a3d5-27d9300c44d0",
+                  "updatedAt": "2026-12-30T08:58:35.079Z",
+                  "schedule": {
+                    "scheduledDate": "2026-09-12",
+                    "scheduledTime": "11:00",
+                    "scoredTime": "2026-12-30T08:58:35.079Z"
+                  },
+                  "score": {
+                    "sets": [
+                      {
+                        "side1Score": 1,
+                        "side2Score": 6,
+                        "winningSide": 2,
+                        "setNumber": 1
+                      },
+                      {
+                        "side1Score": 2,
+                        "side2Score": 6,
+                        "winningSide": 2,
+                        "setNumber": 2
+                      }
+                    ],
+                    "scoreStringSide1": "1-6 2-6",
+                    "scoreStringSide2": "6-1 6-2"
+                  },
+                  "winningSide": 2
+                },
+                {
+                  "drawPositions": [1, 4],
+                  "matchUpStatus": "COMPLETED",
+                  "matchUpId": "7e500af3-285e-4af4-a3d5-27d9300c44d0",
+                  "roundPosition": 1,
+                  "roundNumber": 2,
+                  "isMock": true,
+                  "finishingRound": 1,
+                  "finishingPositionRange": {
+                    "loser": [2, 2],
+                    "winner": [1, 1]
+                  },
+                  "updatedAt": "2026-12-30T08:58:35.083Z",
+                  "score": {
+                    "sets": [
+                      {
+                        "side1Score": 6,
+                        "side2Score": 1,
+                        "winningSide": 1,
+                        "setNumber": 1
+                      },
+                      {
+                        "side1Score": 6,
+                        "side2Score": 2,
+                        "winningSide": 1,
+                        "setNumber": 2
+                      }
+                    ],
+                    "scoreStringSide1": "6-1 6-2",
+                    "scoreStringSide2": "1-6 2-6"
+                  },
+                  "winningSide": 1,
+                  "schedule": {
+                    "scoredTime": "2026-12-30T08:58:35.083Z"
+                  }
+                }
+              ],
+              "positionAssignments": [
+                {
+                  "drawPosition": 1,
+                  "participantId": "492fbcbc-eddb-4b03-bd58-1c0fda5e0af8"
+                },
+                {
+                  "drawPosition": 2,
+                  "participantId": "9dca0a91-c5d0-4599-ab01-bb1f9239e1bc"
+                },
+                {
+                  "drawPosition": 3,
+                  "participantId": "b1034d78-9430-49d9-9970-6775cba6bb5c"
+                },
+                {
+                  "drawPosition": 4,
+                  "participantId": "46bb8252-90f6-4f65-9bfd-1891a764c5db"
+                }
+              ],
+              "updatedAt": "2026-12-30T08:58:35.083Z",
+              "seedLimit": 1
+            }
+          ],
+          "entries": [
+            {
+              "participantId": "492fbcbc-eddb-4b03-bd58-1c0fda5e0af8",
+              "entryPosition": 1,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "46bb8252-90f6-4f65-9bfd-1891a764c5db",
+              "entryPosition": 2,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "b1034d78-9430-49d9-9970-6775cba6bb5c",
+              "entryPosition": 3,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "9dca0a91-c5d0-4599-ab01-bb1f9239e1bc",
+              "entryPosition": 4,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            }
+          ],
+          "links": [],
+          "drawType": "SINGLE_ELIMINATION",
+          "matchUpFormat": "SET3-S:6/TB7",
+          "updatedAt": "2026-12-30T08:58:35.083Z",
+          "matchUpType": "DOUBLES",
+          "extensions": [],
+          "appliedPolicies": {
+            "seeding": {
+              "validSeedPositions": {
+                "ignore": true
+              },
+              "duplicateSeedNumbers": true,
+              "drawSizeProgression": true,
+              "seedingProfile": {
+                "drawTypes": {
+                  "ROUND_ROBIN_WITH_PLAYOFF": {
+                    "positioning": "WATERFALL"
+                  },
+                  "ROUND_ROBIN": {
+                    "positioning": "WATERFALL"
+                  }
+                },
+                "positioning": "SEPARATE"
+              },
+              "policyName": "USTA SEEDING",
+              "seedsCountThresholds": [
+                {
+                  "drawSize": 4,
+                  "minimumParticipantCount": 3,
+                  "seedsCount": 2
+                },
+                {
+                  "drawSize": 16,
+                  "minimumParticipantCount": 12,
+                  "seedsCount": 4
+                },
+                {
+                  "drawSize": 32,
+                  "minimumParticipantCount": 24,
+                  "seedsCount": 8
+                },
+                {
+                  "drawSize": 64,
+                  "minimumParticipantCount": 48,
+                  "seedsCount": 16
+                },
+                {
+                  "drawSize": 128,
+                  "minimumParticipantCount": 96,
+                  "seedsCount": 32
+                },
+                {
+                  "drawSize": 256,
+                  "minimumParticipantCount": 192,
+                  "seedsCount": 64
+                }
+              ]
+            }
+          },
+          "drawOrder": 1,
+          "factory": {
+            "version": "8.8.0",
+            "timeStamp": 1798621115083
+          }
+        }
+      ],
+      "entries": [
+        {
+          "participantId": "492fbcbc-eddb-4b03-bd58-1c0fda5e0af8",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 1
+        },
+        {
+          "participantId": "46bb8252-90f6-4f65-9bfd-1891a764c5db",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 2
+        },
+        {
+          "participantId": "b1034d78-9430-49d9-9970-6775cba6bb5c",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 3
+        },
+        {
+          "participantId": "9dca0a91-c5d0-4599-ab01-bb1f9239e1bc",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 4
+        }
+      ],
+      "startDate": "2026-09-12",
+      "endDate": "2026-09-19",
+      "eventName": "Generated DOUBLES",
+      "eventId": "doubles",
+      "flightProfile": {
+        "flights": [
+          {
+            "manuallyAdded": true,
+            "flightNumber": 1,
+            "drawEntries": [
+              {
+                "participantId": "492fbcbc-eddb-4b03-bd58-1c0fda5e0af8",
+                "entryPosition": 1,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "46bb8252-90f6-4f65-9bfd-1891a764c5db",
+                "entryPosition": 2,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "b1034d78-9430-49d9-9970-6775cba6bb5c",
+                "entryPosition": 3,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "9dca0a91-c5d0-4599-ab01-bb1f9239e1bc",
+                "entryPosition": 4,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              }
+            ],
+            "drawName": "Single Elimination",
+            "drawId": "pairs"
+          }
+        ]
+      },
+      "timeItems": [
+        {
+          "itemValue": {
+            "PUBLIC": {
+              "seeding": {
+                "published": true,
+                "drawIds": []
+              }
+            }
+          },
+          "itemType": "PUBLISH.STATUS",
+          "createdAt": "2026-12-30T08:58:35.135Z"
+        }
+      ]
+    },
+    {
+      "eventType": "SINGLES",
+      "drawDefinitions": [
+        {
+          "drawName": "Round Robin With Playoff",
+          "drawId": "rr",
+          "structures": [
+            {
+              "structureId": "36c7876e-99e9-4720-a9ca-40aad3a02c65",
+              "finishingPosition": "WIN_RATIO",
+              "seedAssignments": [],
+              "stageSequence": 1,
+              "structureName": "Main",
+              "structureType": "CONTAINER",
+              "stage": "MAIN",
+              "structures": [
+                {
+                  "structureId": "799df940-1a11-4987-a461-106c35c6ac3c",
+                  "finishingPosition": "WIN_RATIO",
+                  "seedAssignments": [],
+                  "stageSequence": 1,
+                  "structureName": "Group 1",
+                  "structureOrder": 1,
+                  "structureType": "ITEM",
+                  "stage": "MAIN",
+                  "matchUps": [
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [1, 2],
+                      "roundNumber": 1,
+                      "matchUpId": "bb31ffe6-e0cb-44f4-b3c6-6507ca4575ed",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.086Z",
+                      "schedule": {
+                        "scheduledDate": "2026-09-12",
+                        "scheduledTime": "13:00",
+                        "scoredTime": "2026-12-30T08:58:35.086Z"
+                      },
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 6,
+                            "side2Score": 1,
+                            "winningSide": 1,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 6,
+                            "side2Score": 2,
+                            "winningSide": 1,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "6-1 6-2",
+                        "scoreStringSide2": "1-6 2-6"
+                      },
+                      "winningSide": 1
+                    },
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [3, 4],
+                      "roundNumber": 1,
+                      "matchUpId": "4fabd323-e740-4151-a9cc-f6f44fb9b3e8",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.093Z",
+                      "schedule": {
+                        "scheduledDate": "2026-09-12",
+                        "scheduledTime": "14:00",
+                        "scoredTime": "2026-12-30T08:58:35.093Z"
+                      },
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 1,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 2,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "1-6 2-6",
+                        "scoreStringSide2": "6-1 6-2"
+                      },
+                      "winningSide": 2
+                    },
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [1, 3],
+                      "roundNumber": 2,
+                      "matchUpId": "991f5bf3-ac6b-4f3a-b7ad-301820c3df9d",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.098Z",
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 6,
+                            "side2Score": 1,
+                            "winningSide": 1,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 6,
+                            "side2Score": 2,
+                            "winningSide": 1,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "6-1 6-2",
+                        "scoreStringSide2": "1-6 2-6"
+                      },
+                      "winningSide": 1,
+                      "schedule": {
+                        "scoredTime": "2026-12-30T08:58:35.098Z"
+                      }
+                    },
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [2, 4],
+                      "roundNumber": 2,
+                      "matchUpId": "5c08990f-4df2-46b0-8605-9db4f0e38598",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.101Z",
+                      "schedule": {
+                        "scheduledDate": "2026-09-12",
+                        "scheduledTime": "16:00",
+                        "scoredTime": "2026-12-30T08:58:35.101Z"
+                      },
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 1,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 2,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "1-6 2-6",
+                        "scoreStringSide2": "6-1 6-2"
+                      },
+                      "winningSide": 2
+                    },
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [2, 3],
+                      "roundNumber": 3,
+                      "matchUpId": "c479fc25-787c-4188-880f-faeca033f883",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.105Z",
+                      "schedule": {
+                        "scheduledDate": "2026-09-12",
+                        "scheduledTime": "17:00",
+                        "scoredTime": "2026-12-30T08:58:35.105Z"
+                      },
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 6,
+                            "side2Score": 1,
+                            "winningSide": 1,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 6,
+                            "side2Score": 2,
+                            "winningSide": 1,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "6-1 6-2",
+                        "scoreStringSide2": "1-6 2-6"
+                      },
+                      "winningSide": 1
+                    },
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [1, 4],
+                      "roundNumber": 3,
+                      "matchUpId": "45adda3f-9b51-4734-856d-1716e5c8e9f5",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.108Z",
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 1,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 2,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "1-6 2-6",
+                        "scoreStringSide2": "6-1 6-2"
+                      },
+                      "winningSide": 2,
+                      "schedule": {
+                        "scoredTime": "2026-12-30T08:58:35.108Z"
+                      }
+                    }
+                  ],
+                  "positionAssignments": [
+                    {
+                      "drawPosition": 1,
+                      "participantId": "09401340-d588-4d97-a326-0a180a3d9fba",
+                      "tally": {
+                        "allDefaults": 0,
+                        "defaults": 0,
+                        "defeats": ["c0d92dff-a330-4bb7-adee-0838d757a415"],
+                        "gamesLost": 18,
+                        "gamesWon": 27,
+                        "matchUpsCancelled": 0,
+                        "matchUpsDrawn": 0,
+                        "matchUpsLost": 1,
+                        "matchUpsWon": 2,
+                        "pointsLost": 0,
+                        "pointsWon": 0,
+                        "pressureScores": [],
+                        "ratingVariation": [],
+                        "retirements": 0,
+                        "setsLost": 2,
+                        "setsWon": 4,
+                        "tieSinglesWon": 0,
+                        "tieSinglesLost": 0,
+                        "tieDoublesWon": 0,
+                        "tieDoublesLost": 0,
+                        "tieMatchUpsLost": 0,
+                        "tieMatchUpsWon": 0,
+                        "victories": ["961b354a-c063-49a4-b394-d8d7c2e1cabd", "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2"],
+                        "walkovers": 0,
+                        "setsPct": 0.667,
+                        "tieMatchUpsPct": 0,
+                        "matchUpsPct": 0.667,
+                        "gamesPct": 0.6,
+                        "pointsPct": 0,
+                        "setsDiff": 2,
+                        "gamesDiff": 9,
+                        "pointsDiff": 0,
+                        "result": "2/1",
+                        "groupOrder": 2,
+                        "rankOrder": 2,
+                        "GEMscore": 66700000667059995000
+                      }
+                    },
+                    {
+                      "drawPosition": 2,
+                      "participantId": "961b354a-c063-49a4-b394-d8d7c2e1cabd",
+                      "tally": {
+                        "allDefaults": 0,
+                        "defaults": 0,
+                        "defeats": ["09401340-d588-4d97-a326-0a180a3d9fba", "c0d92dff-a330-4bb7-adee-0838d757a415"],
+                        "gamesLost": 27,
+                        "gamesWon": 18,
+                        "matchUpsCancelled": 0,
+                        "matchUpsDrawn": 0,
+                        "matchUpsLost": 2,
+                        "matchUpsWon": 1,
+                        "pointsLost": 0,
+                        "pointsWon": 0,
+                        "pressureScores": [],
+                        "ratingVariation": [],
+                        "retirements": 0,
+                        "setsLost": 4,
+                        "setsWon": 2,
+                        "tieSinglesWon": 0,
+                        "tieSinglesLost": 0,
+                        "tieDoublesWon": 0,
+                        "tieDoublesLost": 0,
+                        "tieMatchUpsLost": 0,
+                        "tieMatchUpsWon": 0,
+                        "victories": ["a47ab55f-634b-42bc-a2fb-4ec7406fa6d2"],
+                        "walkovers": 0,
+                        "setsPct": 0.333,
+                        "tieMatchUpsPct": 0,
+                        "matchUpsPct": 0.333,
+                        "gamesPct": 0.4,
+                        "pointsPct": 0,
+                        "setsDiff": -2,
+                        "gamesDiff": -9,
+                        "pointsDiff": 0,
+                        "result": "1/2",
+                        "groupOrder": 3,
+                        "rankOrder": 3,
+                        "GEMscore": 33300000333040000000
+                      }
+                    },
+                    {
+                      "drawPosition": 3,
+                      "participantId": "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2",
+                      "tally": {
+                        "allDefaults": 0,
+                        "defaults": 0,
+                        "defeats": [
+                          "c0d92dff-a330-4bb7-adee-0838d757a415",
+                          "09401340-d588-4d97-a326-0a180a3d9fba",
+                          "961b354a-c063-49a4-b394-d8d7c2e1cabd"
+                        ],
+                        "gamesLost": 36,
+                        "gamesWon": 9,
+                        "matchUpsCancelled": 0,
+                        "matchUpsDrawn": 0,
+                        "matchUpsLost": 3,
+                        "matchUpsWon": 0,
+                        "pointsLost": 0,
+                        "pointsWon": 0,
+                        "pressureScores": [],
+                        "ratingVariation": [],
+                        "retirements": 0,
+                        "setsLost": 6,
+                        "setsWon": 0,
+                        "tieSinglesWon": 0,
+                        "tieSinglesLost": 0,
+                        "tieDoublesWon": 0,
+                        "tieDoublesLost": 0,
+                        "tieMatchUpsLost": 0,
+                        "tieMatchUpsWon": 0,
+                        "victories": [],
+                        "walkovers": 0,
+                        "setsPct": 0,
+                        "tieMatchUpsPct": 0,
+                        "matchUpsPct": 0,
+                        "gamesPct": 0.2,
+                        "pointsPct": 0,
+                        "setsDiff": -6,
+                        "gamesDiff": -27,
+                        "pointsDiff": 0,
+                        "result": "0/3",
+                        "groupOrder": 4,
+                        "rankOrder": 4,
+                        "GEMscore": 20000000
+                      }
+                    },
+                    {
+                      "drawPosition": 4,
+                      "participantId": "c0d92dff-a330-4bb7-adee-0838d757a415",
+                      "tally": {
+                        "allDefaults": 0,
+                        "defaults": 0,
+                        "defeats": [],
+                        "gamesLost": 9,
+                        "gamesWon": 36,
+                        "matchUpsCancelled": 0,
+                        "matchUpsDrawn": 0,
+                        "matchUpsLost": 0,
+                        "matchUpsWon": 3,
+                        "pointsLost": 0,
+                        "pointsWon": 0,
+                        "pressureScores": [],
+                        "ratingVariation": [],
+                        "retirements": 0,
+                        "setsLost": 0,
+                        "setsWon": 6,
+                        "tieSinglesWon": 0,
+                        "tieSinglesLost": 0,
+                        "tieDoublesWon": 0,
+                        "tieDoublesLost": 0,
+                        "tieMatchUpsLost": 0,
+                        "tieMatchUpsWon": 0,
+                        "victories": [
+                          "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2",
+                          "961b354a-c063-49a4-b394-d8d7c2e1cabd",
+                          "09401340-d588-4d97-a326-0a180a3d9fba"
+                        ],
+                        "walkovers": 0,
+                        "setsPct": 1,
+                        "tieMatchUpsPct": 0,
+                        "matchUpsPct": 1,
+                        "gamesPct": 0.8,
+                        "pointsPct": 0,
+                        "setsDiff": 6,
+                        "gamesDiff": 27,
+                        "pointsDiff": 0,
+                        "result": "3/0",
+                        "groupOrder": 1,
+                        "rankOrder": 1,
+                        "GEMscore": 100000001000080000000
+                      }
+                    }
+                  ],
+                  "updatedAt": "2026-12-30T08:58:35.108Z"
+                },
+                {
+                  "structureId": "f130abd3-e04c-4996-81d9-8f6a7fa1d6de",
+                  "finishingPosition": "WIN_RATIO",
+                  "seedAssignments": [],
+                  "stageSequence": 1,
+                  "structureName": "Group 2",
+                  "structureOrder": 2,
+                  "structureType": "ITEM",
+                  "stage": "MAIN",
+                  "matchUps": [
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [5, 6],
+                      "roundNumber": 1,
+                      "matchUpId": "761fc104-7b39-48f1-b0dd-89daf09b5027",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.111Z",
+                      "schedule": {
+                        "scheduledDate": "2026-09-12",
+                        "scheduledTime": "09:00",
+                        "scoredTime": "2026-12-30T08:58:35.111Z"
+                      },
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 6,
+                            "side2Score": 1,
+                            "winningSide": 1,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 6,
+                            "side2Score": 2,
+                            "winningSide": 1,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "6-1 6-2",
+                        "scoreStringSide2": "1-6 2-6"
+                      },
+                      "winningSide": 1
+                    },
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [7, 8],
+                      "roundNumber": 1,
+                      "matchUpId": "5b3aef8a-d110-40ab-ae88-0f75efd70a62",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.115Z",
+                      "schedule": {
+                        "scheduledDate": "2026-09-12",
+                        "scheduledTime": "10:00",
+                        "scoredTime": "2026-12-30T08:58:35.115Z"
+                      },
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 1,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 2,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "1-6 2-6",
+                        "scoreStringSide2": "6-1 6-2"
+                      },
+                      "winningSide": 2
+                    },
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [5, 7],
+                      "roundNumber": 2,
+                      "matchUpId": "8224ef63-53fd-4c39-b28c-1b9e3459139d",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.118Z",
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 6,
+                            "side2Score": 1,
+                            "winningSide": 1,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 6,
+                            "side2Score": 2,
+                            "winningSide": 1,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "6-1 6-2",
+                        "scoreStringSide2": "1-6 2-6"
+                      },
+                      "winningSide": 1,
+                      "schedule": {
+                        "scoredTime": "2026-12-30T08:58:35.118Z"
+                      }
+                    },
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [6, 8],
+                      "roundNumber": 2,
+                      "matchUpId": "ddcd2ec0-6984-4960-86a3-6715693dd932",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.121Z",
+                      "schedule": {
+                        "scheduledDate": "2026-09-12",
+                        "scheduledTime": "12:00",
+                        "scoredTime": "2026-12-30T08:58:35.121Z"
+                      },
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 1,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 2,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "1-6 2-6",
+                        "scoreStringSide2": "6-1 6-2"
+                      },
+                      "winningSide": 2
+                    },
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [6, 7],
+                      "roundNumber": 3,
+                      "matchUpId": "48fc1c13-cf8a-4180-a2a0-c06c0e393b7a",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.124Z",
+                      "schedule": {
+                        "scheduledDate": "2026-09-12",
+                        "scheduledTime": "13:00",
+                        "scoredTime": "2026-12-30T08:58:35.124Z"
+                      },
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 6,
+                            "side2Score": 1,
+                            "winningSide": 1,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 6,
+                            "side2Score": 2,
+                            "winningSide": 1,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "6-1 6-2",
+                        "scoreStringSide2": "1-6 2-6"
+                      },
+                      "winningSide": 1
+                    },
+                    {
+                      "matchUpStatus": "COMPLETED",
+                      "matchUpType": "SINGLES",
+                      "finishingPositionRange": {
+                        "winner": [1, 8],
+                        "loser": [1, 8]
+                      },
+                      "drawPositions": [5, 8],
+                      "roundNumber": 3,
+                      "matchUpId": "a116d927-72dc-4de0-81a7-f4c5b15b5aa2",
+                      "isMock": true,
+                      "updatedAt": "2026-12-30T08:58:35.126Z",
+                      "score": {
+                        "sets": [
+                          {
+                            "side1Score": 1,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 1
+                          },
+                          {
+                            "side1Score": 2,
+                            "side2Score": 6,
+                            "winningSide": 2,
+                            "setNumber": 2
+                          }
+                        ],
+                        "scoreStringSide1": "1-6 2-6",
+                        "scoreStringSide2": "6-1 6-2"
+                      },
+                      "winningSide": 2,
+                      "schedule": {
+                        "scoredTime": "2026-12-30T08:58:35.126Z"
+                      }
+                    }
+                  ],
+                  "positionAssignments": [
+                    {
+                      "drawPosition": 5,
+                      "participantId": "97b9a97f-2f10-4fa9-be5d-cafeca4a080a",
+                      "tally": {
+                        "allDefaults": 0,
+                        "defaults": 0,
+                        "defeats": ["be179a2e-c6b5-4730-ad72-3f493c4c553f"],
+                        "gamesLost": 18,
+                        "gamesWon": 27,
+                        "matchUpsCancelled": 0,
+                        "matchUpsDrawn": 0,
+                        "matchUpsLost": 1,
+                        "matchUpsWon": 2,
+                        "pointsLost": 0,
+                        "pointsWon": 0,
+                        "pressureScores": [],
+                        "ratingVariation": [],
+                        "retirements": 0,
+                        "setsLost": 2,
+                        "setsWon": 4,
+                        "tieSinglesWon": 0,
+                        "tieSinglesLost": 0,
+                        "tieDoublesWon": 0,
+                        "tieDoublesLost": 0,
+                        "tieMatchUpsLost": 0,
+                        "tieMatchUpsWon": 0,
+                        "victories": ["c2739c4d-481a-40cc-938f-00c97583b9da", "880d75c2-c2b9-4b27-8422-591d75134d71"],
+                        "walkovers": 0,
+                        "setsPct": 0.667,
+                        "tieMatchUpsPct": 0,
+                        "matchUpsPct": 0.667,
+                        "gamesPct": 0.6,
+                        "pointsPct": 0,
+                        "setsDiff": 2,
+                        "gamesDiff": 9,
+                        "pointsDiff": 0,
+                        "result": "2/1",
+                        "groupOrder": 2,
+                        "rankOrder": 2,
+                        "GEMscore": 66700000667059995000
+                      }
+                    },
+                    {
+                      "drawPosition": 6,
+                      "participantId": "c2739c4d-481a-40cc-938f-00c97583b9da",
+                      "tally": {
+                        "allDefaults": 0,
+                        "defaults": 0,
+                        "defeats": ["97b9a97f-2f10-4fa9-be5d-cafeca4a080a", "be179a2e-c6b5-4730-ad72-3f493c4c553f"],
+                        "gamesLost": 27,
+                        "gamesWon": 18,
+                        "matchUpsCancelled": 0,
+                        "matchUpsDrawn": 0,
+                        "matchUpsLost": 2,
+                        "matchUpsWon": 1,
+                        "pointsLost": 0,
+                        "pointsWon": 0,
+                        "pressureScores": [],
+                        "ratingVariation": [],
+                        "retirements": 0,
+                        "setsLost": 4,
+                        "setsWon": 2,
+                        "tieSinglesWon": 0,
+                        "tieSinglesLost": 0,
+                        "tieDoublesWon": 0,
+                        "tieDoublesLost": 0,
+                        "tieMatchUpsLost": 0,
+                        "tieMatchUpsWon": 0,
+                        "victories": ["880d75c2-c2b9-4b27-8422-591d75134d71"],
+                        "walkovers": 0,
+                        "setsPct": 0.333,
+                        "tieMatchUpsPct": 0,
+                        "matchUpsPct": 0.333,
+                        "gamesPct": 0.4,
+                        "pointsPct": 0,
+                        "setsDiff": -2,
+                        "gamesDiff": -9,
+                        "pointsDiff": 0,
+                        "result": "1/2",
+                        "groupOrder": 3,
+                        "rankOrder": 3,
+                        "GEMscore": 33300000333040000000
+                      }
+                    },
+                    {
+                      "drawPosition": 7,
+                      "participantId": "880d75c2-c2b9-4b27-8422-591d75134d71",
+                      "tally": {
+                        "allDefaults": 0,
+                        "defaults": 0,
+                        "defeats": [
+                          "be179a2e-c6b5-4730-ad72-3f493c4c553f",
+                          "97b9a97f-2f10-4fa9-be5d-cafeca4a080a",
+                          "c2739c4d-481a-40cc-938f-00c97583b9da"
+                        ],
+                        "gamesLost": 36,
+                        "gamesWon": 9,
+                        "matchUpsCancelled": 0,
+                        "matchUpsDrawn": 0,
+                        "matchUpsLost": 3,
+                        "matchUpsWon": 0,
+                        "pointsLost": 0,
+                        "pointsWon": 0,
+                        "pressureScores": [],
+                        "ratingVariation": [],
+                        "retirements": 0,
+                        "setsLost": 6,
+                        "setsWon": 0,
+                        "tieSinglesWon": 0,
+                        "tieSinglesLost": 0,
+                        "tieDoublesWon": 0,
+                        "tieDoublesLost": 0,
+                        "tieMatchUpsLost": 0,
+                        "tieMatchUpsWon": 0,
+                        "victories": [],
+                        "walkovers": 0,
+                        "setsPct": 0,
+                        "tieMatchUpsPct": 0,
+                        "matchUpsPct": 0,
+                        "gamesPct": 0.2,
+                        "pointsPct": 0,
+                        "setsDiff": -6,
+                        "gamesDiff": -27,
+                        "pointsDiff": 0,
+                        "result": "0/3",
+                        "groupOrder": 4,
+                        "rankOrder": 4,
+                        "GEMscore": 20000000
+                      }
+                    },
+                    {
+                      "drawPosition": 8,
+                      "participantId": "be179a2e-c6b5-4730-ad72-3f493c4c553f",
+                      "tally": {
+                        "allDefaults": 0,
+                        "defaults": 0,
+                        "defeats": [],
+                        "gamesLost": 9,
+                        "gamesWon": 36,
+                        "matchUpsCancelled": 0,
+                        "matchUpsDrawn": 0,
+                        "matchUpsLost": 0,
+                        "matchUpsWon": 3,
+                        "pointsLost": 0,
+                        "pointsWon": 0,
+                        "pressureScores": [],
+                        "ratingVariation": [],
+                        "retirements": 0,
+                        "setsLost": 0,
+                        "setsWon": 6,
+                        "tieSinglesWon": 0,
+                        "tieSinglesLost": 0,
+                        "tieDoublesWon": 0,
+                        "tieDoublesLost": 0,
+                        "tieMatchUpsLost": 0,
+                        "tieMatchUpsWon": 0,
+                        "victories": [
+                          "880d75c2-c2b9-4b27-8422-591d75134d71",
+                          "c2739c4d-481a-40cc-938f-00c97583b9da",
+                          "97b9a97f-2f10-4fa9-be5d-cafeca4a080a"
+                        ],
+                        "walkovers": 0,
+                        "setsPct": 1,
+                        "tieMatchUpsPct": 0,
+                        "matchUpsPct": 1,
+                        "gamesPct": 0.8,
+                        "pointsPct": 0,
+                        "setsDiff": 6,
+                        "gamesDiff": 27,
+                        "pointsDiff": 0,
+                        "result": "3/0",
+                        "groupOrder": 1,
+                        "rankOrder": 1,
+                        "GEMscore": 100000001000080000000
+                      }
+                    }
+                  ],
+                  "updatedAt": "2026-12-30T08:58:35.126Z"
+                }
+              ],
+              "updatedAt": "2026-12-30T08:58:35.126Z",
+              "seedLimit": 0
+            },
+            {
+              "structureId": "d64b3666-0860-42a9-b78e-fcaf953fcf1a",
+              "finishingPosition": "ROUND_OUTCOME",
+              "seedAssignments": [],
+              "stageSequence": 1,
+              "structureName": "Play Off",
+              "stage": "PLAY_OFF",
+              "matchUps": [
+                {
+                  "drawPositions": [1, 2],
+                  "matchUpStatus": "TO_BE_PLAYED",
+                  "matchUpId": "99c5d6f7-21e2-4c06-9f5d-5ebe0a806334",
+                  "roundPosition": 1,
+                  "roundNumber": 1,
+                  "isMock": true,
+                  "finishingRound": 1,
+                  "finishingPositionRange": {
+                    "loser": [2, 2],
+                    "winner": [1, 1]
+                  },
+                  "updatedAt": "2026-12-30T08:58:34.984Z"
+                }
+              ],
+              "positionAssignments": [
+                {
+                  "drawPosition": 1
+                },
+                {
+                  "drawPosition": 2
+                }
+              ],
+              "updatedAt": "2026-12-30T08:58:35.126Z"
+            }
+          ],
+          "entries": [
+            {
+              "participantId": "c0d92dff-a330-4bb7-adee-0838d757a415",
+              "entryPosition": 1,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2",
+              "entryPosition": 2,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "be179a2e-c6b5-4730-ad72-3f493c4c553f",
+              "entryPosition": 3,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "09401340-d588-4d97-a326-0a180a3d9fba",
+              "entryPosition": 4,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "97b9a97f-2f10-4fa9-be5d-cafeca4a080a",
+              "entryPosition": 5,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "880d75c2-c2b9-4b27-8422-591d75134d71",
+              "entryPosition": 6,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "c2739c4d-481a-40cc-938f-00c97583b9da",
+              "entryPosition": 7,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            },
+            {
+              "participantId": "961b354a-c063-49a4-b394-d8d7c2e1cabd",
+              "entryPosition": 8,
+              "entryStatus": "DIRECT_ACCEPTANCE",
+              "entryStage": "MAIN"
+            }
+          ],
+          "links": [
+            {
+              "linkType": "POSITION",
+              "source": {
+                "structureId": "36c7876e-99e9-4720-a9ca-40aad3a02c65",
+                "finishingPositions": [1]
+              },
+              "target": {
+                "structureId": "d64b3666-0860-42a9-b78e-fcaf953fcf1a",
+                "feedProfile": "DRAW",
+                "roundNumber": 1
+              }
+            }
+          ],
+          "drawType": "ROUND_ROBIN_WITH_PLAYOFF",
+          "matchUpFormat": "SET3-S:6/TB7",
+          "updatedAt": "2026-12-30T08:58:35.126Z",
+          "matchUpType": "SINGLES",
+          "extensions": [],
+          "appliedPolicies": {
+            "seeding": {
+              "validSeedPositions": {
+                "ignore": true
+              },
+              "duplicateSeedNumbers": true,
+              "drawSizeProgression": true,
+              "seedingProfile": {
+                "drawTypes": {
+                  "ROUND_ROBIN_WITH_PLAYOFF": {
+                    "positioning": "WATERFALL"
+                  },
+                  "ROUND_ROBIN": {
+                    "positioning": "WATERFALL"
+                  }
+                },
+                "positioning": "SEPARATE"
+              },
+              "policyName": "USTA SEEDING",
+              "seedsCountThresholds": [
+                {
+                  "drawSize": 4,
+                  "minimumParticipantCount": 3,
+                  "seedsCount": 2
+                },
+                {
+                  "drawSize": 16,
+                  "minimumParticipantCount": 12,
+                  "seedsCount": 4
+                },
+                {
+                  "drawSize": 32,
+                  "minimumParticipantCount": 24,
+                  "seedsCount": 8
+                },
+                {
+                  "drawSize": 64,
+                  "minimumParticipantCount": 48,
+                  "seedsCount": 16
+                },
+                {
+                  "drawSize": 128,
+                  "minimumParticipantCount": 96,
+                  "seedsCount": 32
+                },
+                {
+                  "drawSize": 256,
+                  "minimumParticipantCount": 192,
+                  "seedsCount": 64
+                }
+              ]
+            }
+          },
+          "drawOrder": 1,
+          "factory": {
+            "version": "8.8.0",
+            "timeStamp": 1798621115126
+          }
+        }
+      ],
+      "entries": [
+        {
+          "participantId": "c0d92dff-a330-4bb7-adee-0838d757a415",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 1
+        },
+        {
+          "participantId": "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 2
+        },
+        {
+          "participantId": "be179a2e-c6b5-4730-ad72-3f493c4c553f",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 3
+        },
+        {
+          "participantId": "09401340-d588-4d97-a326-0a180a3d9fba",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 4
+        },
+        {
+          "participantId": "97b9a97f-2f10-4fa9-be5d-cafeca4a080a",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 5
+        },
+        {
+          "participantId": "880d75c2-c2b9-4b27-8422-591d75134d71",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 6
+        },
+        {
+          "participantId": "c2739c4d-481a-40cc-938f-00c97583b9da",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 7
+        },
+        {
+          "participantId": "961b354a-c063-49a4-b394-d8d7c2e1cabd",
+          "entryStatus": "DIRECT_ACCEPTANCE",
+          "entryStage": "MAIN",
+          "entryPosition": 8
+        }
+      ],
+      "startDate": "2026-09-12",
+      "endDate": "2026-09-19",
+      "eventName": "Generated SINGLES",
+      "eventId": "groups",
+      "flightProfile": {
+        "flights": [
+          {
+            "manuallyAdded": true,
+            "flightNumber": 1,
+            "drawEntries": [
+              {
+                "participantId": "c0d92dff-a330-4bb7-adee-0838d757a415",
+                "entryPosition": 1,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "a47ab55f-634b-42bc-a2fb-4ec7406fa6d2",
+                "entryPosition": 2,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "be179a2e-c6b5-4730-ad72-3f493c4c553f",
+                "entryPosition": 3,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "09401340-d588-4d97-a326-0a180a3d9fba",
+                "entryPosition": 4,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "97b9a97f-2f10-4fa9-be5d-cafeca4a080a",
+                "entryPosition": 5,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "880d75c2-c2b9-4b27-8422-591d75134d71",
+                "entryPosition": 6,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "c2739c4d-481a-40cc-938f-00c97583b9da",
+                "entryPosition": 7,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              },
+              {
+                "participantId": "961b354a-c063-49a4-b394-d8d7c2e1cabd",
+                "entryPosition": 8,
+                "entryStatus": "DIRECT_ACCEPTANCE",
+                "entryStage": "MAIN"
+              }
+            ],
+            "drawName": "Round Robin With Playoff",
+            "drawId": "rr"
+          }
+        ]
+      }
+    }
+  ]
+}

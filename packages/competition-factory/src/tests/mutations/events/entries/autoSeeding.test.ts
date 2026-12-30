@@ -149,7 +149,9 @@ it('can autoSeed by Rankings', () => {
     withEvents: true,
   }).participants;
 
-  seedingScaleValues = tournamentParticipants.map((participant) => participant.events[0].seedValue).filter(Boolean);
+  // nothing of the event is published, so the published view lists no event entry
+  expect(tournamentParticipants.every((participant) => participant.events.length === 0)).toEqual(true);
+  seedingScaleValues = tournamentParticipants.map((participant) => participant.events[0]?.seedValue).filter(Boolean);
 
   // when { usePublishState: true } seedValues are not added if eventSeeding not published
   expect(seedingScaleValues.length).toEqual(0);
@@ -193,7 +195,9 @@ it('can autoSeed by Rankings', () => {
     withEvents: true,
   }).participants;
 
-  seedingScaleValues = tournamentParticipants.map((participant) => participant.events[0].seedValue).filter(Boolean);
+  // nothing of the event is published, so the published view lists no event entry
+  expect(tournamentParticipants.every((participant) => participant.events.length === 0)).toEqual(true);
+  seedingScaleValues = tournamentParticipants.map((participant) => participant.events[0]?.seedValue).filter(Boolean);
 
   // when { usePublishState: true } seedValues are not added if eventSeeding not published
   expect(seedingScaleValues.length).toEqual(0);
