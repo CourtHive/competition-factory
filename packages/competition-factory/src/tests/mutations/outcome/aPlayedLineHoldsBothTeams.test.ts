@@ -80,9 +80,9 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, COM
       expect(cleared.error).toEqual(RESULTS_DOWNSTREAM);
       expect(cleared.context?.blockingMatchUpId).toBe(meeting().matchUpId);
       expect(offered(id)).toEqual({ clear: false, withheld: RESULTS_DOWNSTREAM.code });
-      expect(engine.setMatchUpStatus({ drawId, matchUpId: id, outcome: { winningSide: 2 } }).error).toEqual(
-        CANNOT_CHANGE_WINNING_SIDE,
-      );
+      expect(
+        engine.setMatchUpStatus({ drawId, matchUpId: id, disableAutoCalc: true, outcome: { winningSide: 2 } }).error,
+      ).toEqual(CANNOT_CHANGE_WINNING_SIDE);
       expect(call(id, { matchUpStatus: WALKOVER, winningSide: 2 }, true).error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
     }
     expect(call(second, { matchUpStatus: DOUBLE_WALKOVER }).error).toBeDefined();

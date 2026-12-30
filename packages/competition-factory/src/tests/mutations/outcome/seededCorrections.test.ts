@@ -26,9 +26,6 @@ import {
   FIRST_ROUND_LOSER_CONSOLATION,
   FEED_IN_CHAMPIONSHIP_TO_SF,
   FEED_IN_CHAMPIONSHIP,
-  DOUBLE_ELIMINATION,
-  COMPASS,
-  OLYMPIC,
 } from '@Constants/drawDefinitionConstants';
 import {
   DOUBLE_WALKOVER,
@@ -200,49 +197,13 @@ function directPositionStep({ random, log }: Walk) {
 }
 
 /**
- * Histories left out: [run, seed, draw types, what the last call left]. Each is a step taken as offered, or a direct
- * call accepted, after which the draw is not consistent. They return here when that behaviour changes.
+ * Histories left out: [run, seed, draw types, what the last call left]. Each is a direct call accepted, after which
+ * the draw is not consistent. They return here when that behaviour changes.
  */
 const SPREADING_TEAMS = 'team matches with changes that spread';
 const TEAM_LINES = 'team matches and their lines';
 const DIRECT = 'direct calls between position changes';
 const LEFT_OUT: [string, number, string[], string][] = [
-  [
-    SPREADING_TEAMS,
-    5,
-    SWEEP_DRAW_TYPES,
-    'a line result entered and cleared, then an offered swap: the next round keeps the position swapped away',
-  ],
-  [
-    SPREADING_TEAMS,
-    6,
-    [FIRST_MATCH_LOSER_CONSOLATION, MODIFIED_FEED_IN_CHAMPIONSHIP, FEED_IN_CHAMPIONSHIP_TO_SF, FEED_IN_CHAMPIONSHIP],
-    'an offered removal of a first-round assignment: a consolation match keeps a position nobody holds',
-  ],
-  [
-    SPREADING_TEAMS,
-    2,
-    [FIRST_ROUND_LOSER_CONSOLATION, COMPASS, OLYMPIC],
-    'a line won beside a double default on another line: the team score does not count it',
-  ],
-  [
-    SPREADING_TEAMS,
-    12,
-    [DOUBLE_ELIMINATION],
-    'a double walkover on a line: the team match has no score while a counted line stands',
-  ],
-  [
-    TEAM_LINES,
-    11,
-    [FIRST_MATCH_LOSER_CONSOLATION],
-    'a walkover on a line beside a double walkover on another: the team score does not count it',
-  ],
-  [
-    TEAM_LINES,
-    8,
-    [FIRST_ROUND_LOSER_CONSOLATION, OLYMPIC],
-    'a double walkover beside a carried walkover: a consolation match holds a side without a side number',
-  ],
   [
     DIRECT,
     6,

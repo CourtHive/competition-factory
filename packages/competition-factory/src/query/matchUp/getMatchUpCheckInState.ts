@@ -21,7 +21,7 @@ export type MatchUpCheckInState = {
   participants: CheckInIndividual[];
   total: number;
   checkedInCount: number;
-  /** A checked-in player can only be checked out before play or scoring. */
+  /** A checked-in player can only be checked out before the match begins: no call, start, end, score or active status. */
   checkOutAllowed: boolean;
   /** False for a matchUp with nobody in it: "everyone is here" means nothing when there is no one. */
   allCheckedIn: boolean;

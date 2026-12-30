@@ -1,3 +1,4 @@
+import { decideTeamByLines } from '@Tests/testHarness/teamByLines';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { LINEUPS } from '@Constants/extensionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -10,7 +11,7 @@ import { won } from '@Tests/testHarness/outcome/directionFixtures';
 import { toEngineOutcome } from '../../../scoreEntryState/engineOutcome';
 import POLICY_SCHEDULING_DEFAULT from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
-import { clear, draw, stored } from './clearRecord';
+import { clear, draw, drawId, stored } from './clearRecord';
 import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 
@@ -670,9 +671,13 @@ it.each(walks)('recordedTeamCall seed %i in %s', (seed, drawType, drawSize, form
           );
     check(label + ' bye clear', options, [], { ...request, unchanged: true }, []);
   }
-  const standing =
-    drawType === ROUND_ROBIN || drawType === ROUND_ROBIN_WITH_PLAYOFF ? [entry(() => stored(partner), win)] : [];
-  check(label + ' remove double exit', options, [...standing, entry(singles, both)], entry(dual, clear), standing);
+  // Keep the other team result in both draws when the double exit is removed.
+  const setup = () => {
+    options.setup();
+    if (drawType === ROUND_ROBIN || drawType === ROUND_ROBIN_WITH_PLAYOFF)
+      decideTeamByLines({ drawId, matchUpId: partner, winningSide: 1 });
+  };
+  check(label + ' remove double exit', { ...options, setup }, [entry(singles, both)], entry(dual, clear), []);
 });
 
 it.each([FEED_IN_CHAMPIONSHIP, FEED_IN_CHAMPIONSHIP_TO_SF, DOUBLE_ELIMINATION])(

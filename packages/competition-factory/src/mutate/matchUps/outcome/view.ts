@@ -1,4 +1,4 @@
-import { tallyAfterTeamClear } from '@Query/matchUp/lineClearBlocked';
+import { tallyAfterTeamClear, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
 import { teamDecisionStands } from '@Query/matchUps/exitScoreLines';
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
 import { addMatchUpScheduleItems } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
@@ -2603,13 +2603,18 @@ function dualCallFields({
   matchUp: MatchUp;
   request: OutcomeRequest;
   isTeam: boolean;
-}): Pick<OutcomeView, 'dualSides' | 'clearsInheritedTieFormat'> {
+}): Pick<OutcomeView, 'dualSides' | 'clearsInheritedTieFormat' | 'teamWinnerFromLines'> {
   if (!isTeam) return {};
+  const teamWinnerFromLines = winnerFromLines({ matchUp, ...args });
   if (!request.flags.enableAutoCalc && matchUp.matchUpStatus !== BYE && isClearOutcome(request, matchUpTieId)) {
     const { drawDefinition, structure, event } = args;
-    return inheritsTieFormat({ matchUp, drawDefinition, structure, event }) ? { clearsInheritedTieFormat: true } : {};
+    const inherited = inheritsTieFormat({ matchUp, drawDefinition, structure, event });
+    return { teamWinnerFromLines, ...(inherited && { clearsInheritedTieFormat: true }) };
   }
-  return inContextMatchUp ? { dualSides: dualRewrite({ dualMatchUp: inContextMatchUp, ...args }).sides } : {};
+  return {
+    teamWinnerFromLines,
+    ...(inContextMatchUp && { dualSides: dualRewrite({ dualMatchUp: inContextMatchUp, ...args }).sides }),
+  };
 }
 
 /**

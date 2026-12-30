@@ -4,6 +4,7 @@ import {
   takeOfferedResult,
   offeredSchedule,
   directResult,
+  leaveOut,
   history,
 } from '@Tests/testHarness/offeredActions';
 import { SWEEP_DRAW_TYPES, rng } from '@Tests/testHarness/exitPropagation/sweep';
@@ -152,11 +153,24 @@ function chooseOffered(random: () => number): any[] | undefined {
   for (let proposal = 0; proposal < PROPOSALS; proposal += 1) {
     const call = chooseCall(random);
     if (!call) return undefined;
-    const [first, ...rest] = fixtureCalls(call);
+    const requests = teamCalls(call);
+    if (!requests) continue;
+    const [first, ...rest] = requests;
     const offered = takeOfferedResult(first);
     if (offered) return [offered.params, ...rest];
   }
   return [];
+}
+
+/** a team's win as the lines that decide it; none when the lines still to play cannot */
+function teamCalls(call: NonNullable<ReturnType<typeof chooseCall>>) {
+  try {
+    return fixtureCalls(call);
+  } catch (error) {
+    if (!/cannot decide/.test(String(error))) throw error;
+    leaveOut(call, 'the lines still to play cannot decide the team match for that side');
+    return undefined;
+  }
 }
 
 /** every call with what it answered, and the draw it left */
@@ -187,8 +201,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/**
+ * Draws left out, each with why no history can be made there. They are reported where the offer is decided, and
+ * return here when it changes. Their results are still sent in the direct calls below.
+ */
+const EXCLUDED: Record<string, string> = {
+  [`${TEAM} ${AD_HOC}`]: 'no result is offered on an ad hoc team match scored from its lines, nor on any of its lines',
+};
+const offeredDraws = (eventType: string) => DRAW_TYPES.filter((drawType) => !EXCLUDED[`${eventType} ${drawType}`]);
+
 describe.each(EVENT_TYPES)('%s', (eventType) => {
-  it.each(DRAW_TYPES)('%s: a draw half scheduled is played as one with nothing scheduled', (drawType) => {
+  it.each(offeredDraws(eventType))('%s: a draw half scheduled is played as one with nothing scheduled', (drawType) => {
     for (const seed of SEEDS) {
       const recorded = vi.spyOn(recording, 'recordWholeCall');
       generate({ drawType, eventType, seed });

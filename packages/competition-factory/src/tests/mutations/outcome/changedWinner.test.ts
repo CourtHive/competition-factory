@@ -68,7 +68,10 @@ function play(drawType: string, team: boolean, byes: boolean, steps: Step[], dec
       propagateExitStatus: true,
       drawId,
     };
-    const result = declareWins ? engine.setMatchUpStatus(request) : playFixtureResult(request);
+    const result =
+      declareWins && !outcome.matchUpStatus
+        ? engine.setMatchUpStatus({ ...request, disableAutoCalc: true })
+        : playFixtureResult(request);
     expect(result.success, JSON.stringify(result.error)).toBe(true);
   }
   return standing();

@@ -1,3 +1,4 @@
+import { enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { undefinedKeyPaths } from '@Tests/helpers/undefinedKeyPaths';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -267,7 +268,9 @@ function linkedTeams() {
     drawProfiles: [{ ...profile, drawType: COMPASS, participantsCount: 8 }],
     nonRandom: 400101,
   });
-  setStatus('score East without line-ups', drawId, east(1).matchUpId, { winningSide: 1 });
+  step('score East without line-ups', () =>
+    enterManualWinner({ drawId, matchUpId: east(1).matchUpId, outcome: { winningSide: 1 } }),
+  );
 }
 
 function teams() {

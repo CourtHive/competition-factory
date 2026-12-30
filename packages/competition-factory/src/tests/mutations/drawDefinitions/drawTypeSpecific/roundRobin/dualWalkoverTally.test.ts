@@ -364,13 +364,13 @@ describe.each([
     expect(stored()).toStrictEqual(refreshed());
   });
 
-  it('keeps the score and the counted lines together on cancellation', () => {
+  it('drops both the team score and its counted lines on cancellation', () => {
     const { drawId, readDual, lines, scoreLine, decideDual, stored, refreshed } = setUp(generate);
     expect(scoreLine(lines[0], 1).success).toBe(true);
     expect(decideDual(DEFAULTED).success).toBe(true);
     expect(scoreLine(lines[1], 2).success).toBe(true);
     expect(exitScoreLines(readDual())).toStrictEqual([lines[0].matchUpId]);
-    const earlier = structuredClone(readDual().score);
+    expect(readDual().score?.sets?.[0]).toBeDefined();
     const cancelled = tournamentEngine.setMatchUpStatus({
       drawId,
       matchUpId: readDual().matchUpId,
@@ -378,17 +378,13 @@ describe.each([
     });
     expect(cancelled.success).toBe(true);
     const held = structuredClone(readDual().score);
-    // A positive aggregate survives the cancellation. A scoreless team has no points to carry.
-    const counted = earlier?.sets?.[0]?.side1Score > 0;
-    if (counted) expect(held).toStrictEqual(earlier);
-    else expect(held?.sets).toBeUndefined();
-    const ids = counted ? [lines[0].matchUpId] : undefined;
-    expect(exitScoreLines(readDual())).toStrictEqual(ids);
+    expect(held).toStrictEqual({});
+    expect(exitScoreLines(readDual())).toBeUndefined();
     expect(stored()).toStrictEqual(refreshed());
     const tally = stored();
     expect(scoreLine(lines[1], 1).success).toBe(true);
     expect(readDual().score).toStrictEqual(held);
-    expect(exitScoreLines(readDual())).toStrictEqual(ids);
+    expect(exitScoreLines(readDual())).toBeUndefined();
     expect(stored()).toStrictEqual(tally);
     expect(refreshed()).toStrictEqual(tally);
   });

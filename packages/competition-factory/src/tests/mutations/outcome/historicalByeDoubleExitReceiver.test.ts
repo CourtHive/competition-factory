@@ -265,6 +265,49 @@ it.each([
   expect(at(stored(), 3, 1).drawPositions).toEqual(position === 2 ? [] : [1]);
 });
 
+it('checks the schedule before clearing a double exit where a BYE won', () => {
+  const { prepared } = historicalClinch();
+  const { matchUpId } = at(prepared, 1, 2);
+  const request = { drawId, matchUpId, outcome: { matchUpStatus: 'TO_BE_PLAYED' } as const };
+  const restart = () => expect(engine.setState(structuredClone(prepared)).success).toBe(true);
+  restart();
+  const answer = engine.setMatchUpStatus(request);
+  expect(answer.success).toBe(true);
+  const cleared = structuredClone(stored());
+  restart();
+  const before = structuredClone(stored());
+  const matchNotice = vi.fn();
+  const drawNotice = vi.fn();
+  deleteNotices();
+  setSubscriptions({
+    subscriptions: {
+      [topicConstants.MODIFY_MATCHUP]: matchNotice,
+      [topicConstants.MODIFY_DRAW_DEFINITION]: drawNotice,
+    },
+  });
+  const refused = engine.setMatchUpStatus({ ...request, schedule: { scheduledDate: 'not-a-date' } });
+  expect(refused.error?.code).toBe('ERR_INVALID_DATE');
+  expect(stored()).toStrictEqual(before);
+  expect(matchNotice).not.toHaveBeenCalled();
+  expect(drawNotice).not.toHaveBeenCalled();
+
+  const accepted = engine.setMatchUpStatus({ ...request, schedule: { startTime: '10:00' } });
+  expect(accepted).toStrictEqual(answer);
+  expect(matchNotice).toHaveBeenCalledWith(
+    expect.arrayContaining([
+      expect.objectContaining({
+        matchUp: expect.objectContaining({ matchUpId }),
+      }),
+    ]),
+  );
+  expect(drawNotice).toHaveBeenCalled();
+  const after = structuredClone(stored());
+  const source = at(after, 1, 2);
+  expect(source.timeItems).toEqual([expect.objectContaining({ itemType: 'SCHEDULE.TIME.START', itemValue: '10:00' })]);
+  delete source.timeItems;
+  expect(after).toStrictEqual(cleared);
+});
+
 it('relabelling a double exit in a round robin group succeeds without a bracket receiver', () => {
   const call = prepareCall(() => {
     mocks.generateTournamentRecord({

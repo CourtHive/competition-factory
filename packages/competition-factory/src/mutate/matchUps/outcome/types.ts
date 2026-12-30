@@ -97,6 +97,8 @@ export type OutcomeView = {
   drawType?: string;
   found: boolean;
   isTeam: boolean;
+  /** The stored scoring source, including a format inherited from the event. */
+  teamWinnerFromLines?: boolean;
   /** this matchUp is a line of a TEAM dual; the dual's id */
   matchUpTieId?: string;
   /** the matchUp is played in a DOUBLE_ELIMINATION Decider structure (read from the links); set once found */

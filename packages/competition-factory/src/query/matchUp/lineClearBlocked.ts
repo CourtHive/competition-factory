@@ -1,3 +1,5 @@
+import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
 import { resolveTieScoreSource } from '@Query/hierarchical/tieFormats/resolveTieScoreSource';
 import { projectTeamOutcome } from './tieMatchUpScore/projectTeamOutcome';
 import { teamDecisionStands } from '@Query/matchUps/exitScoreLines';
@@ -38,8 +40,7 @@ export function lineClearBlocked({
   if (!dualMatchUp) return false;
   if (holdsTeamResult({ matchUp: dualMatchUp, drawDefinition, structure, event })) return false;
   if (isDoubleExit(dualMatchUp.matchUpStatus)) return true;
-  const autoCalcDisabled = !!(dualMatchUp.disableAutoCalc ?? dualMatchUp._disableAutoCalc);
-  if (!dualMatchUp.winningSide || autoCalcDisabled) return false;
+  if (!dualMatchUp.winningSide || manualScoring(dualMatchUp)) return false;
   const tieFormat = resolveTieFormat({ matchUp: dualMatchUp, drawDefinition, structure, event })?.tieFormat;
   const context = { drawDefinition, dualMatchUp, matchUpsMap, tieFormat, structure, event };
   const { projectedWinningSide } = getProjectedDualWinningSide({ ...context, matchUp, matchUpStatus: TO_BE_PLAYED });
@@ -64,21 +65,29 @@ export function lineClearBlocked({
   });
 }
 
-type TeamContext = {
-  matchUp: HydratedMatchUp;
+type TeamContext<T extends MatchUp = HydratedMatchUp> = {
+  matchUp: T;
   drawDefinition: DrawDefinition;
   structure?: Structure;
   event?: Event;
   matchUpsMap?: MatchUpsMap;
 };
 
-function holdsTeamResult(context: TeamContext) {
-  const { matchUp } = context;
+function manualScoring(matchUp: MatchUp & { _disableAutoCalc?: boolean }) {
   return (
-    teamDecisionStands(matchUp.matchUpStatus) &&
-    !(matchUp.disableAutoCalc ?? matchUp._disableAutoCalc) &&
-    resolveTieScoreSource(context) !== TieScoreSourceEnum.REPORTED
+    firstClassOrExtension({ element: matchUp, attribute: 'disableAutoCalc', name: DISABLE_AUTO_CALC }) ??
+    matchUp._disableAutoCalc
   );
+}
+
+// The team result and the actions offered for it use the same scoring source.
+export function winnerFromLines(context: TeamContext<MatchUp & { _disableAutoCalc?: boolean }>) {
+  const { matchUp } = context;
+  return !manualScoring(matchUp) && resolveTieScoreSource(context) !== TieScoreSourceEnum.REPORTED;
+}
+
+function holdsTeamResult(context: TeamContext) {
+  return teamDecisionStands(context.matchUp.matchUpStatus) && winnerFromLines(context);
 }
 
 // Both a clear and its action use the tally that will stand after the team decision goes.

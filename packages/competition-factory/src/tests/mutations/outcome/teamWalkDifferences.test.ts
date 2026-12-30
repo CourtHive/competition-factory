@@ -1,3 +1,4 @@
+import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -17,7 +18,7 @@ import {
 
 // constants and types
 import { FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { NO_VALID_ACTIONS } from '@Constants/errorConditionConstants';
+import { INVALID_MATCHUP_STATUS, NO_VALID_ACTIONS } from '@Constants/errorConditionConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
   BYE,
@@ -198,8 +199,7 @@ describe('a line on a dual decided by its own call leaves the line-ups the dual 
       generate({ drawSize: 8 });
       const first = dual('Main', 1, 4);
       expect(
-        tournamentEngine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId: first.matchUpId, outcome: { winningSide: 2 } })
-          .success,
+        previouslyDeclaredWinner({ drawId: DRAW_ID, matchUpId: first.matchUpId, outcome: { winningSide: 2 } }).success,
       ).toBe(true);
       // Preserve an existing assignment. A clear no longer chooses players on an empty dual.
       const next = dual('Main', 2, 2);
@@ -224,8 +224,7 @@ describe('a line on a dual decided by its own call leaves the line-ups the dual 
       generate({ drawSize: 8, drawType: FEED_IN_CHAMPIONSHIP });
       const first = dual('Main', 1, 2);
       expect(
-        tournamentEngine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId: first.matchUpId, outcome: { winningSide: 2 } })
-          .success,
+        previouslyDeclaredWinner({ drawId: DRAW_ID, matchUpId: first.matchUpId, outcome: { winningSide: 2 } }).success,
       ).toBe(true);
       return call(line(first, 0), { matchUpStatus: DEFAULTED, winningSide: 1 });
     });
@@ -255,7 +254,14 @@ describe("a team's line-up written on a dual whose sides are stored", () => {
     });
     const next = dual('Main', 2, 2).matchUpId;
     const sidesBefore = storedMatchUp(JSON.stringify(prepared.prepared), next).sides;
-    const v1 = alike(prepared);
+    const refused = alike(prepared);
+    expect(refused.result).toMatchObject({
+      error: INVALID_MATCHUP_STATUS,
+      info: 'Automatic scoring takes the team winner from its lines. Disable automatic scoring to enter a winner by hand.',
+    });
+    expect(refused.notices).toStrictEqual([]);
+    expect(tournamentEngine.getTournament().tournamentRecord).toStrictEqual(prepared.prepared);
+    const v1 = alike({ ...prepared, params: { ...prepared.params, disableAutoCalc: true } });
     expect(v1.result.success).toEqual(true);
     const sidesAfter = storedMatchUp(v1.record, next).sides;
     expect(sidesAfter.map((side: any) => side.sideNumber)).toEqual(sidesBefore.map((side: any) => side.sideNumber));
@@ -411,8 +417,7 @@ describe('a dual decided by its own call, against or beside its lines, stays dir
       const first = dual('Main', 1, 1);
       enter(line(first, 2), won(2));
       expect(
-        tournamentEngine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId: first.matchUpId, outcome: { winningSide: 1 } })
-          .success,
+        previouslyDeclaredWinner({ drawId: DRAW_ID, matchUpId: first.matchUpId, outcome: { winningSide: 1 } }).success,
       ).toBe(true);
       if (full) enter(dual('Main', 1, 2).matchUpId, { winningSide: 2 });
       return call(line(first, 0), { winningSide: 2 });

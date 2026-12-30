@@ -92,27 +92,30 @@ function matchUpOffer({ drawId, matchUpId }: { drawId: string; matchUpId: string
   return { of, withheld, isByeMatchUp: !!answer.isByeMatchUp };
 }
 
+const NO_TEAM_FORM = 'a team match scored from its lines is offered no result form';
+
 /**
  * A team match scored from its lines takes its winner and its score from them: a winner named on it by hand, a score
- * of sets and games, or automatic scoring switched on beside a named result is no form's request.
+ * of sets and games, or automatic scoring switched on beside a named result is no form's request. `fromLines` says
+ * the match stands scored from its lines, where no SCORE action is offered at all.
  */
-function teamRequestNotMade(request: ResultRequest): string | undefined {
+function teamRequestNotMade(request: ResultRequest): { reason?: string; fromLines?: boolean } {
   // read from the stored record: the question is asked before every step, and an engine query would copy the event
   const event = record().events?.find((each) => each.drawDefinitions?.some((draw) => draw.drawId === request.drawId));
   const drawDefinition = event?.drawDefinitions?.find((draw) => draw.drawId === request.drawId);
-  if (!drawDefinition) return undefined;
+  if (!drawDefinition) return {};
   const { matchUp, structure } = findDrawMatchUp({ drawDefinition, matchUpId: request.matchUpId, inContext: false });
-  if (!matchUp?.tieMatchUps) return undefined;
+  if (!matchUp?.tieMatchUps) return {};
   const { matchUpStatus, winningSide, score } = request.outcome;
-  if (score?.sets?.length) return 'sets and games on a team match';
+  if (score?.sets?.length) return { reason: 'sets and games on a team match' };
   const named = !!winningSide || (!!matchUpStatus && matchUpStatus !== TO_BE_PLAYED);
-  if (request.enableAutoCalc && named) return 'automatic scoring switched on beside a named result';
-  const manual =
-    request.disableAutoCalc ||
+  if (request.enableAutoCalc && named) return { reason: 'automatic scoring switched on beside a named result' };
+  const stands =
     firstClassOrExtension({ element: matchUp, attribute: 'disableAutoCalc', name: DISABLE_AUTO_CALC }) ||
     resolveTieScoreSource({ drawDefinition, event, structure, matchUp }) === 'REPORTED';
-  if (!manual && winningSide && (!matchUpStatus || matchUpStatus === COMPLETED)) return 'a team winner named by hand';
-  return undefined;
+  if (!stands && !request.disableAutoCalc && winningSide && (!matchUpStatus || matchUpStatus === COMPLETED))
+    return { reason: 'a team winner named by hand' };
+  return { fromLines: !stands };
 }
 
 /**
@@ -124,7 +127,7 @@ export function offeredResult(request: ResultRequest): { call?: OfferedCall; kin
   const { drawId, matchUpId, outcome, ...flags } = request;
   const kind = resultKind(outcome);
   const team = teamRequestNotMade(request);
-  if (team) return { kind, reason: team };
+  if (team.reason) return { kind, reason: team.reason };
   const { of, withheld, isByeMatchUp } = matchUpOffer({ drawId, matchUpId });
   const built = (action: Action, complete: boolean, given?: object): OfferedCall => ({
     params: { ...flags, drawId: action.payload?.drawId, matchUpId: action.payload?.matchUpId, outcome: given },
@@ -150,6 +153,7 @@ export function offeredResult(request: ResultRequest): { call?: OfferedCall; kin
     return { kind, call: built(exit, true, { ...exit.payload?.outcome, matchUpStatus: status }) };
   if (exit) return { kind, reason: 'the exit offered awards the other side' };
   if (isByeMatchUp) return { kind, reason: 'a BYE match' };
+  if (team.fromLines) return { kind, reason: NO_TEAM_FORM };
   return { kind, reason: 'not ready to score, or decided by the draw' };
 }
 
@@ -159,6 +163,11 @@ export function takeOfferedResult(request: ResultRequest): OfferedCall | undefin
   if (call) bump(tally.offered, `result: ${kind}`);
   else bump(tally.dropped, `result: ${kind}; ${reason}`);
   return call;
+}
+
+/** counts a proposal its generator left out before asking: the request could not be put together */
+export function leaveOut(request: ResultRequest, reason: string) {
+  bump(tally.dropped, `result: ${resultKind(request.outcome)}; ${reason}`);
 }
 
 /** the schedule action of a matchUp, when it is offered one: a BYE matchUp is not */

@@ -73,7 +73,13 @@ type Call = { begins?: boolean; target: string; outcome: MatchUpOutcome; propaga
 
 // Histories that named the team's winner on the team match itself, with no line-ups. No form offers that while the
 // match is scored from its lines, so they are sent directly and held only to a clean refusal or a consistent draw.
-const declaredResults = [5, 121, 174, 203, 281, 305, 324, 330, 354, 440, 549, 560];
+const namedDirectly = [5, 121, 174, 203, 281, 305, 324, 330, 354, 440, 549, 560];
+
+// Keep the original single-call histories where a series of line results
+// still changes the acceptance or the standing draw beside a carried exit.
+// These seeds run the same comparisons and assertions as the other histories. Their calls are sent as first
+// chosen, offered or not, with no line-ups, and a team's plain win is entered by hand as a manual result.
+const declaredResults = new Set([5, 560]);
 
 function draw(eventType: string, seed: number, declared = false) {
   const random = rng(seed * 7919);
@@ -135,7 +141,7 @@ function chooseOffered(random: () => number, policyDefinitions: object): Call | 
   return undefined;
 }
 
-function beginLines(matchUp?: HydratedMatchUp) {
+function beginLines(matchUp?: HydratedMatchUp, direct = false) {
   const matchUpId = matchUp?.tieMatchUps?.find((line) => !line.winningSide)?.matchUpId;
   if (!matchUpId || matchUp?.tieMatchUps?.some((line) => line.winningSide)) return;
   const { outcome } = mocks.generateOutcomeFromScoreString({
@@ -143,24 +149,27 @@ function beginLines(matchUp?: HydratedMatchUp) {
     scoreString: '6-1 6-1',
     winningSide: 2,
   });
+  if (direct) return void engine.setMatchUpStatus({ matchUpId, outcome, drawId });
   const offered = takeOfferedResult({ matchUpId, outcome, drawId });
   if (offered) engine.setMatchUpStatus(offered.params);
 }
 
 /** the seed's calls, chosen on the first draw of them, and how the draw stands after each */
-function play(eventType: string, seed: number, given?: Call[]) {
-  const { random, policyDefinitions } = draw(eventType, seed);
+function play(eventType: string, seed: number, given?: Call[], declared = false) {
+  const { random, policyDefinitions } = draw(eventType, seed, declared);
   const calls: Call[] = [];
   const states: unknown[] = [];
   for (let step = 0; step < STEPS; step += 1) {
-    const call = given ? given[step] : chooseOffered(random, policyDefinitions);
+    const chosen = () => (declared ? chooseCall(random) : chooseOffered(random, policyDefinitions));
+    const call = given ? given[step] : chosen();
     if (!call) break;
     const { target, begins, ...params } = call;
     const matchUp = matchUps().find((m) => at(m) === target);
     const matchUpId = matchUp?.matchUpId as string;
-    if (begins && eventType === TEAM) beginLines(matchUp);
+    if (begins && eventType === TEAM) beginLines(matchUp, declared);
     const request = { ...structuredClone(params), policyDefinitions, matchUpId, drawId };
-    const { error } = playWholeResult(request, false);
+    const manual = declared && eventType === TEAM && request.outcome.winningSide && !request.outcome.matchUpStatus;
+    const { error } = playWholeResult(manual ? { ...request, disableAutoCalc: true } : request, declared);
     calls.push(call);
     states.push([!!error, standing()]);
   }
@@ -181,13 +190,6 @@ const EXCLUDED: Record<number, string> = {
   5: 'a final won on its lines and then cancelled: the semifinal winner can be changed for players and not for teams',
 };
 
-/** Direct histories left out: a result named on a team match without line-ups that leaves the draw inconsistent. */
-const DECLARED_EXCLUDED: Record<number, string> = {
-  5: 'a semifinal walkover changed to a default the other way under a cancelled final: the final keeps its position',
-  203: 'a walkover cleared under an abandoned second-round match: that match keeps a position nobody holds',
-  549: 'a double default beside a carried walkover: a consolation match holds a side without a side number',
-};
-
 it.each(SEEDS.filter((seed) => !EXCLUDED[seed]))(
   'a draw of teams and one of players stand alike after each call, seed %i',
   (seed) => {
@@ -201,7 +203,20 @@ it.each(SEEDS.filter((seed) => !EXCLUDED[seed]))(
   },
 );
 
-it.each(declaredResults.filter((seed) => !DECLARED_EXCLUDED[seed]))(
+it.each([...declaredResults])(
+  'a draw of teams with results entered by hand and one of players stand alike after each call, seed %i',
+  (seed) => {
+    const players = play(SINGLES, seed, undefined, true);
+    const recorded = vi.spyOn(recording, 'recordWholeCall');
+    const teams = play(TEAM, seed, players.calls, true);
+    expect(recorded).not.toHaveBeenCalled();
+    recorded.mockRestore();
+    for (const [step, state] of players.states.entries())
+      expect(teams.states[step], `step ${step} ${JSON.stringify(players.calls[step])}`).toEqual(state);
+  },
+);
+
+it.each(namedDirectly)(
   'a team result named on the match itself is refused with nothing changed or leaves a consistent draw, seed %i',
   (seed) => {
     const { random, policyDefinitions } = draw(TEAM, seed, true);

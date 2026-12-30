@@ -1,3 +1,4 @@
+import { expectTeamWinnerRefused } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, describe } from 'vitest';
@@ -74,10 +75,10 @@ describe('tieFormat scoreSource: REPORTED', () => {
 
   // falsification: the SAME sequence against a DERIVED tieFormat loses the reported score,
   // which is the behavior every federation without line data was getting
-  it('derives from lines when scoreSource is absent, discarding a directly reported score', () => {
+  it('derives from lines when scoreSource is absent and refuses a directly reported winner', () => {
     const { teamMatchUp } = generateTeamEvent({ scoreSource: undefined });
 
-    tournamentEngine.setMatchUpStatus({
+    expectTeamWinnerRefused({
       outcome: {
         score: { scoreStringSide1: '3-2', scoreStringSide2: '2-3', sets: [{ side1Score: 3, side2Score: 2 }] },
         winningSide: 1,
