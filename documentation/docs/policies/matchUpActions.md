@@ -88,8 +88,10 @@ submission. The engine remains authoritative when the outcome is submitted.
 `enabledActions` and `disabledActions` govern the scheduling-detail, staffing, penalty and team actions below. An empty
 `enabledActions` enables every governed action.
 
-**SCHEDULE, SCORE, STATUS, EXIT and CLEAR_SCORE are not governed:** they are offered whenever the matchUp's state allows,
-under any policy, so no `enabledActions` list removes them. To stop a matchUp being changed, use a
+**SCHEDULE, SCORE and CLEAR_SCORE** remain available whenever the matchUp's state allows them.
+Complete `STATUS` and `EXIT` actions with a specified `outcome.matchUpStatus` follow `enabledActions`, while the forms
+that leave the status for the caller to choose remain available under any action list.
+To stop a matchUp being changed, use a
 [mutation lock](/docs/concepts/mutation-locks).
 
 ### Core MatchUp Actions

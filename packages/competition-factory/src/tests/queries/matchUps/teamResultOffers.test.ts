@@ -27,8 +27,8 @@ import {
   FIRST_ROUND_LOSER_CONSOLATION,
 } from '@Constants/drawDefinitionConstants';
 import { SINGLES, TEAM, DOUBLES } from '@Constants/eventConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { SCORE, STATUS, EXIT, SCORE_METHOD } from '@Constants/matchUpActionConstants';
+import { POLICY_TYPE_MATCHUP_ACTIONS, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { SCHEDULE, SCORE, STATUS, EXIT, SCORE_METHOD } from '@Constants/matchUpActionConstants';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -264,4 +264,36 @@ it('does not offer to call off a match whose winner has already played on', () =
   send(at(2, 1));
   const actions = offers(at(1, 1), []);
   expect(actions?.some((a) => a.type === SCORE)).toBe(true);
+});
+
+it('keeps the status and exit forms but suppresses complete calls under a scheduling-only policy', () => {
+  start();
+  const policyDefinitions = {
+    [POLICY_TYPE_MATCHUP_ACTIONS]: {
+      enabledStructures: [{ stages: [MAIN], stageSequences: [1], enabledActions: [SCHEDULE] }],
+    },
+  };
+  const actionsFor = ({ matchUpId }: HydratedMatchUp, restricted: boolean) => {
+    const { error, validActions } = engine.matchUpActions({
+      drawId,
+      matchUpId,
+      ...(restricted && { policyDefinitions }),
+    });
+    expect(error).toBeUndefined();
+    return defined(validActions).filter((action) => action.type === STATUS || action.type === EXIT);
+  };
+  const first = at(1, 1);
+  const complete = actionsFor(first, false).filter(
+    (action) => (action.payload?.outcome as MatchUpOutcome | undefined)?.matchUpStatus,
+  );
+  expect(complete.map((action) => action.type)).toEqual(expect.arrayContaining([STATUS, EXIT]));
+  expect(actionsFor(first, true)).toStrictEqual([{ type: STATUS }]);
+
+  send(first);
+  const forms = actionsFor(at(2, 1), true);
+  expect(forms).toHaveLength(1);
+  expect(forms[0]).toMatchObject({
+    type: EXIT,
+    payload: { matchUpStatuses: [WALKOVER, DEFAULTED], outcome: { matchUpStatus: undefined } },
+  });
 });
