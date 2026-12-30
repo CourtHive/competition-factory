@@ -34,6 +34,7 @@ import { lapseDeclines } from '@Mutate/drawDefinitions/resetDrawDefinition';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { decidedResultRefusal, isDecidedOutsideScore } from '@Scoring/analysis/decidedResult';
 import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
@@ -390,11 +391,21 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     outcome.score = scoreObject;
   }
 
-  // once, here, so the v2 decision and v1's writes read the same score
-  keepDualAggregate({ enableAutoCalc, stored: callMatchUp, outcome });
-  // and refused here, before either pipeline: a winner on a level TEAM tie records how it was decided
+  // A decision on an automatic team must explain the existing aggregate.
+  // Judge a manual decision first, independently of any points already played.
+  if (!disableAutoCalc) keepDualAggregate({ enableAutoCalc, stored: callMatchUp, outcome });
   const levelDual = levelDualRefusal({ ...params, matchUpsMap, stored: callMatchUp, outcome });
   if (levelDual) return decorateResult({ result: levelDual, stack });
+  // A decision on its own keeps the points already recorded. A manual score
+  // supplied as strings must not inherit unrelated sets from the lines.
+  if (
+    disableAutoCalc &&
+    isDecidedOutsideScore(outcome?.score) &&
+    !outcome?.score?.scoreStringSide1 &&
+    !outcome?.score?.scoreStringSide2
+  )
+    keepDualAggregate({ enableAutoCalc, stored: callMatchUp, outcome });
+
   // the reasons the call writes on its matchUp, read against those it holds now (`writeStatusReasons`)
   const statusReasons = callStatusReasons(matchUpId, reasons.input, callMatchUp);
 
@@ -703,7 +714,16 @@ function levelDualRefusal({
   if (dual?.matchUpType !== TEAM) return undefined;
   // A manual winner need not explain a tie produced by the lines.
   // A score submitted with that winner still has to describe its own decision.
-  if (disableAutoCalc && outcome?.winningSide && !outcome.score) return undefined;
+  if (disableAutoCalc && outcome?.winningSide && !outcome.score?.sets) {
+    // Without submitted sets there is no aggregate to test for a tie.
+    // Validate the decision itself, including the method and any shootout.
+    return decidedResultRefusal({
+      matchUpStatus: outcome.matchUpStatus,
+      winningSide: outcome.winningSide,
+      score: outcome.score,
+      level: true,
+    });
+  }
   return levelDualDecisionRefusal({
     matchUpStatus: outcome?.matchUpStatus,
     winningSide: outcome?.winningSide,

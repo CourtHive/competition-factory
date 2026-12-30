@@ -215,7 +215,7 @@ describe.each([ROUND_ROBIN, SINGLE_ELIMINATION])('%s: a TEAM tie that is not lev
     expect(readTie(tie)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
   });
 
-  it('refuses a decision record: only a level tie is decided outside its score', () => {
+  it('allows a manual decision even when the lines are not level', () => {
     const tie = playTie(drawType, { level: false });
     const result = tournamentEngine.setMatchUpStatus({
       outcome: { matchUpStatus: COMPLETED, winningSide: 1, score: { overtime: decision } },
@@ -223,9 +223,10 @@ describe.each([ROUND_ROBIN, SINGLE_ELIMINATION])('%s: a TEAM tie that is not lev
       drawId: tie.drawId,
       disableAutoCalc: true,
     });
-    expect(result.error).toEqual(INVALID_SCORE);
+    expect(result.success).toEqual(true);
     const after = readTie(tie);
-    expect(after.score.overtime).toBeUndefined();
+    expect(after.score.overtime).toEqual(decision);
+    expect(after.winningSide).toBe(1);
     expect(after.score.scoreStringSide1).toEqual('141-140');
   });
 });

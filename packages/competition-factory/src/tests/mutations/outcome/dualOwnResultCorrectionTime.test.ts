@@ -136,3 +136,14 @@ it('the line of a dual with no line-ups is refused, so a scored line needs line-
   });
   expect(result.error?.code).toBe(MISSING_ASSIGNMENTS.code);
 });
+
+it.each(exits)('keeps the time of a later manual decision when corrected to %s', (exit) => {
+  const matchUpId = setup(true);
+  write('09:00', lineIds(matchUpId)[0], { winningSide: 1 });
+  setClock(at('10:00'));
+  const outcome = { matchUpStatus: COMPLETED, winningSide: 1 };
+  expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome, disableAutoCalc: true }).success).toBe(true);
+  expect(dualTime(matchUpId, outcome, 1)).toBe(at('10:00'));
+  expect(writeDual('11:00', matchUpId, { matchUpStatus: exit, winningSide: 1 }, 1)).toBe(at('10:00'));
+  expect(storedDual(matchUpId).tieMatchUps?.[0].schedule?.scoredTime).toBe(at('09:00'));
+});
