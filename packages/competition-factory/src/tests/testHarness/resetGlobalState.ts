@@ -1,6 +1,7 @@
 import { resetSanctioningState } from '@Assemblies/engines/sanctioning/sanctioningState';
 import { resetOfficiatingState } from '@Assemblies/engines/officiating/officiatingState';
 import { policyRegistry } from '@Global/policyRegistry';
+import { setClock } from '@Tools/clock';
 import {
   setAuditAuthorityServer,
   setCapturedCompetitionClock,
@@ -26,7 +27,7 @@ import {
  *
  * Global state is module state. Under per-file isolation each file re-imports the engine and starts clean; on a run
  * with `isolate: false` (PRs into dev, see vitest.config.mts) a worker keeps its modules across files, so whatever one
- * file left set (a dev context, a captured clock, a loaded tournament, a subscription, a disabled notification
+ * file left set (a dev context, a captured or pinned clock, a loaded tournament, a subscription, a disabled notification
  * channel) reaches the next. Setup files re-run before every file either way, so this restores the defaults that the
  * public setters can reach. A file that changes any of these should still restore them itself; this guarantees the
  * next file does not depend on it.
@@ -41,6 +42,7 @@ setDevContext(undefined);
 setGlobalLog(undefined);
 setInvokeObserver(undefined);
 setCapturedClock(undefined);
+setClock(); // a clock one file pinned is not the next file's
 setCapturedCompetitionClock(undefined);
 setCapturedStamps(undefined);
 setCallRandomSource(undefined);
