@@ -1285,3 +1285,199 @@ describe('a tournament with everything published', () => {
     },
   );
 });
+
+describe('the next round of a round robin matchUp', () => {
+  const nextOptions = [
+    { withMatchUps: true, withPotentialMatchUps: true },
+    { withMatchUps: true, scheduleAnalysis: true },
+  ];
+
+  it.each(nextOptions)('is given without the time, court or venue of an embargoed round, with %o', (options) => {
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ eventId: SHOWN_EVENT, drawId: SHOWN_DRAW, drawSize: 4, drawType: ROUND_ROBIN }],
+      venueProfiles: [{ courtsCount: 2 }],
+      startDate: DAY,
+      setState: true,
+    });
+    const [{ courtId, venueId }] = tournamentEngine.getVenuesAndCourts().courts;
+    for (const { matchUpId, roundNumber } of matchUpsOf({ drawIds: [SHOWN_DRAW] })) {
+      if (roundNumber > 2) continue;
+      const schedule = { scheduledDate: DAY, scheduledTime: roundNumber === 1 ? '09:00' : '16:00', courtId, venueId };
+      const result = tournamentEngine.addMatchUpScheduleItems({ drawId: SHOWN_DRAW, matchUpId, schedule });
+      expect(result.success).toEqual(true);
+    }
+    const [container] = drawOf(SHOWN_DRAW).structures;
+    const publish = (embargo: string) =>
+      tournamentEngine.publishEvent({
+        drawDetails: {
+          [SHOWN_DRAW]: {
+            publishingDetail: { published: true },
+            structureDetails: {
+              [container.structureId]: { published: true, scheduledRounds: { 2: { published: true, embargo } } },
+            },
+          },
+        },
+        removePriorValues: true,
+        eventId: SHOWN_EVENT,
+      });
+    const nextSchedules = (matchUps: any[]) =>
+      matchUps
+        .filter((matchUp: any) => matchUp.roundNumber === 1)
+        .flatMap((matchUp: any) => matchUp.sidesTo.map((sideTo: any) => sideTo.schedule));
+
+    expect(publish(FUTURE).success).toEqual(true);
+    // the control: read whole, a first round matchUp says when and where each side plays next
+    const whole = unflagged(options);
+    expect(nextSchedules(whole.matchUps).length).toEqual(4);
+    for (const schedule of nextSchedules(whole.matchUps)) {
+      expect(schedule).toEqual(expect.objectContaining({ scheduledTime: '16:00', courtId, venueId }));
+    }
+
+    const view = published(options);
+    const secondRound = view.matchUps.filter((matchUp: any) => matchUp.roundNumber === 2);
+    expect(secondRound.map((matchUp: any) => matchUp.schedule)).toEqual([
+      { scheduledDate: DAY },
+      { scheduledDate: DAY },
+    ]);
+    // the next round is named with what its own matchUps show of their schedule: the date
+    for (const matchUps of [view.matchUps, Object.values(view.mappedMatchUps)]) {
+      expect(nextSchedules(matchUps)).toEqual(new Array(4).fill({ scheduledDate: DAY }));
+    }
+    expect(JSON.stringify(view)).not.toContain('16:00');
+    // the first round is not embargoed
+    const firstRound = view.matchUps.filter((matchUp: any) => matchUp.roundNumber === 1);
+    expect(firstRound.every((matchUp: any) => matchUp.schedule.scheduledTime === '09:00')).toEqual(true);
+
+    // once the embargo has lifted the next round is given as it is without the flag
+    expect(publish(PAST).success).toEqual(true);
+    expect(published(options).matchUps).toEqual(unflagged(options).matchUps);
+    expect(nextSchedules(published(options).matchUps)[0].scheduledTime).toEqual('16:00');
+  });
+
+  it('is not named for the last round an ad hoc round limit shows', () => {
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [
+        { eventId: SHOWN_EVENT, drawId: SHOWN_DRAW, drawType: AD_HOC, drawSize: 8, roundsCount: 3, automated: true },
+      ],
+      startDate: DAY,
+      setState: true,
+    });
+    const structureId = drawOf(SHOWN_DRAW).structures[0].structureId;
+    const publish = (roundLimit?: number) =>
+      tournamentEngine.publishEvent({
+        drawDetails: { [SHOWN_DRAW]: { structureDetails: { [structureId]: { published: true, roundLimit } } } },
+        removePriorValues: true,
+        eventId: SHOWN_EVENT,
+      });
+    const options = { withMatchUps: true, withPotentialMatchUps: true };
+    const roundsWithNext = (view: any) =>
+      unique(view.matchUps.filter((matchUp: any) => 'sidesTo' in matchUp).map((matchUp: any) => matchUp.roundNumber));
+
+    // the control: whole, every round but the last has a next round
+    expect(publish().success).toEqual(true);
+    expect(roundsWithNext(unflagged(options))).toEqual([1, 2]);
+    expect(roundsWithNext(published(options))).toEqual([1, 2]);
+
+    // with the third round withheld, the second is the last: it has no next round, as in a draw of two rounds
+    expect(publish(2).success).toEqual(true);
+    const view = published(options);
+    expect(unique(view.matchUps.map((matchUp: any) => matchUp.roundNumber))).toEqual([1, 2]);
+    expect(roundsWithNext(view)).toEqual([1]);
+  });
+});
+
+const unique = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
+
+describe('entries of players who are not placed', () => {
+  it('are read by a filter whether or not a structure of the draw is withheld', () => {
+    mocksEngine.generateTournamentRecord({
+      participantsProfile: { participantsCount: 10 },
+      drawProfiles: [
+        { eventId: SHOWN_EVENT, drawId: SHOWN_DRAW, drawSize: 8, drawType: FIRST_MATCH_LOSER_CONSOLATION },
+      ],
+      startDate: DAY,
+      setState: true,
+    });
+    const entered: string[] = tournamentEngine.getEvent({ eventId: SHOWN_EVENT }).event.entries.map(playerOf);
+    const participantIds: string[] = tournamentEngine
+      .getParticipants()
+      .participants.map(playerOf)
+      .filter((participantId: string) => !entered.includes(participantId));
+    const entry = { eventId: SHOWN_EVENT, participantIds, entryStatus: 'ALTERNATE' };
+    expect(participantIds.length).toEqual(2);
+    expect(tournamentEngine.addEventEntries(entry).success).toEqual(true);
+    expect(tournamentEngine.addDrawEntries({ ...entry, drawId: SHOWN_DRAW }).success).toEqual(true);
+    const alternates = { drawEntryStatuses: ['ALTERNATE'] };
+    const whole = listedIds(alternates);
+    expect(whole.length).toEqual(2);
+
+    expect(tournamentEngine.publishEvent({ eventId: SHOWN_EVENT }).success).toEqual(true);
+    expect(listedIds(alternates, true)).toEqual(whole);
+
+    const result: any = tournamentEngine.publishEvent({
+      drawDetails: {
+        [SHOWN_DRAW]: { publishingDetail: { published: true }, stageDetails: { [MAIN]: { published: true } } },
+      },
+      removePriorValues: true,
+      eventId: SHOWN_EVENT,
+    });
+    expect(result.success).toEqual(true);
+    // an alternate is placed in no structure, so the entry tells nothing of the consolation
+    expect(listedIds(alternates, true)).toEqual(whole);
+  });
+});
+
+describe('published seeding of a stage that is not published', () => {
+  it('is listed on the event entry of a player seeded in that stage', () => {
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [
+        {
+          qualifyingProfiles: [{ structureProfiles: [{ qualifyingPositions: 4, drawSize: 8, seedsCount: 2 }] }],
+          eventId: SHOWN_EVENT,
+          drawId: SHOWN_DRAW,
+          seedsCount: 2,
+          drawSize: 16,
+        },
+      ],
+      startDate: DAY,
+      setState: true,
+    });
+    const { structureId, positionAssignments } = stageOf(QUALIFYING);
+    const assignments = positionAssignments
+      .filter(playerOf)
+      .slice(0, 2)
+      .map(({ participantId }: any, i: number) => ({ seedNumber: i + 1, seedValue: i + 1, participantId }));
+    let result: any = tournamentEngine.assignSeedPositions({ drawId: SHOWN_DRAW, structureId, assignments });
+    expect(result.success).toEqual(true);
+    const qualifying = stageOf(QUALIFYING);
+    const seeded: string[] = qualifying.seedAssignments.map(playerOf).filter(Boolean).sort();
+    expect(seeded.length).toEqual(2);
+    result = tournamentEngine.publishEvent({
+      drawDetails: {
+        [SHOWN_DRAW]: { publishingDetail: { published: true }, stageDetails: { [MAIN]: { published: true } } },
+      },
+      eventId: SHOWN_EVENT,
+    });
+    expect(result.success).toEqual(true);
+    const qualifyingSeeds = (view: any): string[] =>
+      view.participants
+        .filter((p: any) => p.events.some((event: any) => event.seedAssignments?.[QUALIFYING]))
+        .map(playerOf)
+        .sort();
+
+    // seeding is not published: no seed of either stage is listed
+    expect(qualifyingSeeds(published())).toEqual([]);
+
+    // Seeding is published for the event, the qualifying stage is not. As built, the event entry of a player seeded
+    // in qualifying carries that seed, which tells that the player is in the stage; nothing else of the stage is told.
+    expect(tournamentEngine.publishEventSeeding({ eventId: SHOWN_EVENT }).success).toEqual(true);
+    const view = published();
+    expect(qualifyingSeeds(view)).toEqual(seeded);
+    expect(withheldPaths(view, idsOfStructure(qualifying.structureId, SHOWN_DRAW))).toEqual([]);
+    expect(view.derivedDrawInfo[SHOWN_DRAW].qualifyingSeedAssignments).toBeUndefined();
+    for (const participant of view.participants.filter((p: any) => seeded.includes(p.participantId))) {
+      expect(participant.draws).toEqual([]);
+      expect(participant.matchUps).toEqual([]);
+    }
+  });
+});

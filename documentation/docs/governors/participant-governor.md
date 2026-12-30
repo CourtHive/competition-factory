@@ -522,6 +522,8 @@ is only in events that are not published is returned like a participant entered 
 - **Next matchUps**: `winnerTo`, `loserTo`, `potentialParticipants` and `schedule.scheduleConflict` are given only
   among matchUps that are shown. A matchUp whose winner or loser goes to a structure that is not shown keeps the
   stored `winnerMatchUpId` / `loserMatchUpId`, as it does in the published draw, and nothing else of that matchUp.
+  A round robin matchUp's `sidesTo` gives the schedule of each side's next matchUp as that matchUp shows it: for an
+  embargoed round the date alone. `sidesTo` is left out when no matchUp of the next round is shown.
 - **Round**: an AD_HOC structure's rounds beyond its `roundLimit` are left out. A round whose `scheduledRounds` entry
   is embargoed keeps its matchUps and their scheduled date, without time, court or venue.
 - **Seeding**: the seed values of event and draw entries are returned only while the event's seeding is published

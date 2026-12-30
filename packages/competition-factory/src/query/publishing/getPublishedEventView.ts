@@ -95,9 +95,9 @@ export function getPublishedEventView({
 
 /**
  * A published event as a participant filter reads it: its entries, and of its draws and flights only those the
- * published view shows. A draw with a stage or structure that is not shown keeps the structures shown, and the
- * entries of the players placed in them: an entry or a position anywhere else would tell who is in what is not
- * published.
+ * published view shows. A draw with a stage or structure that is not shown keeps the structures shown, and loses
+ * the entries of the players placed only in the others: such an entry or position would tell who is in what is not
+ * published. The entry of a player placed nowhere in the draw (an alternate) stays, as it does in a draw shown whole.
  *
  * Answers `undefined` for an event that is not published.
  */
@@ -105,15 +105,22 @@ export function getPublishedEvent({ status = PUBLIC, event }: { status?: string;
   const view = getPublishedEventView({ event, status });
   if (!view) return undefined;
 
-  const placedIn: Record<string, Set<string>> = {};
+  // by drawId, the players placed only in structures that are not shown
+  const withheldFrom: Record<string, Set<string>> = {};
+  const placedIn = (drawDefinition: DrawDefinition) =>
+    getAllPositionedParticipantIds({ drawDefinition }).allPositionedParticipantIds ?? [];
   const drawDefinitions = (event.drawDefinitions ?? [])
     .filter(({ drawId }) => view.showsDraw(drawId))
     .map((stored) => {
       const drawDefinition = view.shownDraw(stored);
       if (drawDefinition === stored) return stored;
-      const placed = new Set(getAllPositionedParticipantIds({ drawDefinition }).allPositionedParticipantIds);
-      placedIn[stored.drawId] = placed;
-      return { ...drawDefinition, entries: stored.entries?.filter(({ participantId }) => placed.has(participantId)) };
+      const shown = new Set(placedIn(drawDefinition));
+      const withheld = new Set(placedIn(stored).filter((participantId) => !shown.has(participantId)));
+      withheldFrom[stored.drawId] = withheld;
+      return {
+        ...drawDefinition,
+        entries: stored.entries?.filter(({ participantId }) => !withheld.has(participantId)),
+      };
     });
 
   // every draw has a flight holding a copy of its entries, whether or not the draw is shown
@@ -121,9 +128,9 @@ export function getPublishedEvent({ status = PUBLIC, event }: { status?: string;
   const flights = (flightProfile?.flights ?? [])
     .filter(({ drawId }) => view.showsDraw(drawId))
     .map((flight) => {
-      const placed = placedIn[flight.drawId];
-      const shownEntries = (entries: Entry[]) => entries.filter(({ participantId }) => placed.has(participantId));
-      return placed && Array.isArray(flight.drawEntries)
+      const withheld = withheldFrom[flight.drawId];
+      const shownEntries = (entries: Entry[]) => entries.filter(({ participantId }) => !withheld.has(participantId));
+      return withheld && Array.isArray(flight.drawEntries)
         ? { ...flight, drawEntries: shownEntries(flight.drawEntries) }
         : flight;
     });
