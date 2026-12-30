@@ -9,6 +9,7 @@ import { getValidQualifierPlaceholderAction } from './getValidQualifierPlacehold
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { getValidModifyAssignedPairAction } from './getValidModifyAssignedPairAction';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
+import { isEntryStructure } from '@Helpers/drawTopology/entryStructure';
 import { matchUpActions } from '@Query/drawDefinition/matchUpActions/matchUpActions';
 import { getEventScopedRecord } from '@Query/participants/getEventScopedRecord';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
@@ -337,8 +338,7 @@ function addSeedActions({
     participant?: HydratedParticipant;
     drawId: string;
   }) {
-  const validToAssignSeed =
-    structure.stage === QUALIFYING || (structure.stage === MAIN && structure.stageSequence === 1);
+  const validToAssignSeed = isEntryStructure(structure);
 
   if (
     !isByePosition &&
