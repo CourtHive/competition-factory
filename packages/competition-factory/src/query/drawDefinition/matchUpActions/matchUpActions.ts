@@ -1,3 +1,4 @@
+import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { TEAM } from '@Constants/matchUpTypes';
 import { lineClearBlocked, tallyAfterTeamClear, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
@@ -419,7 +420,7 @@ function addStandardActions({
 
   const isInComplete = !isDirectingMatchUpStatus({ matchUpStatus: matchUp.matchUpStatus });
 
-  const scoringActive = isScoringActive({ appliedPolicies, allPositionsAssigned, structure });
+  const scoringActive = positionsReadyForResult({ structure, scoring: appliedPolicies.scoring, allPositionsAssigned });
   const hasParticipants = matchUp.sides?.filter((s) => s?.participantId).length === 2;
 
   // a malformed round link is an error: the matchUp's actions are not offered over it
@@ -684,25 +685,4 @@ function exitBeforeTheOpponentArrives({
   if (!matchUpStatus || ![WALKOVER, DEFAULTED].includes(matchUpStatus) || !stands) return undefined;
   const matchUpStatusCode = inContextMatchUp.sideStatusCodes?.[exitingSideNumber];
   return { ...exiting, recorded: { matchUpStatus, ...(matchUpStatusCode ? { matchUpStatusCode } : {}) } };
-}
-
-function isScoringActive({
-  appliedPolicies,
-  allPositionsAssigned,
-  structure,
-}: {
-  appliedPolicies: PolicyDefinitions;
-  allPositionsAssigned?: boolean;
-  structure?: Structure;
-}) {
-  // the stage-scoped rules sit at the top of the scoring policy (`scoring.stage`), as every bundled policy states them
-  const stageSpecificPolicies = structure?.stage && appliedPolicies?.scoring?.stage?.[structure.stage];
-  const sequenceSpecificPolicies = structure?.stageSequence
-    ? stageSpecificPolicies?.stageSequence?.[structure.stageSequence]
-    : undefined;
-  const requireAllPositionsAssigned =
-    appliedPolicies?.scoring?.requireAllPositionsAssigned ||
-    stageSpecificPolicies?.requireAllPositionsAssigned ||
-    sequenceSpecificPolicies?.requireAllPositionsAssigned;
-  return !requireAllPositionsAssigned || allPositionsAssigned;
 }

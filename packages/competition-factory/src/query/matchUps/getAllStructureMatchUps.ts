@@ -1,3 +1,4 @@
+import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
 import { getMatchUpCompetitiveProfile } from '@Query/matchUp/getMatchUpCompetitiveProfile';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
@@ -24,10 +25,9 @@ import { getRoundMatchUps } from './getRoundMatchUps';
 // constants and types
 import type { ResolvedScheduleTiming } from '@Query/extensions/matchUpFormatTiming/getScheduleTiming';
 import { MISSING_STRUCTURE } from '@Constants/errorConditionConstants';
-import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
+import { POLICY_TYPE_ROUND_NAMING, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import type { ScoringSequencePolicy } from '@Types/policyShapes';
 import {
   ContextContent,
   ContextProfile,
@@ -204,19 +204,23 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     ...params.policyDefinitions,
   };
 
-  // the stage-scoped rules sit at the top of the scoring policy (`scoring.stage`), as every bundled policy states them
-  const stageSpecificPolicies = structure.stage && appliedPolicies?.scoring?.stage?.[structure.stage];
-  const sequenceSpecificPolicies =
-    structure.stageSequence && stageSpecificPolicies?.stageSequence?.[structure.stageSequence];
-  const requireAllPositionsAssigned =
-    appliedPolicies?.scoring?.requireAllPositionsAssigned ||
-    stageSpecificPolicies?.requireAllPositionsAssigned ||
-    (sequenceSpecificPolicies as ScoringSequencePolicy | undefined)?.requireAllPositionsAssigned;
-
   matchUpsMap ??= getMatchUpsMap({ drawDefinition, structure });
 
   const { positionAssignments, allPositionsAssigned } = structureAssignedDrawPositions({ structure });
-  const scoringActive = !requireAllPositionsAssigned || allPositionsAssigned;
+  // A direct read of a group uses the same field of players and stage sequence as a read of the draw.
+  const containingStructure = drawDefinition?.structures?.find((parent) =>
+    structuresOf(parent)?.some((group) => group.structureId === structure.structureId),
+  );
+  const scoringActive = positionsReadyForResult({
+    structure,
+    containingStructure,
+    allPositionsAssigned,
+    scoring: params.policyDefinitions?.scoring,
+    inherited:
+      drawAppliedPolicies?.scoring ??
+      (event && getAppliedPolicies({ event, policyTypes: [POLICY_TYPE_SCORING] }).appliedPolicies?.scoring) ??
+      tournamentAppliedPolicies?.scoring,
+  });
   const { seedAssignments: structureSeedAssignments } = getStructureSeedAssignments({
     provisionalPositioning,
     drawDefinition,

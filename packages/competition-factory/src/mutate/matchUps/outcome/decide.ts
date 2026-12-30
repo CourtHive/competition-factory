@@ -835,7 +835,10 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   /** v1's refusal of the call, met on a copy before any write (`plan/recordedCall.ts`), returned as it stands */
   refusedOnCopy?: ResultType;
 } {
-  let view = buildOutcomeView(args, { submitted: true });
+  // A carried exit arrives as part of another result. Rebuilding a submitted
+  // relabel, on the other hand, must keep the original position requirement.
+  const submission = { submitted: !args.request.flags.propagatingExit };
+  let view = buildOutcomeView(args, submission);
   const submitted = args.request;
   // Resolve an invalid schedule on the submitted call, in refusal order.
   // Rebuilding the view or replacing a result must never set that failure aside.
@@ -853,7 +856,7 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   if (changesCarriedExit(args.request, view)) {
     const flags = { ...args.request.flags, propagateExitStatus: true };
     args = { ...args, request: { ...args.request, flags } };
-    view = buildOutcomeView(args);
+    view = buildOutcomeView(args, submission);
   }
   const refusal: Refusal | undefined = refuseOutcome(args.request, view) ?? refuseTeamWinner(submitted, args, view);
   let replacement: ReturnType<typeof planCall> | undefined;

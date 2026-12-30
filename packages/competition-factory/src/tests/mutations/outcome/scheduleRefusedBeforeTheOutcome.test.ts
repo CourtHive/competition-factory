@@ -11,7 +11,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { setClock } from '@Tools/clock';
-import { frozenInstant, stored } from './clearRecord';
+import { frozenInstant, snapshot, stored } from './clearRecord';
 
 // constants
 
@@ -177,6 +177,7 @@ function carriedWalkover() {
   const { matchUpId } = tournamentEngine
     .allDrawMatchUps({ drawId })
     .matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1);
+  const clean = structuredClone(storedRecord());
   const result = tournamentEngine.setMatchUpStatus({
     drawId,
     matchUpId,
@@ -184,7 +185,7 @@ function carriedWalkover() {
     propagateExitStatus: true,
   });
   expect(result.success).toBe(true);
-  return { relabel: { drawId, matchUpId, outcome: { matchUpStatus: DEFAULTED, winningSide: 1 } as const } };
+  return { clean, relabel: { drawId, matchUpId, outcome: { matchUpStatus: DEFAULTED, winningSide: 1 } as const } };
 }
 
 it('keeps a carried exit and its time unchanged when the schedule write fails', () => {
@@ -214,7 +215,7 @@ it.each([
   { schedule: { stopTime: '10:00' }, propagateExitStatus: undefined },
   { schedule: { venueId: 'missing' }, propagateExitStatus: undefined },
 ])('a scheduled change of a carried exit needs a tournament record %j', ({ schedule, propagateExitStatus }) => {
-  const { relabel } = carriedWalkover();
+  const { clean, relabel } = carriedWalkover();
   const before = structuredClone(storedRecord());
   const notice = vi.fn();
   deleteNotices();
@@ -240,6 +241,10 @@ it.each([
   expect(source).not.toHaveProperty('timeItems');
   expect(source.matchUpStatus).toBe(DEFAULTED);
   expect(stored(source.loserMatchUpId!).matchUpStatus).toBe(DEFAULTED);
+  const after = snapshot().record;
+  expect(tournamentEngine.setState(clean).success).toBe(true);
+  expect(tournamentEngine.setMatchUpStatus({ ...relabel, propagateExitStatus: true }).success).toBe(true);
+  expect(after).toStrictEqual(snapshot().record);
 });
 
 it('refuses an invalid date before relabelling a carried exit', () => {

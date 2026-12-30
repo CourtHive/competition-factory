@@ -1882,20 +1882,9 @@ function downstreamTargets(
   return { ...asked, activeDownstream: getTargetsDownstream({ ...walked, clearing: true }).activeDownstream };
 }
 
-// The structure may narrow result entry without changing the participant
-// and progression policies used to plan movements through other structures.
-function positionRequirement(
-  submitted: boolean,
-  structure: Structure | undefined,
-  inherited: BuildViewArgs['policyDefinitions'],
-  specified: BuildViewArgs['policyDefinitions'],
-) {
-  if (!submitted || !structure) return;
-  const scoring =
-    specified?.scoring ??
-    getAppliedPolicies({ structure, policyTypes: [POLICY_TYPE_SCORING] }).appliedPolicies?.scoring ??
-    inherited?.scoring;
-  return positionsReadyForResult(structure, scoring) ? undefined : { positionsIncomplete: true };
+// Only the submitted match checks positions. A carry may arrive in a structure still being filled.
+function positionRequirement(submitted: boolean, check: Parameters<typeof positionsReadyForResult>[0]) {
+  return submitted && !positionsReadyForResult(check) ? { positionsIncomplete: true } : undefined;
 }
 
 export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}): OutcomeView {
@@ -1956,7 +1945,10 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
   const targetIndex = buildTargetIndex(inContextDrawMatchUps);
   const draw: DrawContext = { inContextDrawMatchUps, drawDefinition, targetIndex };
 
-  const { structure } = findStructure({ drawDefinition, structureId: inContextMatchUp?.structureId });
+  const { structure, containingStructure } = findStructure({
+    drawDefinition,
+    structureId: inContextMatchUp?.structureId,
+  });
   const isTeam = isMatchUpEventType(TEAM)(matchUp.matchUpType);
   const matchUpTieId = inContextMatchUp?.matchUpTieId;
   // the STORED result is judged under the STORED format; what the call would decide, under the
@@ -2155,7 +2147,12 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
         matchUp,
       }),
       requireForScoring,
-      ...positionRequirement(submitted, structure, appliedPolicies, policyDefinitions),
+      ...positionRequirement(submitted, {
+        structure,
+        containingStructure,
+        scoring: policyDefinitions?.scoring,
+        inherited: appliedPolicies.scoring,
+      }),
     },
     feedEligibilityBlockedBy: feed?.sourceRoundMatchUpId ?? lineFeed?.sourceRoundMatchUpId,
     correctionKindBlockedBy: kind?.blockingMatchUpId,
