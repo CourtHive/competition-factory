@@ -47,6 +47,10 @@ type ResultContext = {
   event?: Event;
 };
 
+function lineUnavailable(dual?: MatchUp) {
+  return !dual || (isPropagatedExit({ matchUp: dual }) && !isRecordedHere(dual));
+}
+
 // Each entry is a complete call. A status with no score can be entered before
 // either opponent arrives. Naming a winner or a double exit has narrower rules.
 export function resultActions(context: ResultContext): MatchUpAction[] {
@@ -55,12 +59,7 @@ export function resultActions(context: ResultContext): MatchUpAction[] {
   if (!context.canEnterResult || !current) return actions;
   const line = !!current.matchUpTieId;
   const dual = line ? targets.targetData?.matchUp : current;
-  if (
-    holdsABye(current) ||
-    holdsABye(dual) ||
-    (line && (!dual || (isPropagatedExit({ matchUp: dual }) && !isRecordedHere(dual))))
-  )
-    return actions;
+  if (holdsABye(current) || holdsABye(dual) || (line && lineUnavailable(dual))) return actions;
 
   function offer(
     type: string,
