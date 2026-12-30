@@ -860,19 +860,14 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   if (refusal?.row === 22) replacement = replacePastBye(args, view);
   else if (!refusal) replacement = clearWhereByeWon(args, view);
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
-  if (fields?.failure) {
-    if (args.tournamentRecord) return { refused: fields.failure };
-    // A direct call without a tournament record may still have a complete
-    // result plan. Otherwise its schedule fails before any writer is needed.
-    args = { ...args, writeOnCopy: undefined };
-  }
+  if (fields?.failure) return { refused: fields.failure };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const decision = replacement ?? planCall(args, view);
   if (decision.refused) return { refused: decision.refused };
   const { outcome, phases, route, refusedOnCopy } = decision;
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
   if (refusedOnCopy) return { refusedOnCopy };
-  if (!outcome.ops || !OWNED_SHAPES.has(outcome.shape)) return fields?.failure ? { refused: fields.failure } : {};
+  if (!outcome.ops || !OWNED_SHAPES.has(outcome.shape)) return {};
   const { shape } = outcome;
   let ops = outcome.ops;
   if (fields && !outcome.recordedResult) {

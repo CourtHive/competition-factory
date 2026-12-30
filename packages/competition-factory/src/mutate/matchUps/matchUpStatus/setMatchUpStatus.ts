@@ -81,6 +81,7 @@ import {
   INVALID_SCORE,
   INVALID_VALUES,
   INVALID_WINNING_SIDE,
+  MISSING_TOURNAMENT_RECORD,
   SETTLE_BOUND_REACHED,
 } from '@Constants/errorConditionConstants';
 import {
@@ -171,6 +172,13 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
 
   const drawCheck = checkRequiredParameters(params, [{ [DRAW_DEFINITION]: true }]);
   if (drawCheck.error) return drawCheck;
+
+  // The schedule and result are one call. A direct caller must supply the record
+  // even when the result alone could be planned from the draw.
+  if (params.schedule && params.outcome && !params.tournamentRecord) {
+    const stack = 'setMatchUpStatus';
+    return decorateResult({ result: { error: MISSING_TOURNAMENT_RECORD, stack: [stack] }, stack });
+  }
 
   // read before the write only when asked: the account compares this reading with one taken after
   const before = params.returnOutcomeAccount ? accountReading(params) : undefined;
