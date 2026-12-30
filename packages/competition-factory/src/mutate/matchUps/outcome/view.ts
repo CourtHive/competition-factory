@@ -1882,6 +1882,22 @@ function downstreamTargets(
   return { ...asked, activeDownstream: getTargetsDownstream({ ...walked, clearing: true }).activeDownstream };
 }
 
+// The structure may narrow result entry without changing the participant
+// and progression policies used to plan movements through other structures.
+function positionRequirement(
+  submitted: boolean,
+  structure: Structure | undefined,
+  inherited: BuildViewArgs['policyDefinitions'],
+  specified: BuildViewArgs['policyDefinitions'],
+) {
+  if (!submitted || !structure) return;
+  const scoring =
+    specified?.scoring ??
+    getAppliedPolicies({ structure, policyTypes: [POLICY_TYPE_SCORING] }).appliedPolicies?.scoring ??
+    inherited?.scoring;
+  return positionsReadyForResult(structure, scoring) ? undefined : { positionsIncomplete: true };
+}
+
 export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}): OutcomeView {
   const { tournamentRecord, drawDefinition, event, request, policyDefinitions } = args;
   const empty: OutcomeView = {
@@ -1999,7 +2015,6 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
   const appliedPolicies =
     getAppliedPolicies({
       policyTypes: [POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING],
-      structure,
       tournamentRecord,
       drawDefinition,
       event,
@@ -2140,7 +2155,7 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
         matchUp,
       }),
       requireForScoring,
-      ...(submitted && !positionsReadyForResult(structure, appliedPolicies.scoring) && { positionsIncomplete: true }),
+      ...positionRequirement(submitted, structure, appliedPolicies, policyDefinitions),
     },
     feedEligibilityBlockedBy: feed?.sourceRoundMatchUpId ?? lineFeed?.sourceRoundMatchUpId,
     correctionKindBlockedBy: kind?.blockingMatchUpId,
