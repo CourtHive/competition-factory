@@ -2062,21 +2062,13 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
     event,
   });
 
-  // Only the submitted clear substitutes the result earned on the lines.
-  // A temporary clear inside a correction must remain a bare clear.
-  const releasedExit = resultAfterClear(
+  const { releasedExit, dualProjection } = teamResults(
     request,
     inContextMatchUp,
     { drawDefinition, matchUpsMap, structure, event },
     submitted,
+    isTeam ? (matchUp as HydratedMatchUp) : undefined,
   );
-  let dualProjection: OutcomeView['dualProjection'];
-  if (isTeam && request.flags.enableAutoCalc) {
-    dualProjection = projectTeamOutcome(
-      { matchUp: matchUp as HydratedMatchUp, drawDefinition, matchUpsMap, structure, event },
-      request,
-    );
-  }
 
   return {
     ...empty,
@@ -2542,12 +2534,32 @@ function scoreOnChangedExit(
   return tallyAfterTeamClear({ ...context, matchUp })?.score;
 }
 
+// Only the submitted clear substitutes the result earned on the lines.
+// A temporary clear inside a correction must remain a bare clear.
+function teamResults(
+  request: OutcomeRequest,
+  inContextMatchUp: HydratedMatchUp | undefined,
+  context: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'>,
+  submitted: boolean,
+  team?: HydratedMatchUp,
+) {
+  const releasedExit = resultAfterClear(request, inContextMatchUp, context, submitted);
+  let dualProjection: OutcomeView['dualProjection'];
+  if (team && request.flags.enableAutoCalc) {
+    dualProjection = projectTeamOutcome({ matchUp: team, ...context }, request);
+    if (!releasedExit && dualProjection.score)
+      dualProjection.onClear = resultAfterClear(request, inContextMatchUp, context, submitted, dualProjection);
+  }
+  return { releasedExit, dualProjection };
+}
+
 // The same projection also determines whether the team clear is offered.
 function resultAfterClear(
   request: OutcomeRequest,
   dualMatchUp: HydratedMatchUp | undefined,
   context: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'>,
   submitted: boolean,
+  projection?: OutcomeView['dualProjection'],
 ): OutcomeView['releasedExit'] {
   if (
     !submitted ||
@@ -2558,8 +2570,10 @@ function resultAfterClear(
   )
     return;
   const { structure } = context;
-  const tally = tallyAfterTeamClear({ ...context, matchUp: dualMatchUp });
-  if (!tally?.score) return;
+  // When the clear restores automatic scoring, the standing lines count
+  // even if the previous decision was entered by hand.
+  const tally = projection ?? tallyAfterTeamClear({ ...context, matchUp: dualMatchUp });
+  if (!tally?.score || tally.missingTeams) return;
   const matchUpStatus = projectedDualStatus({
     dualMatchUp,
     structure,

@@ -61,7 +61,10 @@ function statusRoute(request: OutcomeRequest, view: OutcomeView): Route {
 function noDownstreamRoute(request: OutcomeRequest, view: OutcomeView): Route {
   const { matchUpStatus, winningSide, score, flags } = request;
   const { existing, line } = view;
-  const scoreHasValue = !!checkScoreHasValue({ score });
+  // A clear can restore a completed 0-0 from the lines. Count that tally
+  // like any other draw so the manual winner comes off the match and the standings.
+  const scoreHasValue =
+    view.dualProjection?.onClear?.result.matchUpStatus === COMPLETED || !!checkScoreHasValue({ score });
   // A standing dual award can supply a projected winner while this line still has only a partial score.
   const scoreWithNoWinner =
     scoreHasValue && !isDoubleExit(matchUpStatus) && !PRESERVE_SCORE.has(matchUpStatus) && !winningSide;

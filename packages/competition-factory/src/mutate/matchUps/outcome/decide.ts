@@ -170,8 +170,10 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   // v1's refusal of the call on a copy, where the recorder ran it whole and v1 refused
   let refusedOnCopy: ResultType | undefined;
   args = { ...args, clockFree: getCapturedClock() === undefined, request: playedWin(args.request, view) };
-  // TEAM auto-calc: a dual whose result is computed from its lines takes the PROJECTED winner and score in
-  // place of the call's before anything is routed, as `handleTeamAutoCalc` rewrites v1's parameters
+  // Check a submitted clear as it was sent. Only its plan takes
+  // the status, score and winner from the standing lines.
+  const restored = view.dualProjection?.onClear;
+  if (restored) view = { ...view, releasedExit: restored };
   const planned = autoCalculated(args.request, view);
   const route = chooseRoute(planned, view);
   if (route === 'winner') view = afterNobodySentOn(view);
@@ -1094,6 +1096,7 @@ function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | und
 
 function autoCalculated(request: OutcomeRequest, view: OutcomeView): OutcomeRequest {
   if (!view.isTeam || !request.flags.enableAutoCalc || !view.dualProjection) return request;
+  if (view.dualProjection.onClear) return { ...request, ...view.dualProjection.onClear.result };
   return { ...request, winningSide: view.dualProjection.projectedWinningSide, score: view.dualProjection.score };
 }
 
