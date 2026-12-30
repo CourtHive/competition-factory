@@ -1,4 +1,5 @@
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { isEntryStructure } from '@Helpers/drawTopology/entryStructure';
 import { structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 
@@ -22,8 +23,10 @@ type PositionCheck = {
 };
 
 /** The call overrides the structure, which overrides the inherited policy.
- * The actions query already resolved all three together. */
+ * The actions query already resolved all three together.
+ * Only a structure a draw is entered through is asked to be full: the others fill as results come in. */
 function requiresPositions(structure: Structure, check: PositionCheck) {
+  if (!isEntryStructure(structure)) return false;
   const scoring = check.appliedPolicies
     ? check.appliedPolicies.scoring
     : (check.scoring ?? attachedScoring(structure) ?? check.inherited);
