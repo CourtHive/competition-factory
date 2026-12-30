@@ -1,4 +1,10 @@
-import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import {
+  MATCHUP_NOT_FOUND,
+  STRUCTURE_NOT_FOUND,
+  MISSING_TOURNAMENT_RECORD,
+  MISSING_DRAW_DEFINITION,
+  MISSING_MATCHUP_ID,
+} from '@Constants/errorConditionConstants';
 import type { ResultType, MatchUpsMap } from '@Types/factoryTypes';
 import { addMatchUpScheduleItems } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -70,6 +76,12 @@ type ScheduleWrite = { schedule: MatchUpSchedule; timeItems?: MatchUp['timeItems
 type SchedulePlan = { write?: ScheduleWrite; failure?: ResultType };
 const scheduled = new WeakMap<OutcomeRequest, SchedulePlan>();
 
+// The caller adds the outer frame. A schedule write has its own inner
+// frame, while a missing match or structure is a lookup failure.
+function scheduleWriteFailure(result: ResultType): SchedulePlan {
+  return { failure: { ...result, stack: ['setMatchUpStatus'] } };
+}
+
 function scheduledFor(args: ScheduleArgs): SchedulePlan {
   const cached = scheduled.get(args.request);
   if (cached) return cached;
@@ -83,13 +95,16 @@ function scheduledFor(args: ScheduleArgs): SchedulePlan {
 function planSchedule({ tournamentRecord, drawDefinition, request, view }: ScheduleArgs): SchedulePlan {
   const schedule = request.carries?.schedule;
   const matchUpId = request.matchUpId;
-  if (!schedule || !matchUpId || !drawDefinition || view.scheduleRefusal) return {};
-  if (!tournamentRecord) return { failure: { error: MISSING_TOURNAMENT_RECORD } };
+  if (!schedule || view.scheduleRefusal) return {};
+  if (!matchUpId) return { failure: { error: MISSING_MATCHUP_ID } };
+  if (!drawDefinition) return { failure: { error: MISSING_DRAW_DEFINITION } };
+  if (!tournamentRecord) return scheduleWriteFailure({ error: MISSING_TOURNAMENT_RECORD });
   // Keep the parent match around a line while the scheduling module resolves it.
   const dual = view.line?.dualMatchUpId;
   const structure = holdingStructure(drawDefinition.structures, dual ?? matchUpId);
   const stored = matchUpsOf(structure)?.find((m) => m.matchUpId === (dual ?? matchUpId));
-  if (!structure || !stored) return {};
+  if (!structure || !stored) return { failure: { error: MATCHUP_NOT_FOUND } };
+  if (!structure.structureId) return { failure: { error: STRUCTURE_NOT_FOUND } };
   const copy = cloneData(stored);
   const scratch = { ...drawDefinition, structures: [{ ...structure, matchUps: [copy] } as Structure] };
   const result = addMatchUpScheduleItems({
@@ -99,9 +114,9 @@ function planSchedule({ tournamentRecord, drawDefinition, request, view }: Sched
     disableNotice: true,
     drawDefinition: scratch,
   });
-  if (result.error) return { failure: result };
+  if (result.error) return scheduleWriteFailure(result);
   const target = dual ? copy.tieMatchUps?.find((m) => m.matchUpId === matchUpId) : copy;
-  if (!target) return {};
+  if (!target) return { failure: { error: MATCHUP_NOT_FOUND } };
   // Play times and court allocations are stored as time items beside the schedule.
   const held = dual ? stored.tieMatchUps?.find((m) => m.matchUpId === matchUpId) : stored;
   const timed = target.timeItems?.length !== held?.timeItems?.length;

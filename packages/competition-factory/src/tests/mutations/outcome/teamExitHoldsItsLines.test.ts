@@ -1,6 +1,8 @@
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
-import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { expectTeamWinnerRefused } from '@Tests/testHarness/outcome/manualTeamWinner';
+import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
+import { INVALID_DATE, INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -27,6 +29,8 @@ import {
   TO_BE_PLAYED,
   COMPLETED,
   IN_PROGRESS,
+  NOT_PLAYED,
+  SUSPENDED,
 } from '@Constants/matchUpStatusConstants';
 import { SINGLE_ELIMINATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION } from '@Constants/topicConstants';
@@ -549,3 +553,130 @@ it.each([true, false])(
     expect(cancel(true)).toStrictEqual(direct);
   },
 );
+
+it.each([IN_PROGRESS, SUSPENDED, NOT_PLAYED] as const)('refuses a team winner hidden behind %s', (matchUpStatus) => {
+  const { dual } = start();
+  const notice = vi.fn();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notice, [MODIFY_DRAW_DEFINITION]: notice } });
+  expectTeamWinnerRefused({ drawId, matchUpId: dual.matchUpId, outcome: { matchUpStatus, winningSide: 1 } });
+  expect(notice).not.toHaveBeenCalled();
+});
+
+const overtime = { decidedIn: 'EXTERNAL', decidedBy: { method: 'OFFICIAL_DECISION' } } as const;
+const levelSet = (points: number) => ({ setNumber: 1, side1Score: points, side2Score: points });
+
+it.each([
+  [0, 2],
+  [2, undefined],
+  [2, 1],
+  [3, 2],
+] as const)('refuses an outside decision after %i of three lines with submitted tally %s', (count, points) => {
+  const { dual, lines, send } = start();
+  for (const [i, line] of lines.slice(0, count).entries()) send(line, { winningSide: 1 + (i % 2) });
+  const score = { overtime, ...(points !== undefined && { sets: [levelSet(points)] }) };
+  expectTeamWinnerRefused({
+    drawId,
+    matchUpId: dual.matchUpId,
+    outcome: { matchUpStatus: COMPLETED, winningSide: 2, score },
+  });
+});
+
+it('accepts only the level set the completed lines earned', () => {
+  const { dual, lines, send } = start(SINGLE_ELIMINATION, {
+    collectionDefinitions: [{ ...tieFormat.collectionDefinitions[0], matchUpCount: 2 }],
+    winCriteria: { valueGoal: 1.5 },
+  });
+  send(lines[0], { winningSide: 1 });
+  send(lines[1], { winningSide: 2 });
+  expect(dual.score?.scoreStringSide1).toBe('1-1');
+  const decide = (points: number): MatchUpOutcome => {
+    const score = { overtime, sets: [levelSet(points)] };
+    return { matchUpStatus: COMPLETED, winningSide: 2, score };
+  };
+  expectTeamWinnerRefused({ drawId, matchUpId: dual.matchUpId, outcome: decide(2) });
+  send(dual, decide(1));
+  expect(dual).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2, score: { sets: [levelSet(1)], overtime } });
+});
+
+it('offers and accepts a manual winner when the flag is stored as an extension', () => {
+  const { dual, send } = start();
+  dual.extensions = [...(dual.extensions ?? []), { name: DISABLE_AUTO_CALC, value: true }];
+  const actions = engine.matchUpActions({ drawId, matchUpId: dual.matchUpId }).validActions;
+  expect(actions?.map((a) => a.type)).toContain(SCORE);
+  send(dual, { winningSide: 2 });
+  expect(dual).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
+});
+
+it('refuses an invalid date before releasing a team exit over a played line', () => {
+  const { dual, lines, send } = start();
+  send(lines[0], { winningSide: 1 });
+  send(dual, { matchUpStatus: DEFAULTED, winningSide: 2 });
+  const before = structuredClone(storedRecord());
+  const notice = vi.fn();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notice, [MODIFY_DRAW_DEFINITION]: notice } });
+  const result = engine.setMatchUpStatus({
+    drawId,
+    matchUpId: dual.matchUpId,
+    outcome: clear,
+    schedule: { scheduledDate: 'not-a-date' },
+  });
+  expect(result.error).toEqual(INVALID_DATE);
+  expect(storedRecord()).toStrictEqual(before);
+  expect(notice).not.toHaveBeenCalled();
+});
+
+it('keeps the manual score when cancelling a held default in a group', () => {
+  const { dual, lines, send } = start(ROUND_ROBIN);
+  expect(engine.disableTieAutoCalc({ drawId, matchUpId: dual.matchUpId }).success).toBe(true);
+  send(lines[0], { winningSide: 1 });
+  const score = {
+    sets: [{ setNumber: 1, side1Score: 1, side2Score: 0 }],
+    scoreStringSide1: '1-0',
+    scoreStringSide2: '0-1',
+  };
+  send(dual, { matchUpStatus: DEFAULTED, winningSide: 1, score });
+  send(lines[1], { winningSide: 2 });
+  send(dual, { matchUpStatus: CANCELLED });
+  expect(dual.matchUpStatus).toBe(CANCELLED);
+  expect(dual.score).toStrictEqual(score);
+});
+
+it('withdraws a winner earned on the lines when a correction leaves them level', () => {
+  const { dual, lines, send, matches, teams } = start();
+  send(lines[0], { winningSide: 1 });
+  send(lines[1], { winningSide: 1 });
+  expect(dual.winningSide).toBe(1);
+  const next = defined(teams.find((m) => m.roundNumber === 2));
+  expect(next.drawPositions?.filter(Boolean)).toHaveLength(1);
+  send(lines[1], { winningSide: 2 });
+  expect(dual.winningSide).toBeUndefined();
+  expect(next.drawPositions?.filter(Boolean)).toHaveLength(0);
+  const corrected = matches();
+  const fresh = start();
+  fresh.send(fresh.lines[0], { winningSide: 1 });
+  fresh.send(fresh.lines[1], { winningSide: 2 });
+  expect(corrected).toStrictEqual(fresh.matches());
+});
+
+it('keeps an event-reported score when cancelling a held default in a group', () => {
+  const format = { ...tieFormat, scoreSource: 'REPORTED' };
+  expect(
+    mocks.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 4, drawId, drawType: ROUND_ROBIN, eventType: TEAM, tieFormat: format }],
+      nonRandom: 1,
+      setState: true,
+    }).success,
+  ).toBe(true);
+  const dual = defined(engine.allDrawMatchUps({ drawId }).matchUps.find((m) => m.matchUpType === TEAM));
+  const { matchUpId } = dual;
+  const score = {
+    sets: [{ setNumber: 1, side1Score: 1, side2Score: 0 }],
+    scoreStringSide1: '1-0',
+    scoreStringSide2: '0-1',
+  };
+  const outcome = { matchUpStatus: DEFAULTED, winningSide: 1, score };
+  expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toBe(true);
+  expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: { matchUpStatus: CANCELLED } }).success).toBe(true);
+  expect(stored(matchUpId).matchUpStatus).toBe(CANCELLED);
+  expect(stored(matchUpId).score).toStrictEqual(score);
+});

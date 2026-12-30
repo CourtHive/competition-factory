@@ -11,10 +11,14 @@ import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
 
-import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { DEFAULTED, WALKOVER, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import {
+  INVALID_DATE,
   INVALID_END_TIME,
   MISSING_TOURNAMENT_RECORD,
+  STRUCTURE_NOT_FOUND,
   INVALID_RESUME_TIME,
   INVALID_STOP_TIME,
   INVALID_VALUES,
@@ -154,4 +158,46 @@ it('returns a schedule write error unchanged before committing the result', () =
   } finally {
     blocked.mockRestore();
   }
+});
+
+it('refuses an invalid date before relabelling a carried exit', () => {
+  const drawId = 'd';
+  mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 8, drawId, drawType: FIRST_ROUND_LOSER_CONSOLATION }],
+    nonRandom: 1,
+    setState: true,
+  });
+  const { matchUpId } = tournamentEngine
+    .allDrawMatchUps({ drawId })
+    .matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1);
+  const result = tournamentEngine.setMatchUpStatus({
+    drawId,
+    matchUpId,
+    outcome: { matchUpStatus: WALKOVER, winningSide: 1 },
+    propagateExitStatus: true,
+  });
+  expect(result.success).toBe(true);
+  const before = structuredClone(storedRecord());
+  const relabel = tournamentEngine.setMatchUpStatus({
+    drawId,
+    matchUpId,
+    outcome: { matchUpStatus: DEFAULTED, winningSide: 1 },
+    schedule: { scheduledDate: 'not-a-date' },
+  });
+  expect(relabel.error).toEqual(INVALID_DATE);
+  expect(storedRecord()).toStrictEqual(before);
+});
+
+it('returns the structure lookup error without a schedule writer frame', () => {
+  const args = scheduledWinner();
+  const structure = args.drawDefinition.structures![0];
+  Reflect.deleteProperty(structure, 'structureId');
+  const before = structuredClone(args.tournamentRecord);
+  const copied = vi.spyOn(recording, 'recordWholeCall').mockClear();
+  const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+  const refused = setMatchUpStatus({ ...args, outcome: { winningSide: 1 }, schedule: { startTime: '10:00' } });
+  expect(refused).toMatchObject({ error: STRUCTURE_NOT_FOUND, stack: ['setMatchUpStatus'] });
+  expect(args.tournamentRecord).toStrictEqual(before);
+  expect(copied).not.toHaveBeenCalled();
+  expect(old).not.toHaveBeenCalled();
 });

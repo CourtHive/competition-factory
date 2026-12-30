@@ -1,4 +1,4 @@
-import { enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
+import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { getProvider, getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
@@ -646,13 +646,16 @@ it(
       tieFormat: resolveTieFormat(DOMINANT_DUO),
     });
     const dual = matchUps.find((m) => m.tieMatchUps?.length)!;
-    expect(enterManualWinner({ drawId, matchUpId: dual.matchUpId, outcome: { winningSide: 1 } }).success).toBe(true);
+    expect(previouslyDeclaredWinner({ drawId, matchUpId: dual.matchUpId, outcome: { winningSide: 1 } }).success).toBe(
+      true,
+    );
     const line = dual.tieMatchUps![0];
     expect(Object.hasOwn(line, 'winningSide')).toBe(false);
     writeKeepingDual(drawId, dual, line.matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
     expect(line.matchUpStatus).toBe(DOUBLE_DEFAULT);
     expect(Object.hasOwn(line, 'winningSide')).toBe(false);
     expect(dual.winningSide).toBe(1);
+    expect(dual.disableAutoCalc).toBeFalsy();
   },
 );
 

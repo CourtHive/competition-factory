@@ -20,21 +20,33 @@ function supportsNotes({ view, request }: Pick<PlanArgs, 'view' | 'request'>): b
   );
 }
 
+function pendingExit(status: string | undefined, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>) {
+  return (
+    status === TO_BE_PLAYED && !op.winningSide && (op.matchUpStatus === WALKOVER || op.matchUpStatus === DEFAULTED)
+  );
+}
+
+function exitTargets(view: PlanArgs['view']) {
+  const next = indexed(view, view.targets.winnerMatchUpId);
+  const rematch =
+    next?.winnerMatchUpId && next.winnerMatchUpId === next.loserMatchUpId
+      ? indexed(view, next.winnerMatchUpId)
+      : undefined;
+  return { next, rematch };
+}
+
 // A first double exit can write one pending exit. A closed final has
 // two incoming paths but only one rematch. The BYE that carries an
 // exit between them gets a receipt, never the operator's note.
 export function notedDoubleExit(
   args: Pick<PlanArgs, 'request' | 'view' | 'settles'>,
   planned: OutcomeOp[],
+  changeAddressedNote: boolean,
 ): OutcomeOp[] | undefined {
   const { view, request } = args;
   const notes = request.carries?.notes;
   if (!notes || typeof notes !== 'string' || !request.matchUpId || !supportsNotes(args)) return;
-  const next = indexed(view, view.targets.winnerMatchUpId);
-  const rematch =
-    next?.winnerMatchUpId && next.winnerMatchUpId === next.loserMatchUpId
-      ? indexed(view, next.winnerMatchUpId)
-      : undefined;
+  const { next, rematch } = exitTargets(view);
   const relabel = isDoubleExit(view.existing.matchUpStatus);
   if (relabel) {
     if (
@@ -45,6 +57,7 @@ export function notedDoubleExit(
       return;
   } else if (view.existing.matchUpStatus !== TO_BE_PLAYED || view.targets.loserMatchUpId || view.targets.loserLink)
     return;
+  const unchanged = changeAddressedNote ? undefined : request.matchUpId;
   const ops: OutcomeOp[] = [];
   const written = new Set<string>();
   for (const op of planned) {
@@ -54,13 +67,7 @@ export function notedDoubleExit(
     }
     const { matchUpId, matchUpStatus } = op;
     if (matchUpId === next?.matchUpId) {
-      if (
-        !relabel &&
-        (next.matchUpStatus !== TO_BE_PLAYED ||
-          op.winningSide ||
-          (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED))
-      )
-        return;
+      if (!relabel && !pendingExit(next.matchUpStatus, op)) return;
       // Relabelling never reopened the final. Withdraw the old
       // receipts under the standing status to preserve its score time.
       if (relabel && matchUpStatus === TO_BE_PLAYED) {
@@ -70,7 +77,8 @@ export function notedDoubleExit(
       }
     } else if (matchUpId !== request.matchUpId && (!relabel || matchUpId !== rematch?.matchUpId)) return;
     written.add(matchUpId);
-    ops.push({ ...op, notes });
+    // A repeated note still belongs to a new exit further on.
+    ops.push(matchUpId === unchanged ? op : { ...op, notes });
   }
   if (!written.has(request.matchUpId) || (relabel && written.size !== 3) || args.settles?.(ops)) return;
   return ops;

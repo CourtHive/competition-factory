@@ -1,3 +1,5 @@
+import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { isAnyExit } from '@Validators/isExit';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { defined } from '@Tests/helpers/defined';
 import { storedRecord } from './objectGraph';
@@ -7,7 +9,8 @@ import engine from '@Engines/syncEngine';
 
 // constants
 import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
-import { COMPLETED } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, CANCELLED } from '@Constants/matchUpStatusConstants';
+import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
 
 type Request = {
   drawId: string;
@@ -26,14 +29,26 @@ export function expectTeamWinnerRefused<T extends Request>(request: T) {
   expect(getTournamentRecords()).toStrictEqual(before);
 }
 
+function namesWinner({ outcome, disableAutoCalc }: Request) {
+  const { winningSide, matchUpStatus } = outcome;
+  return (
+    !!winningSide &&
+    !disableAutoCalc &&
+    !isAnyExit(matchUpStatus) &&
+    matchUpStatus !== ABANDONED &&
+    matchUpStatus !== CANCELLED
+  );
+}
+
 // A fixture needing a declared winner first exercises the same request with
 // automatic scoring, then puts the match into manual scoring explicitly.
 export function enterManualWinner<T extends Request>(request: T) {
-  const { matchUpId, drawId, outcome, disableAutoCalc } = request;
-  if (!outcome.winningSide || (outcome.matchUpStatus && outcome.matchUpStatus !== COMPLETED) || disableAutoCalc)
-    return engine.setMatchUpStatus(request);
+  if (!namesWinner(request)) return engine.setMatchUpStatus(request);
+  const { matchUpId, drawId } = request;
   const { matchUp } = engine.findMatchUp({ matchUpId, drawId, inContext: false });
-  if (!matchUp?.disableAutoCalc) expectTeamWinnerRefused(request);
+  const manual =
+    matchUp && firstClassOrExtension({ element: matchUp, attribute: 'disableAutoCalc', name: DISABLE_AUTO_CALC });
+  if (!manual) expectTeamWinnerRefused(request);
   return engine.setMatchUpStatus({ ...request, disableAutoCalc: true });
 }
 
@@ -42,12 +57,7 @@ export function enterManualWinner<T extends Request>(request: T) {
 // then model that imported input so subsequent lines can decide the match.
 export function previouslyDeclaredWinner<T extends Request>(request: T) {
   const result = enterManualWinner(request);
-  if (
-    result.success &&
-    !request.disableAutoCalc &&
-    request.outcome.winningSide &&
-    (!request.outcome.matchUpStatus || request.outcome.matchUpStatus === COMPLETED)
-  ) {
+  if (result.success && namesWinner(request)) {
     const drawDefinition = storedRecord()
       .events?.flatMap((e) => e.drawDefinitions ?? [])
       .find((d) => d.drawId === request.drawId);

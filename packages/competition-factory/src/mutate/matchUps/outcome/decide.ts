@@ -847,21 +847,19 @@ export function decideOutcomeV2(args: BuildViewArgs): {
     if (blocked) return { refused: toResult(blocked, args) };
     const { releasedExit } = view;
     args = { ...args, request: { ...args.request, ...releasedExit.result } };
-    view = { ...buildOutcomeView(args), releasedExit };
+    view = { ...buildOutcomeView(args), releasedExit, scheduleRefusal: view.scheduleRefusal };
   }
   if (changesCarriedExit(args.request, view)) {
     const flags = { ...args.request.flags, propagateExitStatus: true };
     args = { ...args, request: { ...args.request, flags } };
-    view = buildOutcomeView(args);
+    view = { ...buildOutcomeView(args), scheduleRefusal: view.scheduleRefusal };
   }
   const refusal: Refusal | undefined = refuseOutcome(args.request, view) ?? refuseTeamWinner(submitted, args, view);
   let replacement: ReturnType<typeof planCall> | undefined;
   if (refusal?.row === 22) replacement = replacePastBye(args, view);
   else if (!refusal) replacement = clearWhereByeWon(args, view);
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
-  // The caller adds the outer frame. Keep the inner frame of a schedule
-  // write failure, without running the result writer on a copy.
-  if (fields?.failure) return { refused: { ...fields.failure, stack: ['setMatchUpStatus'] } };
+  if (fields?.failure) return { refused: fields.failure };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const decision = replacement ?? planCall(args, view);
   if (decision.refused) return { refused: decision.refused };
@@ -873,8 +871,8 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   let ops = outcome.ops;
   if (fields && !outcome.recordedResult) {
     const forwarded =
-      route === DOUBLE_EXIT_ROUTE && fields.notes
-        ? notedDoubleExit({ view, request: submitted, settles: carrySettles(args, view) }, ops)
+      route === DOUBLE_EXIT_ROUTE && submitted.carries?.notes
+        ? notedDoubleExit({ view, request: submitted, settles: carrySettles(args, view) }, ops, !!fields.notes)
         : undefined;
     ops = forwarded ?? withResultFields(fields, ops);
   }

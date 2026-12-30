@@ -2974,9 +2974,8 @@ function enteredAfterClear(args: PlanArgs, open: OutcomeOp[] = []): OutcomePlan 
 function withPointsPlayed({ request, view, write }: PlanArgs, ops: OutcomeOp[]): OutcomeOp[] {
   const { score, scoreHasValue } = view.existing;
   if (request.score || !score || !write) return ops;
-  // A fresh cancellation leaves the played lines but no team score or
-  // list of counted lines, even if the previous decision held points.
-  if (view.isTeam && write.matchUpStatus === CANCELLED) return ops;
+  // A fresh cancellation drops the tally and keeps the played lines.
+  if (view.teamWinnerFromLines && write.matchUpStatus === CANCELLED) return ops;
   const walkover = write.matchUpStatus === WALKOVER || write.matchUpStatus === DOUBLE_WALKOVER;
   if (!walkover && (!scoreHasValue || isDoubleExit(write.matchUpStatus) || write.resetsScore || write.omitsScore))
     return ops;

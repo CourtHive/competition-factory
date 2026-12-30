@@ -103,10 +103,18 @@ it.each(exits)('a refused winner leaves the time of a line intact before a %s', 
   setClock(at('10:00'));
   expectTeamWinnerRefused({ drawId, matchUpId, outcome: { matchUpStatus: COMPLETED, winningSide: 1 } });
   expect(storedDual(matchUpId).schedule?.scoredTime).toBe(at('09:00'));
-  const corrected = writeDual('11:00', matchUpId, { matchUpStatus: exit, winningSide: 1 }, 1);
-  const fresh = setup(true);
-  write('09:00', lineIds(fresh)[0], { winningSide: 1 });
-  expect(corrected).toBe(writeDual('11:00', fresh, { matchUpStatus: exit, winningSide: 1 }, 1));
+  // This exit is the first team decision.
+  expect(writeDual('11:00', matchUpId, { matchUpStatus: exit, winningSide: 1 }, 1)).toBe(at('11:00'));
+});
+
+it.each(exits)('a declared team winner with one line played keeps its time when corrected to %s', (exit) => {
+  const matchUpId = setup(true);
+  write('09:00', lineIds(matchUpId)[0], { winningSide: 1 });
+  // Import the decision with its original score time. A new manual decision
+  // entered later would take the time of that call instead.
+  expect(writeDual('09:00', matchUpId, { matchUpStatus: COMPLETED, winningSide: 1 }, 1)).toBe(at('09:00'));
+  expect(storedDual(matchUpId).disableAutoCalc).toBeFalsy();
+  expect(writeDual('11:00', matchUpId, { matchUpStatus: exit, winningSide: 1 }, 1)).toBe(at('09:00'));
 });
 
 it.each(exits)('a dual its lines decided keeps its last line time when corrected to %s 1', (exit) => {
