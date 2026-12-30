@@ -613,6 +613,7 @@ recorded, it is removed with `CLEAR_SCORE`.
 - `SCORE` - Modify score (unless restricted)
 - `CLEAR_SCORE` - Remove an eligible result even if other draw positions still need to be filled.
 - A team exit can keep the same winner and still change the loser’s eligibility for consolation. The engine withholds that exit if a later result depends on eligibility. It also protects results entered on the losing path when a correction would change whether an exit carries. Turning carry on can replace an entered result. Turning it off can withdraw an award another team has played on from.
+- An official decision needs a stored tally matching the level result of the completed lines. A manual result or walkover can leave the team without that tally. The same checks on later results apply to decisions and exits.
 - After an official decision breaks a level team tie, a call without a score would keep the recorded decision. The engine withholds exits and called-off statuses that conflict with it. A new decision and an explicit clear remain available where permitted.
 - `PENALTY` - Add penalties
 - `REFEREE`, `SCHEDULE_DATE`, `SCHEDULE_TIME`, `START`, `END` - correct the date, time, official and recorded times

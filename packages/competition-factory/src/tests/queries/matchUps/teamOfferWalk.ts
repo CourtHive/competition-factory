@@ -1,4 +1,5 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { createSeededRandom } from '@Tools/prng';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -19,13 +20,16 @@ import {
   ROUND_ROBIN,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
-import { WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_WALKOVER, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { SCORE, SCORE_METHOD } from '@Constants/matchUpActionConstants';
-import { SINGLES, TEAM } from '@Constants/eventConstants';
+import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import type { MatchUpAction } from '@Query/drawDefinition/positionActions/actionPolicyUtils';
 import type { LineUp, MatchUpOutcome } from '@Types/factoryTypes';
 import type { TieFormat } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
+
+// Keep sampling independent of the random numbers consumed by the engine.
+let sample = createSeededRandom(1);
 
 export const drawId = 'team-entry';
 export const tieFormat: TieFormat = {
@@ -33,6 +37,13 @@ export const tieFormat: TieFormat = {
     { collectionId: 'singles', collectionName: 'Singles', matchUpType: SINGLES, matchUpCount: 3, matchUpValue: 1 },
   ],
   winCriteria: { valueGoal: 2 },
+};
+export const level: TieFormat = {
+  collectionDefinitions: [
+    { ...tieFormat.collectionDefinitions[0], matchUpCount: 1 },
+    { collectionId: 'doubles', collectionName: 'Doubles', matchUpType: DOUBLES, matchUpCount: 1, matchUpValue: 1 },
+  ],
+  winCriteria: { valueGoal: 1.5 },
 };
 export const aggregate = { ...tieFormat, winCriteria: { aggregateValue: true } };
 
@@ -42,6 +53,7 @@ type Setup = {
   seed?: number;
   carry?: boolean;
   size?: number;
+  participantsCount?: number;
   groupSize?: number;
   format?: TieFormat | typeof aggregate;
   retirements?: boolean;
@@ -49,8 +61,9 @@ type Setup = {
 
 export function start(
   kind: string,
-  { attach, manual, seed = 1, carry, size, groupSize, format = tieFormat, retirements }: Setup = {},
+  { attach, manual, seed = 1, carry, size, participantsCount, groupSize, format = tieFormat, retirements }: Setup = {},
 ) {
+  sample = createSeededRandom(seed);
   const qualifying = kind === QUALIFYING;
   const drawType = qualifying ? SINGLE_ELIMINATION : kind;
   const drawSize =
@@ -66,6 +79,7 @@ export function start(
           drawType,
           drawSize,
           eventType: TEAM,
+          ...(participantsCount && { participantsCount }),
           tieFormat: format,
           ...(groupSize && { structureOptions: { groupSize } }),
           ...(kind === AD_HOC && { automated: true, roundsCount: 2 }),
@@ -97,10 +111,25 @@ export function manualScoring({ matchUpId }: HydratedMatchUp) {
   expect(engine.disableTieAutoCalc({ drawId, matchUpId }).success).toBe(true);
 }
 
-export const teams = () =>
-  defined<HydratedMatchUp[]>(engine.allDrawMatchUps({ drawId, inContext: true }).matchUps).filter(
-    (m) => m.tieMatchUps?.length,
+export function drawMatches() {
+  return defined<HydratedMatchUp[]>(engine.allDrawMatchUps({ drawId, inContext: true }).matchUps).filter(
+    (m) => !m.matchUpTieId,
   );
+}
+
+export const teams = () => drawMatches().filter((m) => m.tieMatchUps?.length);
+
+export function individual(eventType: typeof SINGLES | typeof DOUBLES, seed: number) {
+  sample = createSeededRandom(seed);
+  expect(
+    mocks.generateTournamentRecord({
+      drawProfiles: [{ drawId, drawType: FIRST_ROUND_LOSER_CONSOLATION, drawSize: 8, eventType }],
+      policyDefinitions: { scoring: { propagateExitStatus: true } },
+      nonRandom: seed,
+      setState: true,
+    }).success,
+  ).toBe(true);
+}
 
 const enter = ({ matchUpId }: { matchUpId: string }, outcome: MatchUpOutcome) => {
   const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome });
@@ -108,11 +137,13 @@ const enter = ({ matchUpId }: { matchUpId: string }, outcome: MatchUpOutcome) =>
   expect(result.success).toBe(true);
 };
 
-const entriesOf = (matches: HydratedMatchUp[]) => matches.flatMap((team) => [team, ...defined(team.tieMatchUps)]);
+const entriesOf = (matches: HydratedMatchUp[]) => matches.flatMap((m) => [m, ...(m.tieMatchUps ?? [])]);
+
+type Entry = { drawId: string; matchUpId: string; outcome: MatchUpOutcome };
 
 // Try every complete entry against the same standing results. Requests on
 // another match or line must not see the writes made by an earlier offer.
-export function submitOffers(matches = teams()) {
+export function submitOffers(matches = drawMatches(), depth = 1, path: Entry[] = []): MatchUpOutcome[][] {
   const before = structuredClone(storedRecord());
   const offered = entriesOf(matches).map(({ matchUpId }) => {
     const { validActions, error } = engine.matchUpActions({ drawId, matchUpId });
@@ -120,16 +151,21 @@ export function submitOffers(matches = teams()) {
     return defined<MatchUpAction[]>(validActions).flatMap((action) => {
       // SCORE is an input form. The lone exit still asks which status to use.
       if (action.method !== SCORE_METHOD || action.type === SCORE || action.payload?.matchUpStatuses) return [];
-      const payload = action.payload as { drawId: string; matchUpId: string; outcome: MatchUpOutcome } | undefined;
+      const payload = action.payload as Entry | undefined;
       expect(payload?.outcome?.matchUpStatus).toBeDefined();
       return [defined(payload)];
     });
   });
   expect(storedRecord()).toStrictEqual(before);
-  for (const payload of offered.flat()) {
+  // Follow one complete offer per step. Read the whole draw on the copy
+  // it changed, then submit every offer there on another independent copy.
+  const choices = offered.flat();
+  const follow = depth > 1 ? choices[Math.floor(sample() * choices.length)] : undefined;
+  for (const payload of choices) {
     expect(engine.setState(structuredClone(before)).success).toBe(true);
-    const result = engine.setMatchUpStatus(payload);
-    expect.soft(result.success, JSON.stringify({ payload, error: result.error })).toBe(true);
+    const result = engine.setMatchUpStatus(structuredClone(payload));
+    expect.soft(result.success, JSON.stringify({ path, payload, error: result.error })).toBe(true);
+    if (result.success && payload === follow) submitOffers(drawMatches(), depth - 1, [...path, payload]);
   }
   expect(engine.setState(before).success).toBe(true);
   return offered.map((actions) => actions.map((payload) => payload.outcome));
@@ -137,8 +173,9 @@ export function submitOffers(matches = teams()) {
 
 export function step(match: { matchUpId: string }, outcome: MatchUpOutcome) {
   enter(match, outcome);
-  const matches = teams();
-  const offered = submitOffers(matches);
+  const matches = drawMatches();
+  // Follow a second offer as well on a seeded subset of the steps.
+  const offered = submitOffers(matches, sample() < 1 / 16 ? 3 : 2);
   expect(offered.some((actions) => actions.length)).toBe(true);
   return (target: HydratedMatchUp) => {
     const index = entriesOf(matches).findIndex((m) => m.matchUpId === target.matchUpId);
@@ -191,4 +228,33 @@ export function otherTeam(first: HydratedMatchUp) {
         m.sides?.filter((s) => s.participantId).length === 2,
     ),
   );
+}
+
+export function walk(kind: string, index: number, attach: boolean, manual: boolean, carry: boolean) {
+  const seed = index * 8 + Number(manual) * 4 + Number(attach) * 2 + Number(carry) + 1;
+  const first = start(kind, { attach, manual, seed, carry });
+  const winningSide = seed % 3 === 0 ? 2 : 1;
+  if (attach && !manual) {
+    const lines = defined(first.tieMatchUps);
+    step(lines[0], { winningSide });
+    step(lines[1], { winningSide });
+  } else {
+    step(first, manual ? { winningSide } : { matchUpStatus: WALKOVER, winningSide });
+  }
+  const other = otherTeam(first);
+  step(other, carry && seed % 3 !== 0 ? { matchUpStatus: DOUBLE_WALKOVER } : { matchUpStatus: WALKOVER, winningSide });
+  // Follow a team that has moved on, including a qualifier entering Main.
+  const played = new Set([first, other].flatMap((m) => m.sides?.map((side) => side.participantId) ?? []));
+  const later = teams().filter(
+    (m) =>
+      !m.winningSide &&
+      m.matchUpStatus === TO_BE_PLAYED &&
+      m.sides?.filter((s) => s.participantId).length === 2 &&
+      m.sides.some((s) => played.has(s.participantId)),
+  );
+  if (later.length) {
+    const next = later[seed % later.length];
+    if (manual) manualScoring(next);
+    step(next, { matchUpStatus: RETIRED, winningSide });
+  }
 }

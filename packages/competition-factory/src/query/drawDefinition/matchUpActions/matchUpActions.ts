@@ -68,6 +68,7 @@ import {
 } from '@Constants/matchUpStatusConstants';
 import {
   CANNOT_CHANGE_OUTCOME,
+  RESULTS_DOWNSTREAM,
   INVALID_VALUES,
   MATCHUP_NOT_FOUND,
   MISSING_DRAW_DEFINITION,
@@ -654,6 +655,14 @@ function heldClear({
 }): ClearRefusal | undefined {
   const { activeDownstream, blockingMatchUpId, targetData: clearTarget } = clearTargets;
   const lineHeld = isLine && !!activeDownstream && lineResultBlocked({ ...params, targetData: clearTarget });
+  // A later line can have an entered result before either team arrives.
+  // Entry checks the pending team match and each decided line separately.
+  if (
+    blockingMatchUpId &&
+    !clearTarget?.matchUp?.winningSide &&
+    (isLine ? lineHeld : params.matchUp.tieMatchUps?.length)
+  )
+    return { error: RESULTS_DOWNSTREAM, context: { blockingMatchUpId } };
   const team = !isLine && activeDownstream && params.matchUp.winningSide && clearTarget?.matchUp;
   const remainingWinner = team ? tallyAfterTeamClear({ ...params, matchUp: team })?.projectedWinningSide : undefined;
   // Keeping the winner leaves its path intact. The loser can still lose a

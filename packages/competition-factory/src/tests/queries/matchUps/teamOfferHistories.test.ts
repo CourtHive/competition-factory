@@ -8,7 +8,6 @@ import {
   start,
   step,
   teams,
-  tieFormat,
   walkover,
   winFromLines,
   won,
@@ -34,24 +33,13 @@ import {
   ABANDONED,
   CANCELLED,
   DEFAULTED,
-  RETIRED,
 } from '@Constants/matchUpStatusConstants';
-import { DOUBLES } from '@Constants/eventConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import type { TieFormat } from '@Types/tournamentTypes';
 
 afterEach(() => {
   engine.reset();
 });
-
-const level: TieFormat = {
-  collectionDefinitions: [
-    { ...tieFormat.collectionDefinitions[0], matchUpCount: 1 },
-    { collectionId: 'doubles', collectionName: 'Doubles', matchUpType: DOUBLES, matchUpCount: 1, matchUpValue: 1 },
-  ],
-  winCriteria: { valueGoal: 1.5 },
-};
 
 const clear = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } } as const;
 const progress: MatchUpOutcome = {
@@ -99,24 +87,6 @@ for (const [index, kind] of kinds.entries()) {
     step(lines[2], { matchUpStatus: CANCELLED });
     step(lines[0], won);
     step(otherTeam(first), { matchUpStatus: DOUBLE_DEFAULT });
-  });
-
-  it(`${kind} with singles and doubles decided externally after a level finish`, () => {
-    const first = start(kind, { seed: seed + 20, attach: true, format: level, carry: true, retirements: true });
-    const lines = defined(first.tieMatchUps);
-    step(lines[0], won);
-    const levelOffers = step(lines[1], { winningSide: 2 });
-    const decisions = levelOffers(first).filter((o) => o.score && 'overtime' in o.score);
-    expect(decisions.map((o) => o.winningSide)).toEqual([1, 2]);
-    const afterDecision = step(first, decisions[index % 2]);
-    const after = afterDecision(first);
-    expect(after.filter((o) => o.score && 'overtime' in o.score)).toHaveLength(2);
-    expect(after.some((o) => o.matchUpStatus === TO_BE_PLAYED)).toBe(true);
-    expect.soft(after).toHaveLength(3);
-    const other = otherTeam(first);
-    step(other, { matchUpStatus: RETIRED, winningSide: 1 });
-    step(other, clear);
-    manualWin(other);
   });
 }
 
