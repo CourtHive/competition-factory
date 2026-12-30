@@ -1,3 +1,4 @@
+import { indexed } from '@Query/matchUp/enteredFrom';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -161,8 +162,7 @@ export const sideOf = (matchUp: HydratedMatchUp | undefined, drawPosition?: numb
   return sideNumber === 1 || sideNumber === 2 ? sideNumber : undefined;
 };
 
-export const indexed = (view: OutcomeView, matchUpId?: string) =>
-  view.inContextDrawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
+export { indexed } from '@Query/matchUp/enteredFrom';
 
 /**
  * The stored winner's drawPosition stands in a LATER round than the next matchUp, which is not decided (no winner, no

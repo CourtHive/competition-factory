@@ -562,7 +562,7 @@ MatchUp actions availability depends on matchUp state:
 
 **Available Actions (no participants assigned yet):**
 
-- When policy permits, two `STATUS` actions supply complete calls to record `ABANDONED` or `CANCELLED`. These calls can still be offered while the draw requires more positions to be filled. On a team line under a manual winner, the player requirement still applies.
+- When policy permits, two `STATUS` actions supply complete calls to record `ABANDONED` or `CANCELLED`. These calls can still be offered while the draw requires more positions to be filled. The player requirement applies when calling off a line under a manual team winner or when doing so would take away the win earned on the lines.
 - `SCHEDULE`, `SCHEDULE_DATE`, `SCHEDULE_TIME` - Set court/date/time
 - `REFEREE` - Assign referee
 
@@ -612,7 +612,7 @@ recorded, it is removed with `CLEAR_SCORE`.
 
 - `SCORE` - Modify score (unless restricted)
 - `CLEAR_SCORE` - Remove an eligible result even if other draw positions still need to be filled.
-- A team exit can keep the same winner and still change eligibility for the consolation draw. The engine withholds that exit when a later result depends on eligibility.
+- A team exit can keep the same winner and still change eligibility for the consolation draw. The engine withholds that exit when a later result depends on eligibility. It also withholds changes between a played result and a carried exit when an entered result on the losing path depends on that distinction. If the policy stops carrying exits, repeating the same exit can also withdraw an award that another team has played on from. The engine withholds that change too.
 - `PENALTY` - Add penalties
 - `REFEREE`, `SCHEDULE_DATE`, `SCHEDULE_TIME`, `START`, `END` - correct the date, time, official and recorded times
   (no clear, lock, check-in or scorekeeper)

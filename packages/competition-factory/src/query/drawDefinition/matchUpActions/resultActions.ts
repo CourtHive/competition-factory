@@ -1,7 +1,11 @@
 import type { OvertimeScoreContext } from '@Types/scoring/types';
 import { decidesLevelTeamMatch, linePlayersReady } from '@Query/matchUp/resultEligibility';
 import { feedEligibilityChange } from '@Query/matchUp/feedEligibilityGuard';
-import { lineResultBlocked, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
+import { correctionKindChange } from '@Query/matchUp/correctionKindGuard';
+import { enteredFrom } from '@Query/matchUp/enteredFrom';
+import { carriesExitFrom, repeatedCarry } from '@Query/matchUp/repeatedCarry';
+import { findPolicy } from '@Acquire/findPolicy';
+import { calledOffLineNeedsPlayers, lineResultBlocked } from '@Query/matchUp/lineClearBlocked';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
 import { holdsABye } from '@Query/matchUp/clearsABye';
@@ -16,7 +20,8 @@ import {
   type ActionsStructurePolicy,
   type MatchUpAction,
 } from '@Query/drawDefinition/positionActions/actionPolicyUtils';
-import type { DrawDefinition, Event, MatchUp, Structure } from '@Types/tournamentTypes';
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import type { MatchUpsMap, MatchUpOutcome } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -33,6 +38,7 @@ import { EXIT, SCORE_METHOD, STATUS } from '@Constants/matchUpActionConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
 type ResultContext = {
+  tournamentRecord: Tournament;
   targets: ReturnType<typeof getTargetsDownstream>;
   clearTargets: ReturnType<typeof getTargetsDownstream>;
   inContextDrawMatchUps?: HydratedMatchUp[];
@@ -86,14 +92,18 @@ export function resultActions(context: ResultContext): MatchUpAction[] {
     actions.push({ type, method: SCORE_METHOD, payload: { drawId, matchUpId, outcome } });
   }
 
-  // Under a manual winner the line's own score is removed. Entry
-  // checks its players even for a called-off status in that case.
   const players = current.sides?.filter((side) => side.participantId).length ?? 0;
   const adHoc = line && isAdHoc({ structure: context.structure });
-  const manualWinner = line && dual?.winningSide && !winnerFromLines({ ...context, matchUp: dual });
-  if (!manualWinner || linePlayersReady(players, context.requirePlayers, adHoc)) {
-    offer(STATUS, { matchUpStatus: ABANDONED });
-    offer(STATUS, { matchUpStatus: CANCELLED });
+  for (const matchUpStatus of [ABANDONED, CANCELLED] as const) {
+    const outcome = { matchUpStatus };
+    if (
+      line &&
+      dual?.winningSide &&
+      !linePlayersReady(players, context.requirePlayers, adHoc) &&
+      calledOffLineNeedsPlayers(context, dual, outcome)
+    )
+      continue;
+    offer(STATUS, outcome);
   }
   if (!context.scoringActive) return actions;
 
@@ -111,8 +121,37 @@ export function resultActions(context: ResultContext): MatchUpAction[] {
 }
 
 function offerTeamResults(context: ResultContext, offer: (type: string, outcome: OfferedOutcome) => void) {
-  for (const matchUpStatus of [WALKOVER, DEFAULTED, RETIRED] as const)
-    for (const winningSide of [1, 2]) offer(EXIT, { matchUpStatus, winningSide });
+  const { matchUp, targets, tournamentRecord, event, drawDefinition, inContextDrawMatchUps } = context;
+  const loserTargetLink = targets.targetData?.targetLinks?.loserTargetLink;
+  // A correction can preserve the winner but undo a result on the losing path.
+  // The payload has no flags, so entry takes them from the tournament and event.
+  const policy =
+    matchUp.winningSide && loserTargetLink
+      ? findPolicy({ policyType: POLICY_TYPE_SCORING, tournamentRecord, event }).policy
+      : undefined;
+  const flags = {
+    propagateExitStatus: policy?.propagateExitStatus,
+    propagateRetirementAsExit: policy?.propagateRetirementAsExit ?? false,
+  };
+  // Turning propagation off can withdraw a carried award even when
+  // the same exit is entered again. A result beyond the award holds it.
+  const award = targets.targetData?.targetMatchUps?.loserMatchUp;
+  const heldAward =
+    matchUp.winningSide &&
+    flags.propagateExitStatus === false &&
+    carriesExitFrom(award, matchUp.matchUpId) &&
+    enteredFrom(context, award);
+  for (const matchUpStatus of [WALKOVER, DEFAULTED, RETIRED] as const) {
+    for (const winningSide of [1, 2]) {
+      if (heldAward && winningSide === matchUp.winningSide) continue;
+      const outcome = { matchUpStatus, winningSide };
+      if (matchUp.winningSide && loserTargetLink) {
+        const repeat = repeatedCarry({ ...outcome, flags }, matchUp, inContextDrawMatchUps, drawDefinition, true);
+        if (correctionKindChange({ ...context, ...outcome, ...flags, repeat, loserTargetLink })) continue;
+      }
+      offer(EXIT, outcome);
+    }
+  }
   for (const matchUpStatus of [DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const) offer(EXIT, { matchUpStatus });
 
   if (decidesLevelTeamMatch(undefined, context)) {
