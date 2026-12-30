@@ -1,6 +1,7 @@
+import { entered, enteredFrom } from '@Query/matchUp/enteredFrom';
 import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
-import { heldByPlayedLine, linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { indexed, propagatesSingleExit, SINGLE_EXITS } from './planShared';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 
@@ -10,26 +11,7 @@ import type { OutcomeRequest, OutcomeView } from '../types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUp } from '@Types/tournamentTypes';
 
-/**
- * A result somebody entered: on the matchUp, or on a line of a team's, also where the team still waits there for its
- * opponent. A produced or carried exit is not one.
- */
-const entered = (matchUp: HydratedMatchUp) =>
-  heldByPlayedLine(matchUp) ||
-  (matchUp.matchUpStatus === IN_PROGRESS && linesInPlay(matchUp.tieMatchUps)) ||
-  (matchUp.matchUpStatus !== BYE && hasEarnedResult(matchUp));
-
-/** the first entered result met from `matchUp` on, past what was only awarded */
-export function enteredFrom(view: OutcomeView, matchUp?: HydratedMatchUp): string | undefined {
-  const seen = new Set<string>();
-  while (matchUp && !seen.has(matchUp.matchUpId)) {
-    if (entered(matchUp)) return matchUp.matchUpId;
-    if (!matchUp.winningSide && !isAnyExit(matchUp.matchUpStatus) && matchUp.matchUpStatus !== BYE) return undefined;
-    seen.add(matchUp.matchUpId);
-    matchUp = indexed(view, matchUp.winnerMatchUpId);
-  }
-  return undefined;
-}
+export { enteredFrom } from '@Query/matchUp/enteredFrom';
 
 // A played result in place of an exit separates two losses. Follow
 // the award that the pair produced to the first result entered on it.

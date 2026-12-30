@@ -82,6 +82,23 @@ function manualScoring(matchUp: MatchUp & { _disableAutoCalc?: boolean }) {
   );
 }
 
+// Removing a line under a manual winner checks its players. With
+// automatic scoring the same check applies if the team loses its win.
+export function calledOffLineNeedsPlayers(
+  { drawDefinition, matchUpsMap, structure, matchUp, event }: TeamContext<MatchUp>,
+  dualMatchUp: HydratedMatchUp,
+  outcome: MatchUpOutcome,
+) {
+  const team = { matchUp: dualMatchUp, drawDefinition, structure, event };
+  if (!winnerFromLines(team)) return true;
+  if (teamDecisionStands(dualMatchUp.matchUpStatus)) return false;
+  const tieFormat = resolveTieFormat(team)?.tieFormat;
+  const context = { drawDefinition, dualMatchUp, matchUpsMap, tieFormat, structure, event };
+  const { projectedWinningSide } = getProjectedDualWinningSide({ ...context, matchUp, ...outcome });
+  if (projectedWinningSide === dualMatchUp.winningSide) return false;
+  return !dualKeepsOwnDecision({ ...context, projectedWinningSide }).keepsDecision;
+}
+
 // The team result and the actions offered for it use the same scoring source.
 export function winnerFromLines(context: TeamContext<MatchUp & { _disableAutoCalc?: boolean }>) {
   const { matchUp } = context;

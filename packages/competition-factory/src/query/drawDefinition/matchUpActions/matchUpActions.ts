@@ -243,6 +243,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
       event,
     }).appliedPolicies?.scoring?.requireParticipantsForScoring !== false;
   const standard = addStandardActions({
+    tournamentRecord,
     requirePlayers,
     event,
     validActions,
@@ -394,6 +395,7 @@ function bothParticipantsAssigned(
 }
 
 function addStandardActions({
+  tournamentRecord,
   requirePlayers,
   event,
   validActions,
@@ -418,6 +420,7 @@ function addStandardActions({
   drawDefinition,
   side,
 }: {
+  tournamentRecord: Tournament;
   requirePlayers: boolean;
   event?: Event;
   matchUpActionsPolicy: MatchUpActionsPolicy;
@@ -554,6 +557,7 @@ function addStandardActions({
   });
   validActions.push(
     ...resultActions({
+      tournamentRecord,
       drawDefinition,
       event,
       structure,
