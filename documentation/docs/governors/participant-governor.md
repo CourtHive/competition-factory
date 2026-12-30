@@ -468,7 +468,7 @@ const {
   withSignInStatus: true, // optional boolean — include sign-in status
   withTeamMatchUps: false, // optional boolean — include TEAM matchUps
   withScaleValues: true, // optional boolean — include ratings/rankings
-  usePublishState: false, // optional boolean — the published view: nothing is read from what is not published (below)
+  usePublishState: false, // optional boolean — the published view of entries, draws, matchUps and seeding (below)
   withStatistics: true, // optional boolean — include statistical data
   withOpponents: true, // optional boolean — include opponent data
   withMatchUps: true, // optional boolean — include matchUp data
@@ -501,12 +501,12 @@ they play for (a logo is an entry `{ name: 'logo', resourceType: 'URL', identifi
 copies. A matchUp side's participant gets the same memberships. `POLICY_PRIVACY_DEFAULT` still strips them (see
 [Participant Policy](../policies/participantPolicy.md)).
 
-**`usePublishState: true` returns the published view.** Every participant in the record is still returned, but
-nothing is read from an event, draw, stage, structure or round that is not published. That covers each participant's
-`events`, `draws`, `matchUps`, `opponents`, `scheduleItems`, `potentialMatchUps`, `scheduleConflicts`, `statistics`
-and ranking profile, and the `matchUps`, `mappedMatchUps`, `derivedEventInfo`, `derivedDrawInfo`,
-`eventsPublishStatuses` and `participantMap` returned beside them. A participant who is only in events that are not
-published is returned like a participant entered in nothing. Publication is read as
+**`usePublishState: true` returns the published view.** Every participant in the record is still returned, but no
+entry, matchUp, opponent, schedule item, potential matchUp, conflict or statistic is read from an event, draw, stage,
+structure or round that is not published. That covers each participant's `events`, `draws`, `matchUps`, `opponents`,
+`scheduleItems`, `potentialMatchUps`, `scheduleConflicts`, `statistics` and ranking profile, and the `matchUps`,
+`mappedMatchUps`, `derivedEventInfo`, `derivedDrawInfo` and `participantMap` returned beside them. A participant who
+is only in events that are not published is returned like a participant entered in nothing. Publication is read as
 [`getEventData`](/docs/governors/query-governor#geteventdata) reads it:
 
 - **Event**: an event with no published draw and no published seeding is left out altogether, as is one that has
@@ -516,19 +516,39 @@ published is returned like a participant entered in nothing. Publication is read
   unpublished draw of the same event gets the published one, and statistics count its matchUps only.
 - **Stage and structure**: within a published draw, only the structures its `stageDetails` and `structureDetails`
   show. A participant placed only in a stage that is not shown (qualifying, for instance) keeps the event entry and
-  has no draw entry.
+  has no draw entry; one placed in any structure that is shown has it. `derivedDrawInfo[drawId].linksCount` counts
+  the links between structures that are shown, and a round robin player's `finishingPositionRange` is that of the
+  groups alone while the playoff is not shown.
+- **Next matchUps**: `winnerTo`, `loserTo`, `potentialParticipants` and `schedule.scheduleConflict` are given only
+  among matchUps that are shown. A matchUp whose winner or loser goes to a structure that is not shown keeps the
+  stored `winnerMatchUpId` / `loserMatchUpId`, as it does in the published draw, and nothing else of that matchUp.
 - **Round**: an AD_HOC structure's rounds beyond its `roundLimit` are left out. A round whose `scheduledRounds` entry
   is embargoed keeps its matchUps and their scheduled date, without time, court or venue.
-- **Seeding**: seed values are returned only while the event's seeding is published (see
-  [Seeding](../concepts/publishing/publishing-seeding.md)).
+- **Seeding**: the seed values of event and draw entries are returned only while the event's seeding is published
+  (see [Seeding](../concepts/publishing/publishing-seeding.md)). A participant's seeding scale items named for an
+  event or a draw (`timeItems` of type `SCALE.SEEDING.<eventType>.<eventId or drawId>`, and with `withScaleValues`
+  the `seedings` read from them) are withheld until that seeding is published. Scale items named for anything else
+  (a category, a ranking, a rating) are not tied to an event and are returned.
 - **Notes** written on matchUps are left out.
 
 `participantFilters` that read entries or positions (`eventIds`, `eventEntryStatuses`, `drawEntryStatuses`,
-`positionedParticipants`) read published events and draws only, so an event that is not published filters as an
-eventId the record does not hold. Scheduled and unscheduled matchUps are treated alike: an unscheduled matchUp has
-no schedule item with or without the flag. Whether the participant list itself is published
-(`publishParticipants`), and the published order of play, are not read by this method. Without `usePublishState`
-everything is returned, published or not.
+`positionedParticipants`) read published events, their published draws and flights, and within a draw the structures
+that are shown, so an event that is not published filters as an eventId the record does not hold.
+
+What the published view still returns of what is not published:
+
+- `eventsPublishStatuses` holds the publish state of each published event. As `eventInfo.publishState` of
+  `getEventData` does, it lists every draw of that event, published or not, with its publishing details.
+- With seeding published, a participant's `seedings` lists each seed with the `drawId` as its `scaleName`, also for
+  a draw that is not itself published: a published seeding names its draw.
+- The seed assignments of a published draw (`derivedDrawInfo[drawId].mainSeedAssignments`, `mainSeedingMap` and
+  the qualifying pair) are returned with the draw whether or not seeding is published.
+- `PAIR`, `TEAM` and `GROUP` participants, and each individual's memberships in them, come from the participant
+  records and are returned whatever is published.
+
+Scheduled and unscheduled matchUps are treated alike: an unscheduled matchUp has no schedule item with or without
+the flag. Whether the participant list itself is published (`publishParticipants`), and the published order of play,
+are not read by this method. Without `usePublishState` everything is returned, published or not.
 
 ```ts
 // entries, draws, matchUps and schedule items of published events, draws and structures only

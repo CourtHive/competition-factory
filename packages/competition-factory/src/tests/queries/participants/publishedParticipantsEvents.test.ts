@@ -4,8 +4,18 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { AD_HOC, COMPASS, MAIN, QUALIFYING, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { TEAM_EVENT } from '@Constants/eventConstants';
+import { RANKING, RATING, SEEDING } from '@Constants/scaleConstants';
+import { SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
+import {
+  AD_HOC,
+  COMPASS,
+  CONSOLATION,
+  FIRST_MATCH_LOSER_CONSOLATION,
+  MAIN,
+  QUALIFYING,
+  ROUND_ROBIN,
+  ROUND_ROBIN_WITH_PLAYOFF,
+} from '@Constants/drawDefinitionConstants';
 
 /**
  * `getParticipants({ usePublishState: true })` is the published view of the tournament's participants. Everybody in
@@ -43,6 +53,10 @@ const optionSets: Record<string, boolean>[] = [
   ...Object.keys(everyOption).map((option) => ({ [option]: true })),
   { withRankingProfile: true },
   { withTeamMatchUps: true },
+  { withScaleValues: true },
+  { withIndividualParticipants: true },
+  { convertExtensions: true, withEvents: true, withDraws: true },
+  { returnParticipantMap: false, withEvents: true },
   everyOption,
 ];
 
@@ -54,23 +68,28 @@ const ID_KEY = /^[0-9a-f-]{36}(\|[0-9a-f-]{36})?$/;
 
 /**
  * What a published view may still name of what is not published, as `getEventData({ usePublishState: true })` does:
- * the publish state of a published event lists its draws, and a published matchUp says where its winner and loser go.
+ * the publish state of a published event lists its draws, and a published matchUp keeps the stored ids of the
+ * matchUps its winner and loser go to. Nothing else of those matchUps is given: not where or when they are played.
  */
 const publishedContext = (path: string) =>
-  path.startsWith('.eventsPublishStatuses.') || /\.(winnerTo|loserTo)\.|\.(winner|loser)MatchUpId$/.test(path);
+  path.startsWith('.eventsPublishStatuses.') || /\.(winner|loser)MatchUpId$/.test(path);
 const withheldPaths = (value: unknown, ids: Set<string>) =>
   pathsNaming(value, ids).filter((path) => !publishedContext(path));
 
-/** where in a result any of the ids is found, as a key or as a value: each path once, without positions or ids */
+/** whether a key or a string value is one of the ids, or holds one: `SCALE.SEEDING.SINGLES.<eventId>` names its event */
+const names = (text: string, ids: Set<string>) => ids.has(text) || [...ids].some((id) => text.includes(id));
+
+/** where in a result any of the ids is found, as a key or within a value: each path once, without positions or ids */
 function pathsNaming(value: unknown, ids: Set<string>, path = '', found = new Set<string>()): string[] {
   if (typeof value === 'string') {
-    if (ids.has(value)) found.add(path);
+    if (names(value, ids)) found.add(path);
   } else if (Array.isArray(value)) {
     value.forEach((item) => pathsNaming(item, ids, `${path}[]`, found));
   } else if (value && typeof value === 'object') {
     for (const [key, item] of Object.entries(value)) {
-      if (ids.has(key)) found.add(`${path}.{id}`);
-      pathsNaming(item, ids, `${path}.${ids.has(key) || ID_KEY.test(key) ? '{id}' : key}`, found);
+      const named = names(key, ids);
+      if (named) found.add(`${path}.{id}`);
+      pathsNaming(item, ids, `${path}.${named || ID_KEY.test(key) ? '{id}' : key}`, found);
     }
   }
   return [...found].sort((a, b) => a.localeCompare(b));
@@ -172,6 +191,13 @@ const publishSeeding = () =>
 const published = (params: any = everyOption) =>
   copy(tournamentEngine.getParticipants({ ...params, usePublishState: true }));
 
+/** whom a participant filter keeps, with or without the publish state */
+const listedIds = (participantFilters: any, usePublishState?: boolean): string[] =>
+  tournamentEngine
+    .getParticipants({ participantFilters, usePublishState })
+    .participants.map((p: any) => p.participantId)
+    .sort();
+
 describe('an event that is not published', () => {
   it.each(optionSets)('is named nowhere in the published participants, with %o', (options) => {
     const { heldIds, everybody } = threeEvents();
@@ -241,11 +267,7 @@ describe('an event that is not published', () => {
   it('is read by participant filters as an event that is not in the record', () => {
     const { soloOnly, inBoth } = threeEvents();
     expect(tournamentEngine.publishEvent({ eventId: SHOWN_EVENT }).success).toEqual(true);
-    const ids = (participantFilters: any, usePublishState?: boolean): string[] =>
-      tournamentEngine
-        .getParticipants({ participantFilters, usePublishState })
-        .participants.map((p: any) => p.participantId)
-        .sort();
+    const ids = listedIds;
 
     for (const filter of [
       {},
@@ -348,7 +370,6 @@ describe('an event whose seeding alone is published', () => {
   it('lists the event entries and their seeding, and nothing of its draws', () => {
     const { everybody } = threeEvents();
     const drawIds = idsOfDraws([HELD_DRAW]);
-    drawIds.delete(HELD_DRAW);
     const seeds = (view: any) =>
       view.participants
         .map(
@@ -368,7 +389,16 @@ describe('an event whose seeding alone is published', () => {
     expect(view.participants.filter((p: any) => p.events.some((e: any) => e.eventId === HELD_EVENT)).length).toEqual(8);
     expect(view.participants.length).toEqual(everybody.length);
 
-    // none of its draws is published: no draw entry, matchUp, opponent, schedule item or statistic is read from them
+    // none of its draws is published: no draw entry, matchUp, opponent, schedule item or statistic is read from them.
+    // The one exception: a published seeding names its draw. A seed is assigned in a draw, and the seeding of a
+    // participant is listed with the drawId as its scale name, here and in the participant map.
+    expect(withheldPaths(view, drawIds)).toEqual([
+      '.participantMap.{id}.participant.seedings.SINGLES[].scaleName',
+      '.participants[].seedings.SINGLES[].scaleName',
+    ]);
+    const drawSeedings = view.participants.flatMap((p: any) => p.seedings?.SINGLES ?? []);
+    expect(drawSeedings.map((seeding: any) => seeding.scaleName)).toEqual([HELD_DRAW, HELD_DRAW]);
+    drawIds.delete(HELD_DRAW);
     expect(withheldPaths(view, drawIds)).toEqual([]);
     expect(Object.keys(view.derivedDrawInfo)).toEqual([SHOWN_DRAW]);
     expect(view.matchUps.every((matchUp: any) => matchUp.eventId === SHOWN_EVENT)).toEqual(true);
@@ -759,4 +789,499 @@ describe('a team event that is not published', () => {
     expect(view.matchUps.length).toBeGreaterThan(3);
     expect(view.participants.filter((p: any) => p.matchUps.length).length).toBeGreaterThan(4);
   });
+});
+
+const unflagged = (params: any = everyOption) => copy(tournamentEngine.getParticipants(params));
+const stageOf = (stage: string) => drawOf(SHOWN_DRAW).structures.find((structure: any) => structure.stage === stage);
+const playersOf = (matchUp: any): string[] => (matchUp.sides ?? []).map((side: any) => side.participantId);
+
+function complete(matchUps: any[]) {
+  const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-2', winningSide: 1 });
+  for (const { matchUpId, drawId } of matchUps) {
+    expect(tournamentEngine.setMatchUpStatus({ matchUpId, drawId, outcome }).success).toEqual(true);
+  }
+}
+
+describe('the next matchUps of a published matchUp', () => {
+  const nextOptions: Record<string, any>[] = [
+    { withMatchUps: true, withPotentialMatchUps: true },
+    { withMatchUps: true, scheduleAnalysis: true },
+    { ...everyOption, withRankingProfile: true },
+    { ...everyOption, matchUpFilters: { roundNumbers: [1, 2] } },
+  ];
+
+  /**
+   * A first match loser consolation draw of eight. Every matchUp of its first two rounds has a time, and the
+   * consolation first round is played before a player of the main first round has recovered. With `firstRoundPlayed`
+   * the consolation structure has its players.
+   */
+  function consolationDraw({ firstRoundPlayed = false } = {}) {
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [
+        { eventId: SHOWN_EVENT, drawId: SHOWN_DRAW, drawSize: 8, drawType: FIRST_MATCH_LOSER_CONSOLATION },
+      ],
+      startDate: DAY,
+      setState: true,
+    });
+    const main = stageOf(MAIN);
+    const consolation = stageOf(CONSOLATION);
+    const inRound = (structure: any, roundNumber: number) =>
+      matchUpsOf({ drawIds: [SHOWN_DRAW], structureIds: [structure.structureId] }).filter(
+        (matchUp) => matchUp.roundNumber === roundNumber,
+      );
+    const scheduleAt = (matchUps: any[], scheduledTime: string) => {
+      for (const { matchUpId } of matchUps) {
+        const schedule = { scheduledDate: DAY, scheduledTime };
+        const result = tournamentEngine.addMatchUpScheduleItems({ drawId: SHOWN_DRAW, matchUpId, schedule });
+        expect(result.success).toEqual(true);
+      }
+    };
+    scheduleAt(inRound(main, 1), '09:00');
+    scheduleAt(inRound(consolation, 1), '09:30');
+    scheduleAt(inRound(main, 2), '15:00');
+    scheduleAt(inRound(consolation, 2), '15:30');
+    if (firstRoundPlayed) complete(inRound(main, 1));
+
+    const publishOnly = (stage: string) =>
+      tournamentEngine.publishEvent({
+        drawDetails: {
+          [SHOWN_DRAW]: { publishingDetail: { published: true }, stageDetails: { [stage]: { published: true } } },
+        },
+        removePriorValues: true,
+        eventId: SHOWN_EVENT,
+      });
+    return { main, consolation, publishOnly };
+  }
+
+  const pairKey = (pair: any[]) =>
+    pair
+      .map((potential) => potential.participantId)
+      .filter(Boolean)
+      .join('|');
+
+  /** the shown structure's matchUps are those of the whole view, less everything a matchUp that is not shown left */
+  function expectNothingOfWithheld(shown: any, withheld: any[], options: any) {
+    const withheldIds = new Set(withheld.flatMap(({ structureId }) => [...idsOfStructure(structureId, SHOWN_DRAW)]));
+    const everything = unflagged(options);
+    const view = published(options);
+    expect(withheldPaths(view, withheldIds)).toEqual([]);
+
+    const wholeShown = everything.matchUps.filter((matchUp: any) => matchUp.structureId === shown.structureId);
+    expect(wholeShown.length).toBeGreaterThan(0);
+    expect(view.matchUps.map((matchUp: any) => matchUp.matchUpId)).toEqual(wholeShown.map((m: any) => m.matchUpId));
+    const shownPairs = wholeShown.map((matchUp: any) => playersOf(matchUp).filter(Boolean).join('|'));
+
+    for (const matchUp of view.matchUps) {
+      const whole = wholeShown.find(({ matchUpId }: any) => matchUpId === matchUp.matchUpId);
+      for (const next of ['winnerTo', 'loserTo']) {
+        const kept = withheldIds.has(whole[next]?.matchUpId) ? undefined : whole[next]?.matchUpId;
+        expect(matchUp[next]?.matchUpId).toEqual(kept);
+        expect(matchUp[next]?.structureId).toEqual(kept && shown.structureId);
+      }
+      const conflict = whole.schedule?.scheduleConflict;
+      expect(matchUp.schedule?.scheduleConflict).toEqual(withheldIds.has(conflict) ? undefined : conflict);
+      // the pairs that may come to this matchUp: only those of matchUps that are shown
+      const pairs = (whole.potentialParticipants ?? []).filter((pair: any) => shownPairs.includes(pairKey(pair)));
+      expect(matchUp.potentialParticipants ?? []).toEqual(pairs);
+      expect(mappedPotentials(view, matchUp.matchUpId)).toEqual(pairs);
+    }
+    return { everything, view, wholeShown, withheldIds };
+  }
+  const mappedPotentials = (view: any, matchUpId: string) => view.mappedMatchUps[matchUpId].potentialParticipants ?? [];
+
+  it.each(nextOptions)('do not tell where or when a matchUp of a withheld stage is played, with %o', (options) => {
+    const { main, consolation, publishOnly } = consolationDraw();
+    expect(publishOnly(MAIN).success).toEqual(true);
+    const { everything, view, wholeShown } = expectNothingOfWithheld(main, [consolation], options);
+
+    // the control: read whole, a main matchUp says where and when its loser plays next
+    const loserTo = wholeShown.map((matchUp: any) => matchUp.loserTo).filter(Boolean);
+    expect(loserTo.some((next: any) => next.structureId === consolation.structureId)).toEqual(true);
+    expect(loserTo.some((next: any) => next.schedule?.scheduledTime === '09:30')).toEqual(true);
+    expect(loserTo.some((next: any) => next.structureName)).toEqual(true);
+    expect(everything.matchUps.length).toBeGreaterThan(view.matchUps.length);
+
+    // nothing of it is left, and the stored id of the next matchUp is, as in the published draw
+    expect(view.matchUps.every((matchUp: any) => !matchUp.loserTo)).toEqual(true);
+    expect(view.matchUps.some((matchUp: any) => matchUp.loserMatchUpId)).toEqual(true);
+    // within the published stage a matchUp still says where its winner goes
+    expect(view.matchUps.filter((matchUp: any) => matchUp.winnerTo?.schedule?.scheduledTime).length).toEqual(4);
+  });
+
+  it.each(nextOptions)('do not tell who meets whom in a withheld stage, with %o', (options) => {
+    const { main, consolation, publishOnly } = consolationDraw();
+    expect(publishOnly(CONSOLATION).success).toEqual(true);
+    const { everything, view, wholeShown, withheldIds } = expectNothingOfWithheld(consolation, [main], options);
+
+    // the control: read whole, the pairs of the main first round are the potential players of the consolation
+    const potentials = (result: any) => result.participants.flatMap((p: any) => p.potentialMatchUps ?? []);
+    expect(wholeShown.some((matchUp: any) => matchUp.potentialParticipants?.length)).toEqual(true);
+    expect(potentials(everything).length).toBeGreaterThan(0);
+    if (options.scheduleAnalysis) {
+      expect(wholeShown.some((matchUp: any) => withheldIds.has(matchUp.schedule?.scheduleConflict))).toEqual(true);
+      expect(everything.participantIdsWithConflicts.length).toBeGreaterThan(0);
+      expect(view.participantIdsWithConflicts).toEqual([]);
+    }
+
+    // nobody is placed in the consolation yet: nothing says who may come to it, or when they would play
+    expect(view.matchUps.every((matchUp: any) => !matchUp.potentialParticipants)).toEqual(true);
+    expect(potentials(view)).toEqual([]);
+    for (const participant of view.participants) {
+      expect(participant.scheduleItems ?? []).toEqual([]);
+      expect(participant.scheduleConflicts ?? []).toEqual([]);
+    }
+  });
+
+  it('list a player placed in the published stage, and nobody who may come from a withheld one', () => {
+    const { main, consolation, publishOnly } = consolationDraw({ firstRoundPlayed: true });
+    expect(publishOnly(CONSOLATION).success).toEqual(true);
+    const options = { ...everyOption, withRankingProfile: true };
+    const { view, wholeShown } = expectNothingOfWithheld(consolation, [main], options);
+
+    // the control: read whole, the pairs of the main second round are the potential players of the consolation
+    const pairsOf = (matchUps: any[]) => matchUps.flatMap((matchUp: any) => matchUp.potentialParticipants ?? []);
+    expect(pairsOf(wholeShown).length).toBeGreaterThan(0);
+    expect(pairsOf(view.matchUps)).toEqual([]);
+    expect(view.participants.every((p: any) => !p.potentialMatchUps.length)).toEqual(true);
+
+    // a player of the consolation has the draw entry and the consolation matchUp; nobody else has either
+    const firstRound = view.matchUps.filter((matchUp: any) => matchUp.roundNumber === 1).flatMap(playersOf);
+    expect(firstRound.length).toEqual(4);
+    for (const participant of view.participants) {
+      const placed = firstRound.includes(participant.participantId);
+      expect(participant.draws.map((draw: any) => draw.drawId)).toEqual(placed ? [SHOWN_DRAW] : []);
+      expect(participant.matchUps.length).toEqual(placed ? 1 : 0);
+    }
+    expect(view.derivedDrawInfo[SHOWN_DRAW].linksCount).toEqual(0);
+    expect(unflagged(options).derivedDrawInfo[SHOWN_DRAW].linksCount).toBeGreaterThan(0);
+  });
+
+  it('keep the pairs of the matchUps that are shown', () => {
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ eventId: SHOWN_EVENT, drawId: SHOWN_DRAW, drawSize: 8, drawType: COMPASS }],
+      startDate: DAY,
+      setState: true,
+    });
+    const [east, west, ...others] = drawOf(SHOWN_DRAW).structures;
+    const firstRound = (structureId: string) =>
+      matchUpsOf({ drawIds: [SHOWN_DRAW], structureIds: [structureId] }).filter((m) => m.roundNumber === 1);
+    complete(firstRound(east.structureId));
+    const result: any = tournamentEngine.publishEvent({
+      drawDetails: {
+        [SHOWN_DRAW]: {
+          structureDetails: { [west.structureId]: { published: true } },
+          publishingDetail: { published: true },
+        },
+      },
+      eventId: SHOWN_EVENT,
+    });
+    expect(result.success).toEqual(true);
+
+    const options = { ...everyOption, withRankingProfile: true };
+    const { view, wholeShown } = expectNothingOfWithheld(west, [east, ...others], options);
+
+    // the players of the first round are the potential players of the final, as they are read whole
+    const pairsOf = (matchUps: any[]) => matchUps.flatMap((matchUp: any) => matchUp.potentialParticipants ?? []);
+    expect(pairsOf(view.matchUps).length).toEqual(2);
+    expect(pairsOf(view.matchUps)).toEqual(pairsOf(wholeShown));
+    const placed = firstRound(west.structureId).flatMap(playersOf);
+    const potential = view.participants.filter((p: any) => p.potentialMatchUps.length).map((p: any) => p.participantId);
+    expect(placed.length).toEqual(4);
+    expect(potential.sort()).toEqual([...placed].sort());
+
+    // where a loser goes is not shown, where a winner goes is
+    expect(wholeShown.filter((matchUp: any) => matchUp.loserTo).length).toEqual(2);
+    expect(view.matchUps.filter((matchUp: any) => matchUp.loserTo).length).toEqual(0);
+    expect(view.matchUps.filter((matchUp: any) => matchUp.winnerTo).length).toEqual(2);
+  });
+});
+
+describe('participant filters in a published view', () => {
+  it('do not read the entries of a draw that is not published', () => {
+    // one event of eight players in two draws of four, with different players in each
+    mocksEngine.generateTournamentRecord({
+      participantsProfile: { participantsCount: 8 },
+      drawProfiles: [{ eventId: SHOWN_EVENT, drawId: SHOWN_DRAW, drawSize: 4 }],
+      startDate: DAY,
+      setState: true,
+    });
+    const first: string[] = tournamentEngine.getEvent({ eventId: SHOWN_EVENT }).event.entries.map(playerOf);
+    const second: string[] = tournamentEngine
+      .getParticipants()
+      .participants.map(playerOf)
+      .filter((participantId: string) => !first.includes(participantId));
+    expect(first.length).toEqual(4);
+    expect(second.length).toEqual(4);
+    let result: any = tournamentEngine.addEventEntries({ eventId: SHOWN_EVENT, participantIds: second });
+    expect(result.success).toEqual(true);
+    const drawEntries = tournamentEngine
+      .getEvent({ eventId: SHOWN_EVENT })
+      .event.entries.filter((entry: any) => second.includes(entry.participantId));
+    result = tournamentEngine.generateDrawDefinition({ eventId: SHOWN_EVENT, drawId: HELD_DRAW, drawEntries });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.addDrawDefinition({ eventId: SHOWN_EVENT, drawDefinition: result.drawDefinition });
+    expect(result.success).toEqual(true);
+
+    const filters = [{ drawEntryStatuses: ['DIRECT_ACCEPTANCE'] }, { positionedParticipants: true }];
+    result = tournamentEngine.publishEvent({ eventId: SHOWN_EVENT, drawIdsToAdd: [SHOWN_DRAW] });
+    expect(result.success).toEqual(true);
+    for (const filter of filters) {
+      // the control: without the flag the players of both draws are kept
+      expect(listedIds(filter)).toEqual([...first, ...second].sort());
+      expect(listedIds(filter, true)).toEqual([...first].sort());
+      expect(listedIds({ ...filter, eventIds: [SHOWN_EVENT] }, true)).toEqual([...first].sort());
+    }
+    // nobody is left out of the event's own entries
+    expect(listedIds({ eventEntryStatuses: ['DIRECT_ACCEPTANCE'] }, true)).toEqual([...first, ...second].sort());
+
+    // seeding published alone publishes no draw: no draw entry or position is read
+    expect(tournamentEngine.unPublishEvent({ eventId: SHOWN_EVENT }).success).toEqual(true);
+    expect(tournamentEngine.publishEventSeeding({ eventId: SHOWN_EVENT }).success).toEqual(true);
+    for (const filter of filters) {
+      expect(listedIds(filter).length).toEqual(8);
+      expect(listedIds(filter, true)).toEqual([]);
+    }
+    expect(listedIds({ eventEntryStatuses: ['DIRECT_ACCEPTANCE'] }, true).length).toEqual(8);
+  });
+
+  it('do not read the entries or positions of a stage that is not published', () => {
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [
+        {
+          eventId: SHOWN_EVENT,
+          drawId: SHOWN_DRAW,
+          drawSize: 16,
+          qualifyingProfiles: [{ structureProfiles: [{ qualifyingPositions: 4, drawSize: 8 }] }],
+        },
+      ],
+      completeAllMatchUps: true,
+      startDate: DAY,
+      setState: true,
+    });
+    const placedIn = (stage: string): string[] =>
+      stageOf(stage).positionAssignments.map(playerOf).filter(Boolean).sort();
+    const inMain = placedIn(MAIN);
+    const onlyQualifying = placedIn(QUALIFYING).filter((participantId) => !inMain.includes(participantId));
+    expect(onlyQualifying.length).toBeGreaterThan(0);
+
+    const result: any = tournamentEngine.publishEvent({
+      drawDetails: {
+        [SHOWN_DRAW]: { publishingDetail: { published: true }, stageDetails: { [MAIN]: { published: true } } },
+      },
+      eventId: SHOWN_EVENT,
+    });
+    expect(result.success).toEqual(true);
+
+    for (const filter of [{ positionedParticipants: true }, { drawEntryStatuses: ['DIRECT_ACCEPTANCE'] }]) {
+      // the control: without the flag those who lost in qualifying are kept
+      expect(listedIds(filter)).toEqual([...inMain, ...onlyQualifying].sort());
+      expect(listedIds(filter, true)).toEqual(inMain);
+    }
+    expect(listedIds({ positionedParticipants: false }, true).filter((id) => inMain.includes(id))).toEqual([]);
+    expect(listedIds({ positionedParticipants: false }, true)).toEqual(expect.arrayContaining(onlyQualifying));
+  });
+});
+
+const playerOf = ({ participantId }: any): string => participantId;
+
+describe('seeding that is not published', () => {
+  const seedingOf = (scaleName: string, scaleValue: number) => ({
+    eventType: SINGLES_EVENT,
+    scaleDate: '2026-01-01',
+    scaleType: SEEDING,
+    scaleValue,
+    scaleName,
+  });
+  const scaleOptions = [{}, { withScaleValues: true }, { ...everyOption, withScaleValues: true }];
+  const itemTypes = (view: any, participantId: string): string[] =>
+    (view.participants.find((p: any) => p.participantId === participantId).timeItems ?? []).map(
+      (timeItem: any) => timeItem.itemType,
+    );
+
+  it('is not told by the scale items of a participant', () => {
+    const { inBoth } = threeEvents();
+    const [participantId] = inBoth;
+    const scaleItems = [
+      seedingOf(HELD_EVENT, 7),
+      seedingOf(HELD_DRAW, 5),
+      seedingOf(SHOWN_EVENT, 3),
+      // a ranking and a rating are not the seeding of an event
+      { ...seedingOf('U18', 11), scaleType: RANKING },
+      { ...seedingOf('WTN', 9.5), scaleType: RATING },
+    ];
+    for (const scaleItem of scaleItems) {
+      expect(tournamentEngine.setParticipantScaleItem({ participantId, scaleItem }).success).toEqual(true);
+    }
+    expect(tournamentEngine.publishEvent({ eventId: SHOWN_EVENT }).success).toEqual(true);
+    const heldIds = new Set([HELD_EVENT, HELD_DRAW]);
+    const seedingTypes = (view: any) => itemTypes(view, participantId).filter((type) => type.includes(SEEDING));
+    const named = (scaleName: string) => `SCALE.SEEDING.SINGLES.${scaleName}`;
+
+    for (const options of scaleOptions) {
+      // the control: without the flag the participant's scale items name the event and the draw, with the seeds
+      const whole = unflagged(options);
+      expect(seedingTypes(whole)).toEqual(expect.arrayContaining([named(HELD_EVENT), named(HELD_DRAW)]));
+      expect(pathsNaming(whole, heldIds)).toContain('.participants[].timeItems[].itemType');
+
+      // neither event has its seeding published: the seedings of both are withheld, and only they are
+      const view = published(options);
+      expect(pathsNaming(view, heldIds)).toEqual([]);
+      expect(pathsNaming(view, new Set([named(SHOWN_EVENT)]))).toEqual([]);
+      expect(itemTypes(view, participantId).filter((type) => !type.includes(SEEDING))).toEqual(
+        itemTypes(whole, participantId).filter((type) => !type.includes(SEEDING)),
+      );
+      expect(seedingTypes(view)).toEqual(
+        seedingTypes(whole).filter((type) => ![HELD_EVENT, HELD_DRAW, SHOWN_EVENT].some((id) => type.includes(id))),
+      );
+      // every other participant is as without the flag
+      const others = (result: any) =>
+        result.participants.filter((p: any) => p.participantId !== participantId).map((p: any) => p.timeItems);
+      expect(others(view)).toEqual(others(whole));
+
+      if ('withScaleValues' in options) {
+        const scales = view.participants.find((p: any) => p.participantId === participantId);
+        expect(scales.rankings.SINGLES).toEqual([expect.objectContaining({ scaleName: 'U18', scaleValue: 11 })]);
+        expect(scales.ratings.SINGLES).toEqual([expect.objectContaining({ scaleName: 'WTN', scaleValue: 9.5 })]);
+        const wholeScales = whole.participants.find((p: any) => p.participantId === participantId);
+        expect(wholeScales.seedings.SINGLES.map((seeding: any) => seeding.scaleName)).toEqual(
+          expect.arrayContaining([HELD_EVENT, HELD_DRAW, SHOWN_EVENT]),
+        );
+      }
+    }
+
+    // published for the event, the seedings of the event and of its draws are returned
+    expect(tournamentEngine.publishEventSeeding({ eventId: HELD_EVENT }).success).toEqual(true);
+    expect(seedingTypes(published())).toEqual(expect.arrayContaining([named(HELD_EVENT), named(HELD_DRAW)]));
+    expect(seedingTypes(published())).not.toContain(named(SHOWN_EVENT));
+    const withValues = published({ withScaleValues: true }).participants.find(
+      (p: any) => p.participantId === participantId,
+    );
+    expect(withValues.seedings.SINGLES).toEqual(
+      expect.arrayContaining([expect.objectContaining({ scaleName: HELD_EVENT, scaleValue: 7 })]),
+    );
+
+    // published for named draws, the seeding is the draw's: the event's own seed value is not shown
+    const result: any = tournamentEngine.publishEventSeeding({ eventId: HELD_EVENT, drawIds: [HELD_DRAW] });
+    expect(result.success).toEqual(true);
+    expect(seedingTypes(published())).toContain(named(HELD_DRAW));
+    expect(seedingTypes(published())).not.toContain(named(HELD_EVENT));
+
+    expect(tournamentEngine.unPublishEventSeeding({ eventId: HELD_EVENT }).success).toEqual(true);
+    expect(pathsNaming(published({ withScaleValues: true }), heldIds)).toEqual([]);
+  });
+});
+
+describe('a published structure beside structures that are not', () => {
+  it('lists the draw entry of a player placed in it, whichever structure it is', () => {
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ eventId: SHOWN_EVENT, drawId: SHOWN_DRAW, drawSize: 8, drawType: COMPASS }],
+      completeAllMatchUps: true,
+      startDate: DAY,
+      setState: true,
+    });
+    const options = { ...everyOption, withRankingProfile: true };
+    const everything = unflagged(options);
+    const structures: any[] = drawOf(SHOWN_DRAW).structures;
+    expect(structures.length).toBeGreaterThan(2);
+
+    // each structure in turn is the only one published, the first of them (East) included
+    for (const structure of structures) {
+      const { structureId } = structure;
+      const result: any = tournamentEngine.publishEvent({
+        drawDetails: {
+          [SHOWN_DRAW]: {
+            publishingDetail: { published: true },
+            structureDetails: { [structureId]: { published: true } },
+          },
+        },
+        removePriorValues: true,
+        eventId: SHOWN_EVENT,
+      });
+      expect(result.success).toEqual(true);
+      const others = structures.filter((other) => other !== structure);
+      const otherIds = new Set(others.flatMap((other) => [...idsOfStructure(other.structureId, SHOWN_DRAW)]));
+
+      const view = published(options);
+      expect(withheldPaths(view, otherIds)).toEqual([]);
+      expect(view.derivedDrawInfo[SHOWN_DRAW].orderedStructureIds).toEqual([structureId]);
+      expect(view.derivedDrawInfo[SHOWN_DRAW].linksCount).toEqual(0);
+      expect(everything.derivedDrawInfo[SHOWN_DRAW].linksCount).toBeGreaterThan(0);
+
+      const placed = structure.positionAssignments.map(playerOf).filter(Boolean);
+      expect(placed.length).toBeGreaterThan(0);
+      for (const participant of view.participants) {
+        const full = everything.participants.find((p: any) => p.participantId === participant.participantId);
+        const inStructure = placed.includes(participant.participantId);
+        expect(participant.matchUps).toEqual(full.matchUps.filter((m: any) => m.structureId === structureId));
+        expect(participant.draws.map((draw: any) => draw.drawId)).toEqual(inStructure ? [SHOWN_DRAW] : []);
+        if (!inStructure) continue;
+        expect(participant.draws[0].structureParticipation).toEqual(
+          full.draws[0].structureParticipation
+            .filter((participation: any) => participation.structureId === structureId)
+            .map((participation: any) => ({ ...participation, participationOrder: 1 })),
+        );
+      }
+    }
+  });
+
+  it('gives a round robin player the finishing range of the groups alone when the playoff is not published', () => {
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ eventId: SHOWN_EVENT, drawId: SHOWN_DRAW, drawSize: 8, drawType: ROUND_ROBIN_WITH_PLAYOFF }],
+      completeAllMatchUps: true,
+      startDate: DAY,
+      setState: true,
+    });
+    const container = stageOf(MAIN);
+    const playoffIds = new Set<string>(
+      drawOf(SHOWN_DRAW)
+        .structures.filter((structure: any) => structure.structureId !== container.structureId)
+        .flatMap((structure: any) => [...idsOfStructure(structure.structureId, SHOWN_DRAW)]),
+    );
+    expect(playoffIds.size).toBeGreaterThan(1);
+    const result: any = tournamentEngine.publishEvent({
+      drawDetails: {
+        [SHOWN_DRAW]: {
+          structureDetails: { [container.structureId]: { published: true } },
+          publishingDetail: { published: true },
+        },
+      },
+      eventId: SHOWN_EVENT,
+    });
+    expect(result.success).toEqual(true);
+
+    const options = { ...everyOption, withRankingProfile: true };
+    const ranges = (view: any) =>
+      Object.fromEntries(
+        view.participants
+          .filter((p: any) => p.draws.length)
+          .map((p: any) => [p.participantId, p.draws[0].finishingPositionRange]),
+      );
+    // the control: read whole, the range tells who advances to the playoff and who does not
+    const wholeRanges: number[][] = Object.values(ranges(unflagged(options)));
+    expect(wholeRanges.length).toEqual(8);
+    expect(new Set(wholeRanges.map((range) => range.join('-'))).size).toBeGreaterThan(1);
+    expect(unflagged(options).derivedDrawInfo[SHOWN_DRAW].linksCount).toBeGreaterThan(0);
+
+    // as in a round robin without a playoff: a place among the groups' winners is all that is known
+    const view = published(options);
+    expect(withheldPaths(view, playoffIds)).toEqual([]);
+    const groupsCount = container.structures.length;
+    expect(Object.values(ranges(view))).toEqual(new Array(8).fill([1, groupsCount]));
+    expect(view.derivedDrawInfo[SHOWN_DRAW].linksCount).toEqual(0);
+    expect(view.matchUps.length).toEqual(12);
+  });
+});
+
+describe('a tournament with everything published', () => {
+  it.each([...optionSets, { ...everyOption, withRankingProfile: true, withScaleValues: true }])(
+    'is returned whole with usePublishState, with %o',
+    (options) => {
+      threeEvents({ completed: false });
+      for (const eventId of [SHOWN_EVENT, HELD_EVENT, SOLO_EVENT]) {
+        expect(tournamentEngine.publishEvent({ eventId }).success).toEqual(true);
+        expect(tournamentEngine.publishEventSeeding({ eventId }).success).toEqual(true);
+      }
+      expect(published(options)).toEqual(unflagged(options));
+    },
+  );
 });
