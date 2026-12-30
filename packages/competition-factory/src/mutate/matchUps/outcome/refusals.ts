@@ -372,6 +372,11 @@ const clearsUndirectedLine = (request: OutcomeRequest, { line }: OutcomeView) =>
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
   const { participants } = view;
+  if (participants.positionsIncomplete && (matchUpStatus || winningSide || request.score) && !isClearOutcome(request))
+    return refuse(33, MISSING_ASSIGNMENTS, {
+      info: 'All positions in the structure must be assigned before entering a result.',
+    });
+
   // A walkover or a default on a line is given to a player of a team that is there, or against one. The team opposite
   // may still have to come, whatever the scoring policy requires.
   const lineExit =

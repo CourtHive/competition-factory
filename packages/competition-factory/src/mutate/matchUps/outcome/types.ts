@@ -147,6 +147,7 @@ export type OutcomeView = {
     /** an exit with one participant may be recorded against the empty side, pending its arrival (§ 2.1) */
     exitAwardable: boolean;
     requireForScoring: boolean;
+    positionsIncomplete?: boolean;
   };
   /** § 2 row 12: the loser of the linked round has already been directed under the previous outcome */
   feedEligibilityBlockedBy?: string;

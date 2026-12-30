@@ -1,12 +1,17 @@
 import POLICY_SCORING_DEFAULT from '@Fixtures/policies/POLICY_SCORING_DEFAULT';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { afterEach, describe, expect, it } from 'vitest';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
+import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
+import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
+import { TEAM } from '@Constants/matchUpTypes';
 import { FIRST_MATCH_LOSER_CONSOLATION, MAIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { COMPLETED, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
@@ -18,7 +23,10 @@ import type { MatchUpOutcome } from '@Types/factoryTypes';
  */
 const drawId = 'still-being-positioned';
 
-afterEach(() => engine.reset());
+afterEach(() => {
+  setSubscriptions({ subscriptions: {} });
+  engine.reset();
+});
 
 const policies = [
   ['no scoring policy', undefined],
@@ -46,9 +54,9 @@ const main = (roundNumber: number, roundPosition: number) =>
     matches().find((m) => m.stage === MAIN && m.roundNumber === roundNumber && m.roundPosition === roundPosition),
   );
 
-function open(drawType: string, policyDefinitions?: object) {
+function open(drawType: string, policyDefinitions?: object, eventType?: typeof TEAM) {
   const generated = mocks.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 8, drawType, drawId, automated: false }],
+    drawProfiles: [{ drawSize: 8, drawType, drawId, automated: false, ...(eventType && { eventType }) }],
     policyDefinitions,
     nonRandom: 1,
     setState: true,
@@ -147,5 +155,73 @@ describe.each([SINGLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION])('%s', (drawTy
       expect(main(2, 1)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1 });
       expect(drawInvariants(storedRecord())).toEqual([]);
     });
+  });
+});
+
+describe('requiring all positions before recording a result', () => {
+  const required = { requireAllPositionsAssigned: true };
+  const policy = (scoring: object) => ({ [POLICY_TYPE_SCORING]: scoring });
+  const scopes = [
+    ['policy', required],
+    ['stage', { stage: { [MAIN]: required } }],
+    ['sequence', { stage: { [MAIN]: { stageSequence: { 1: required } } } }],
+  ] as const;
+
+  function refused(matchUpId: string, outcome: MatchUpOutcome) {
+    const before = structuredClone(storedRecord());
+    const notice = vi.fn();
+    deleteNotices();
+    setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notice, [MODIFY_POSITION_ASSIGNMENTS]: notice } });
+    const response = engine.setMatchUpStatus({ drawId, matchUpId, outcome });
+    expect(response.error).toEqual(MISSING_ASSIGNMENTS);
+    expect(storedRecord()).toStrictEqual(before);
+    expect(notice).not.toHaveBeenCalled();
+  }
+
+  it.each(scopes)('checks the whole structure at the %s level', (_, scoring) => {
+    const assign = open(SINGLE_ELIMINATION, policy(scoring));
+    assign([1, 2]);
+    const matchUpId = main(1, 1).matchUpId;
+    refused(matchUpId, scored(1));
+    refused(matchUpId, { matchUpStatus: WALKOVER, winningSide: 1 });
+    assign([3, 4, 5, 6, 7]);
+    refused(matchUpId, { winningSide: 1 });
+    assign([8]);
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: scored(1) }).success).toBe(true);
+    expect(main(1, 1).winningSide).toBe(1);
+  });
+
+  it('uses the dual’s structure for a line', () => {
+    const assign = open(SINGLE_ELIMINATION, policy(required), TEAM);
+    assign([1, 2]);
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+    const line = defined(main(1, 1).tieMatchUps?.[0]);
+    refused(line.matchUpId, { winningSide: 1 });
+    assign([3, 4, 5, 6, 7, 8]);
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: line.matchUpId, outcome: { winningSide: 1 } }).success).toBe(
+      true,
+    );
+  });
+
+  it.each(['bye', 'qualifier'])('counts a %s as an assigned position', (kind) => {
+    open(SINGLE_ELIMINATION, policy(required))([1, 2, 3, 4, 5, 6, 7]);
+    const { structureId, matchUpId } = main(1, 1);
+    const slot = { drawPosition: 8, structureId, drawId };
+    const placed =
+      kind === 'bye' ? engine.assignDrawPositionBye(slot) : engine.assignDrawPosition({ ...slot, qualifier: true });
+    expect(placed.success).toBe(true);
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: scored(1) }).success).toBe(true);
+  });
+
+  it('allows another sequence and still allows a clear after the requirement is applied', () => {
+    const other = { stage: { [MAIN]: { stageSequence: { 2: required } } } };
+    open(SINGLE_ELIMINATION, policy(other))([1, 2]);
+    const matchUpId = main(1, 1).matchUpId;
+    const before = standing();
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: scored(1) }).success).toBe(true);
+    expect(engine.attachPolicies({ policyDefinitions: policy(required), allowReplacement: true }).success).toBe(true);
+    refused(matchUpId, scored(2));
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED } }).success).toBe(true);
+    expect(standing()).toStrictEqual(before);
   });
 });

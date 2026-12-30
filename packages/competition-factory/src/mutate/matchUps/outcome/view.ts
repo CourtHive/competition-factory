@@ -53,6 +53,7 @@ import { resultOppositeABye } from '@Query/matchUp/clearsABye';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
+import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isLucky } from '@Query/drawDefinition/isLucky';
@@ -1998,6 +1999,7 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
   const appliedPolicies =
     getAppliedPolicies({
       policyTypes: [POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING],
+      structure,
       tournamentRecord,
       drawDefinition,
       event,
@@ -2138,6 +2140,7 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
         matchUp,
       }),
       requireForScoring,
+      ...(submitted && !positionsReadyForResult(structure, appliedPolicies.scoring) && { positionsIncomplete: true }),
     },
     feedEligibilityBlockedBy: feed?.sourceRoundMatchUpId ?? lineFeed?.sourceRoundMatchUpId,
     correctionKindBlockedBy: kind?.blockingMatchUpId,
