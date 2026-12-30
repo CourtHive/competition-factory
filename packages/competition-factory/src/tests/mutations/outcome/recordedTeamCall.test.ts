@@ -695,6 +695,12 @@ function checkStandings(record: Tournament, step: number) {
 const WALK_TIMEOUT = 120_000;
 const FLOOR = 10;
 
+function rememberScore(scored: Map<string, Call>, call: Call, succeeded: boolean) {
+  if (succeeded && call.outcome.score && call.outcome.matchUpStatus !== TO_BE_PLAYED) {
+    scored.set(call.matchUpId, call);
+  }
+}
+
 // A scored line can later be defaulted on both sides. Its points and the
 // double default arrived on separate calls, and must be replayed that way.
 function standingLines(team: HydratedMatchUp, scored: Map<string, Call>, target = team): Call[] {
@@ -793,8 +799,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       const teams: HydratedMatchUp[] = duals();
       const team = teams.find((m) => m.matchUpId === call.matchUpId);
       const once = play(record, [call]);
-      if (once.succeeded && call.outcome.score && call.outcome.matchUpStatus !== TO_BE_PLAYED)
-        scored.set(call.matchUpId, call);
+      rememberScore(scored, call, once.succeeded);
       const next = stored();
       checkStandings(next, step);
       const v2 = play(record, [call]);
