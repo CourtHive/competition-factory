@@ -10,6 +10,7 @@ import { ABANDONED, CANCELLED, NOT_PLAYED, TO_BE_PLAYED, WALKOVER } from '@Const
 import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import type { MatchUp, Structure } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { SCORE } from '@Constants/matchUpActionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import {
@@ -25,20 +26,22 @@ import {
   ROUND_ROBIN,
   ROUND_ROBIN_WITH_PLAYOFF,
   SINGLE_ELIMINATION,
+  VOLUNTARY_CONSOLATION,
 } from '@Constants/drawDefinitionConstants';
 
 /**
  * A policy may require every position of a structure to be assigned before a result is entered there. It asks this
- * only where a draw is entered: a qualifying structure, and the first structure of the main draw. A structure that
- * fills as results come in (a consolation, a playoff, any later structure) takes a result as soon as a match has its
- * two players, exactly as it does without the policy.
+ * only of a qualifying structure and of the first structure of the main draw. Every other structure, whether it
+ * fills as results come in (a consolation, a playoff) or is entered directly (a voluntary consolation), takes a
+ * result as soon as a match has its two players, exactly as it does without the policy.
  */
 const drawId = 'positions-required';
 
 afterEach(() => engine.reset());
 
 const policy = (scoring: object) => ({ [POLICY_TYPE_SCORING]: scoring });
-const required = policy({ requireAllPositionsAssigned: true });
+const ALL = { requireAllPositionsAssigned: true };
+const required = policy(ALL);
 const notRequired = policy({ requireAllPositionsAssigned: false });
 
 const levels = ['tournament', 'event', 'draw'] as const;
@@ -145,7 +148,16 @@ function fillHalfThePlayoff() {
   return true;
 }
 
-type Fed = { name: string; drawType: string; drawSize: number; fills: number; stages: string[]; groups?: boolean };
+type Fed = {
+  name: string;
+  drawType: string;
+  drawSize: number;
+  fills: number;
+  stages: string[];
+  groups?: boolean;
+  /** changes made to the stored draw by hand before play */
+  byHand?: () => void;
+};
 
 const fedDraws: Fed[] = [
   { name: 'a consolation of first round losers', drawType: FIRST_ROUND_LOSER_CONSOLATION, drawSize: 8, fills: 1, stages: [CONSOLATION] }, // prettier-ignore
@@ -166,7 +178,7 @@ const fedDraws: Fed[] = [
  * Play a whole draw whose first structure is fully positioned. A later structure is preferred whenever it has a match
  * to play, so its results are entered while it is still being filled.
  */
-function play({ drawType, drawSize, groups }: Fed, level?: Level, policyDefinitions: object = required) {
+function play({ drawType, drawSize, groups, byHand }: Fed, level?: Level, policyDefinitions: object = required) {
   const generated = mocks.generateTournamentRecord({
     drawProfiles: [
       { drawId, drawType, drawSize, ...(groups && { structureOptions: { groupSize: 4, playoffGroups } }) },
@@ -175,6 +187,7 @@ function play({ drawType, drawSize, groups }: Fed, level?: Level, policyDefiniti
     setState: true,
   });
   expect(generated.success).toBe(true);
+  byHand?.();
   if (level) attach(level, policyDefinitions);
 
   const steps: object[] = [];
@@ -327,9 +340,90 @@ describe.each(levels)('a policy on the %s requires all positions', (level) => {
           stageSequence: { 1: { requireAllPositionsAssigned: true } },
         },
         [PLAY_OFF]: { requireAllPositionsAssigned: true },
-        [MAIN]: { stageSequence: { 2: { requireAllPositionsAssigned: true } } },
       },
     });
     for (const fed of fedDraws) expect(play(fed, level, named).steps).toStrictEqual(play(fed).steps);
+  });
+
+  // No draw played here is generated with a second main structure that fills while it is played, so the consolation
+  // of a generated draw is given that stage and sequence by hand.
+  describe('in a later structure of the main draw, set by hand', () => {
+    const laterMain: Fed = {
+      name: 'a second main structure',
+      drawType: FIRST_MATCH_LOSER_CONSOLATION,
+      drawSize: 8,
+      fills: 1,
+      stages: [MAIN],
+      byHand: () => {
+        const second = defined(structures().find((structure) => structure.stage === CONSOLATION));
+        second.stage = MAIN;
+        second.stageSequence = 2;
+      },
+    };
+    const policies = [
+      ['for every structure', required],
+      ['for that stage and sequence', policy({ stage: { [MAIN]: { stageSequence: { 2: ALL } } } })],
+    ] as const;
+
+    it.each(policies)('a result is taken when positions are required %s', (_name, policyDefinitions) => {
+      const under = play(laterMain, level, policyDefinitions);
+      expect(under.steps).toStrictEqual(play(laterMain).steps);
+      for (const step of under.steps) expect(step).toMatchObject({ error: undefined, offered: { score: true } });
+      expect(under.stages).toEqual([[MAIN, 2].join(' ')]);
+    });
+  });
+
+  // A voluntary consolation is entered directly, not filled by results. It is not covered either.
+  describe('in a voluntary consolation with two of its four positions empty', () => {
+    function enterOne(policyDefinitions?: object) {
+      const generated = mocks.generateTournamentRecord({
+        drawProfiles: [{ drawId, drawSize: 8, drawType: SINGLE_ELIMINATION, voluntaryConsolation: {} }],
+        completeAllMatchUps: true,
+        nonRandom: 1,
+        setState: true,
+      });
+      expect(generated.success).toBe(true);
+      const { eligibleParticipants } = engine.getEligibleVoluntaryConsolationParticipants({ drawId, matchUpsLimit: 1 });
+      const participantIds = eligibleParticipants.map(({ participantId }: { participantId: string }) => participantId);
+      expect(participantIds).toHaveLength(4);
+      const entry = { entryStage: VOLUNTARY_CONSOLATION, entryStatus: DIRECT_ACCEPTANCE };
+      expect(engine.addDrawEntries({ drawId, participantIds, ...entry }).success).toBe(true);
+      const { structures: generatedStructures, links } = engine.generateVoluntaryConsolation({ drawId });
+      expect(engine.attachConsolationStructures({ drawId, structures: generatedStructures, links }).success).toBe(true);
+
+      const voluntary = defined(structures().find((structure) => structure.stage === VOLUNTARY_CONSOLATION));
+      const { structureId } = voluntary;
+      const match = defined(matchUpsOf(voluntary)?.find((m) => m.roundNumber === 1 && m.roundPosition === 1));
+      const two = [...participantIds].sort((x, y) => x.localeCompare(y));
+      defined(match.drawPositions).forEach((drawPosition, i) => {
+        const placed = engine.assignDrawPosition({ drawId, structureId, drawPosition, participantId: two[i] });
+        expect(placed.success, JSON.stringify(placed.error)).toBe(true);
+      });
+      expect(unassigned(voluntary)).toBe(2);
+      expect(waiting(voluntary).map((m) => m.matchUpId)).toEqual([match.matchUpId]);
+
+      if (policyDefinitions) attach(level, policyDefinitions);
+      const { matchUpId } = match;
+      const offered = { score: offersScore(matchUpId), ready: readyToScore(matchUpId) };
+      const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome: scored(2) });
+      // the voluntary consolation's matches are given new ids each time it is generated: they are read by place alone
+      const byPlace = standing().map(({ at, ...rest }) => ({ at: at.slice(0, at.lastIndexOf(' ')), ...rest }));
+      return { error: result.error, offered, held: held(matchUpId), standing: byPlace };
+    }
+
+    it('a result is taken, as it is without the policy', () => {
+      const under = enterOne(required);
+      expect(under).toStrictEqual(enterOne());
+      expect(under).toMatchObject({
+        error: undefined,
+        offered: { score: true, ready: true },
+        held: { winningSide: 2 },
+      });
+    });
+
+    it('a requirement named for its stage is not applied', () => {
+      const named = policy({ stage: { [VOLUNTARY_CONSOLATION]: { ...ALL, stageSequence: { 1: ALL } } } });
+      expect(enterOne(named)).toStrictEqual(enterOne());
+    });
   });
 });

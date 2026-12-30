@@ -215,13 +215,13 @@ if (result.error?.code === 'ERR_INVALID_MATCHUP_STATUS') {
 }
 ```
 
-### Allow Early Scoring (Consolation)
+### Allow Early Scoring
 
 ```ts
 // Allow scoring before all positions are filled
 const flexibleScoringPolicy = {
   [POLICY_TYPE_SCORING]: {
-    policyName: 'Flexible Consolation Scoring',
+    policyName: 'Flexible Scoring',
     requireAllPositionsAssigned: false, // Can score as positions fill
   },
 };
@@ -231,6 +231,7 @@ tournamentEngine.attachPolicies({
   eventId,
 });
 
+// A consolation, a playoff or a voluntary consolation never waits for all positions, whatever the policy.
 // No structure in the event requires all positions now: the policy has no stage-specific rule, and
 // POLICY_SCORING_DEFAULT does not require it for MAIN either (TEMPLATE_SCORING_USTA does, for MAIN stage sequence 1)
 ```
@@ -743,7 +744,7 @@ const processCodePolicy = {
 
 ## Notes
 
-- **requireAllPositionsAssigned**: not required unless a policy sets it `true`, at the top of the policy or under `stage[stage].stageSequence[n]` (that stage sequence). It covers only the structures a draw is entered through: every QUALIFYING structure, and the MAIN structure of stage sequence 1 (for a round robin, the container with all its groups). A consolation, a playoff, a later MAIN structure and any other structure filled by the results of another takes a result as soon as a matchUp has its participants, whatever the policy says. A structure is fully positioned when every drawPosition holds a participant, a BYE or a qualifier. Either setting `true` requires it; a stage-level `false` does not lift a top-level `true`. The default does not require it; `TEMPLATE_SCORING_USTA` (from `@courthive/competition-catalogue`) requires it for MAIN stage sequence 1
+- **requireAllPositionsAssigned**: not required unless a policy sets it `true`, at the top of the policy or under `stage[stage].stageSequence[n]` (that stage sequence). It covers only every QUALIFYING structure and the MAIN structure of stage sequence 1 (for a round robin, the container with all its groups). No other structure is covered, whether it is filled by the results of another (a consolation, a playoff, a later MAIN structure) or entered directly (a voluntary consolation): it takes a result as soon as a matchUp has its participants, whatever the policy says. A structure is fully positioned when every drawPosition holds a participant, a BYE or a qualifier. Either setting `true` requires it; a stage-level `false` does not lift a top-level `true`. The default does not require it; `TEMPLATE_SCORING_USTA` (from `@courthive/competition-catalogue`) requires it for MAIN stage sequence 1
 - **Format restrictions**: Empty array = no restrictions (all formats allowed)
 - **Status codes**: Used for detailed match outcome tracking
 - **Deletion protection**: Prevents accidental data loss
