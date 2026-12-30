@@ -322,10 +322,8 @@ export function convergedOps(
   const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS });
   const assigned = { ...stored, sides: stored.sides?.map((side) => ({ ...side })) };
   commitAssignedLineUp(assigned, convergence.sideNumber, lineUps?.[loser.participantId]);
-  // A lone position leaves the other side unnumbered in the pre-arrival view.
-  const contextSides = entry.sides.map((side, index) => ({
+  const contextSides = entry.sides.map((side) => ({
     ...side,
-    sideNumber: side.sideNumber ?? index + 1,
     ...(side.drawPosition === loserTargetDrawPosition ? { participantId: loser.participantId } : {}),
   }));
   const ensuredSides = ensuredDualSides({ contextSides, rawSides: assigned.sides, lineUps });

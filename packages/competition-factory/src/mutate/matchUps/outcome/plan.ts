@@ -1839,6 +1839,7 @@ function releasedTeamResult(args: PlanArgs, plan: OutcomePlan): OutcomePlan | un
     op.matchUpStatus === args.request.matchUpStatus
       ? {
           ...op,
+          disableAutoCalc: autoCalcWrite(args.request, view),
           score: view.releasedExit?.result.score,
           dualTally: { sides: line.dualRewrite.sides, tieFormat: line.dualRewrite.tieFormat, unreturned: true },
         }
