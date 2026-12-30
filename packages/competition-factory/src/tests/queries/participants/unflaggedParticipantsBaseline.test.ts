@@ -1,3 +1,4 @@
+import { setDeepCopy } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -119,6 +120,29 @@ describe('getParticipants without usePublishState', () => {
     expect(result.success).toEqual(true);
     expect(result.participants.length).toBeGreaterThan(0);
     expect(digests(result)).toEqual(expected[name]);
+  });
+});
+
+describe('getParticipants without usePublishState and without deep copies', () => {
+  it('returns the stored objects of a participant, so a change to them is a change to the record', () => {
+    const record: any = structuredClone(tournamentRecord);
+    // deepCopy off: the engine holds this record itself, and a query hands out its objects
+    tournamentEngine.setState(record, false);
+    try {
+      const stored = record.participants.find((participant: any) => participant.timeItems?.length);
+      const { participants, participantMap } = tournamentEngine.getParticipants(calls.everyOption);
+      const returned = participants.find((p: any) => p.participantId === stored.participantId);
+      expect(returned.person).toBe(stored.person);
+      expect(returned.timeItems).toBe(stored.timeItems);
+      expect(participantMap[stored.participantId].participant.person).toBe(stored.person);
+
+      returned.person.standardGivenName = 'Changed';
+      expect(record.participants.find((p: any) => p.participantId === stored.participantId).person).toEqual(
+        expect.objectContaining({ standardGivenName: 'Changed' }),
+      );
+    } finally {
+      setDeepCopy(true);
+    }
   });
 });
 
