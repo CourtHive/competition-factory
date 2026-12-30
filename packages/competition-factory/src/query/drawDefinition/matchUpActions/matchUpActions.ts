@@ -2,7 +2,7 @@ import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult'
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { TEAM } from '@Constants/matchUpTypes';
 import { lineClearBlocked, tallyAfterTeamClear, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
-import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
+import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { exitCarriedFrom, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDisabledMatchUpStatuses } from '@Query/matchUps/getDisabledMatchUpStatuses';
@@ -183,7 +183,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
   const matchUpParticipantIds =
     inContextMatchUp?.sides?.map((s: any) => s.participantId || s.participant?.participantId).filter(Boolean) ?? [];
 
-  const { assignedPositions, allPositionsAssigned } = structureAssignedDrawPositions({ structure });
+  const { positionAssignments } = getPositionAssignments({ structure });
   const { structureId } = structure ?? {};
 
   const withheldActions: WithheldAction[] = [];
@@ -212,7 +212,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
 
   const structureIsComplete = isCompletedStructure({ drawDefinition, structure });
 
-  const isByeMatchUp = checkIsByeMatchUp({ matchUp, isCollectionMatchUp, assignedPositions });
+  const isByeMatchUp = checkIsByeMatchUp({ matchUp, isCollectionMatchUp, positionAssignments });
   if (isByeMatchUp)
     return params.operatorAudience !== undefined
       ? operatorMatchDto(
@@ -235,9 +235,8 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
     matchUpActionsPolicy,
     inContextDrawMatchUps,
     matchUpParticipantIds,
-    allPositionsAssigned,
     inContextMatchUp,
-    assignedPositions,
+    positionAssignments,
     appliedPolicies,
     isCollectionMatchUp,
     enforceGender,
@@ -333,13 +332,13 @@ function resolvePolicies({
 function checkIsByeMatchUp({
   matchUp,
   isCollectionMatchUp,
-  assignedPositions,
+  positionAssignments,
 }: {
   matchUp: MatchUp;
   isCollectionMatchUp: boolean;
-  assignedPositions?: PositionAssignment[];
+  positionAssignments?: PositionAssignment[];
 }) {
-  const byeAssignedDrawPositions = assignedPositions
+  const byeAssignedDrawPositions = positionAssignments
     ?.filter((assignment) => assignment.bye)
     .map((assignment) => assignment.drawPosition);
 
@@ -364,9 +363,8 @@ function addStandardActions({
   matchUpActionsPolicy,
   inContextDrawMatchUps,
   matchUpParticipantIds,
-  allPositionsAssigned,
   inContextMatchUp,
-  assignedPositions,
+  positionAssignments,
   appliedPolicies,
   isCollectionMatchUp,
   enforceGender,
@@ -384,7 +382,7 @@ function addStandardActions({
   event?: Event;
   matchUpActionsPolicy: MatchUpActionsPolicy;
   inContextDrawMatchUps?: HydratedMatchUp[];
-  assignedPositions?: PositionAssignment[];
+  positionAssignments?: PositionAssignment[];
   policyActions?: ActionsStructurePolicy;
   appliedPolicies: PolicyDefinitions;
   inContextMatchUp?: HydratedMatchUp;
@@ -392,7 +390,6 @@ function addStandardActions({
   drawDefinition: DrawDefinition;
   withheldActions: WithheldAction[];
   validActions: MatchUpAction[];
-  allPositionsAssigned?: boolean;
   isCollectionMatchUp: boolean;
   matchUpsMap: MatchUpsMap;
   enforceGender?: boolean;
@@ -420,7 +417,7 @@ function addStandardActions({
 
   const isInComplete = !isDirectingMatchUpStatus({ matchUpStatus: matchUp.matchUpStatus });
 
-  const scoringActive = positionsReadyForResult({ structure, scoring: appliedPolicies.scoring, allPositionsAssigned });
+  const scoringActive = positionsReadyForResult({ structure, appliedPolicies });
   const hasParticipants = matchUp.sides?.filter((s) => s?.participantId).length === 2;
 
   // a malformed round link is an error: the matchUp's actions are not offered over it
@@ -428,7 +425,7 @@ function addStandardActions({
   if (targets.error) return decorateResult({ result: targets, stack: 'matchUpActions' });
   const { targetData, activeDownstream } = targets;
 
-  const participantAssignedDrawPositions = assignedPositions
+  const participantAssignedDrawPositions = positionAssignments
     ?.filter((assignment: PositionAssignment) => assignment.participantId)
     .map((assignment: PositionAssignment) => assignment.drawPosition);
 
