@@ -27,6 +27,12 @@
       "module": "html-minifier-terser",
       "tree": "documentation",
       "reason": "Build-time only, on our own pages, so no crafted input reaches it. No patched release of html-minifier-terser exists (all versions up to 8.0.0 are affected). Delete once a patched release can be taken."
+    },
+    {
+      "ghsa": "GHSA-fqqw-8w82-9whr",
+      "module": "html-minifier-terser",
+      "tree": "documentation",
+      "reason": "Build-time only, on our own pages, so no injected template reaches it. No patched release of html-minifier-terser exists (all versions up to 8.0.0 are affected), as for GHSA-8hjf-fpv2-qp3w. Delete once a patched release can be taken."
     }
   ]
 }
