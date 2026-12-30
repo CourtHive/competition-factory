@@ -1,3 +1,4 @@
+import { enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -230,9 +231,9 @@ describe('a winner advanced by the dual’s own call', () => {
   it('stores no lineUp on the next dual, and the next dual’s lines still name the team’s players', () => {
     generate(DOUBLE_ELIMINATION);
     const source = dualAt('Main', 1, 2);
-    expect(
-      tournamentEngine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome: { winningSide: 1 } }).success,
-    ).toEqual(true);
+    expect(enterManualWinner({ drawId, matchUpId: source.matchUpId, outcome: { winningSide: 1 } }).success).toEqual(
+      true,
+    );
     const winnerId = source.sides.find((side: any) => side.sideNumber === 1).participantId;
     const next = dualAt('Main', 2, 1);
     const side = next.sides.find((candidate: any) => candidate.participantId === winnerId);

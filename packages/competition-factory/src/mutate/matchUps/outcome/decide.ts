@@ -31,6 +31,7 @@ import {
   carriedFeederRefusal,
   refuseOutcome,
   refuseSubmittedResult,
+  refuseTeamWinner,
   heldTeams,
   refuse,
   refuseClosedTeamFeed,
@@ -834,12 +835,16 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   /** v1's refusal of the call, met on a copy before any write (`plan/recordedCall.ts`), returned as it stands */
   refusedOnCopy?: ResultType;
 } {
-  let view = buildOutcomeView(args, { submitted: true });
+  // A carried exit arrives as part of another result. Rebuilding a submitted
+  // relabel, on the other hand, must keep the original position requirement.
+  const submission = { submitted: !args.request.flags.propagatingExit };
+  let view = buildOutcomeView(args, submission);
   const submitted = args.request;
-  const fields =
-    submitted.carries && (submitted.carries.schedule || submitted.carries.notes !== undefined)
-      ? separateResultFields({ ...args, view })
-      : undefined;
+  // Resolve an invalid schedule on the submitted call, in refusal order.
+  // Rebuilding the view or replacing a result must never set that failure aside.
+  const blockedSchedule = view.scheduleRefusal && refuseOutcome(submitted, view);
+  if (blockedSchedule) return { refused: toResult(blockedSchedule, args) };
+  const fields = separateResultFields(args, view);
   if (fields) args = { ...args, request: fields.request };
   if (view.releasedExit) {
     const blocked = refuseSubmittedResult(args.request, view);
@@ -851,13 +856,14 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   if (changesCarriedExit(args.request, view)) {
     const flags = { ...args.request.flags, propagateExitStatus: true };
     args = { ...args, request: { ...args.request, flags } };
-    view = buildOutcomeView(args);
+    view = buildOutcomeView(args, submission);
   }
-  const refusal: Refusal | undefined = refuseOutcome(args.request, view);
+  const refusal: Refusal | undefined = refuseOutcome(args.request, view) ?? refuseTeamWinner(submitted, args, view);
   let replacement: ReturnType<typeof planCall> | undefined;
   if (refusal?.row === 22) replacement = replacePastBye(args, view);
   else if (!refusal) replacement = clearWhereByeWon(args, view);
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
+  if (fields?.failure) return { refused: fields.failure };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const decision = replacement ?? planCall(args, view);
   if (decision.refused) return { refused: decision.refused };
@@ -869,8 +875,8 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   let ops = outcome.ops;
   if (fields && !outcome.recordedResult) {
     const forwarded =
-      route === DOUBLE_EXIT_ROUTE && fields.notes
-        ? notedDoubleExit({ view, request: submitted, settles: carrySettles(args, view) }, ops)
+      route === DOUBLE_EXIT_ROUTE && submitted.carries?.notes
+        ? notedDoubleExit({ view, request: submitted, settles: carrySettles(args, view) }, ops, !!fields.notes)
         : undefined;
     ops = forwarded ?? withResultFields(fields, ops);
   }

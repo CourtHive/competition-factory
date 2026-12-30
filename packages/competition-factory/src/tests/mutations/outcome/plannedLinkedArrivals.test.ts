@@ -1,3 +1,4 @@
+import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import * as advancement from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { withoutDoubleExitArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
@@ -91,7 +92,11 @@ function prepare(draw: Draw, steps: Step[], last: Step) {
       allowChangePropagation,
       outcome,
     });
-    for (const step of steps) expect(engine.setMatchUpStatus(params(step)).success, step[0]).toBe(true);
+    for (const step of steps) {
+      const request = params(step);
+      const result = team ? playFixtureResult(request) : engine.setMatchUpStatus(request);
+      expect(result.success, step[0]).toBe(true);
+    }
     return params(last);
   });
 }
@@ -108,9 +113,8 @@ function noticesOf(play: ReturnType<typeof playCall>) {
     .toSorted((a, b) => a.localeCompare(b, 'en'));
 }
 
-// Each planned call is compared with a saved expectation (`saved/plannedLinkedArrivals.json`), taken from the same call
-// read off the old writer's run with the planner withheld. That reference run is played only when the expectations
-// are saved (`OUTCOME_SAVE_EXPECTATIONS=1`).
+// The team case is saved from a fresh draw decided by lines. The other references were recorded
+// with the plan withheld. Reference runs are only made with OUTCOME_SAVE_EXPECTATIONS=1.
 const expectations = savedExpectations('plannedLinkedArrivals');
 afterAll(() => expectations.close());
 
@@ -121,12 +125,18 @@ const observed = (run: ReturnType<typeof playCall>) => ({
   notices: noticesOf(run).map(unversionedNotice),
 });
 
-function compare(call: RecordedCall, withhold: () => { mockRestore(): void }) {
+function compare(call: RecordedCall, withhold?: () => { mockRestore(): void }) {
   const whole = vi.spyOn(recording, 'recordWholeCall');
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const cascade = vi.spyOn(advancement, 'doubleExitAdvancement');
   // the reference run, played only when the expectations are saved; its label is the test it is played in
   const expected = expectations.expectation(expect.getState().currentTestName ?? '', () => {
+    if (!withhold) {
+      const reference = playCall(call);
+      expect(reference.result.success).toBe(true);
+      expect(writer).not.toHaveBeenCalled();
+      return { observed: observed(reference), facts: {} };
+    }
     const planner = withhold();
     const reference = withoutDoubleExitArrivals(() => playCall(call));
     planner.mockRestore();
@@ -204,7 +214,7 @@ it('keeps both team sides and their lineups on a terminal carried walkover', () 
     [['East|1|3', { winningSide: 2 }]],
     ['East|1|2', { matchUpStatus: WALKOVER, winningSide: 1 }],
   );
-  compare(call, () => vi.spyOn(carried, 'carriedReason').mockReturnValue('exit'));
+  compare(call);
 });
 
 it('resolves the fed consolation seat of a first-match loser after a double default', () => {

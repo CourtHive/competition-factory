@@ -1,3 +1,5 @@
+import { reportOfferedActions, takeOfferedResult } from '@Tests/testHarness/offeredActions';
+import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
 import { isAnyExit } from '@Validators/isExit';
 import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
@@ -339,9 +341,9 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
   ])('a line %s on a dual decided by %j', (matchUpStatus, decided) => {
     generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(DOMINANT_DUO) });
     const dual = duals().find((each: any) => each.roundNumber === 1);
-    expect(
-      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: dual.matchUpId, outcome: decided }).success,
-    ).toEqual(true);
+    expect(previouslyDeclaredWinner({ drawId: 'd', matchUpId: dual.matchUpId, outcome: decided }).success).toEqual(
+      true,
+    );
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: dual.tieMatchUps[0].matchUpId, outcome: { matchUpStatus } }];
     const v1 = play(prepared, calls);
@@ -355,6 +357,7 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
       expect(actual.graph).toEqual(v1.graph);
       // the dual keeps its winner, and that winner stands in the next dual
       expect(nextDual(actual.record, dual.matchUpId).winningSide).toEqual(decided.winningSide);
+      expect(nextDual(actual.record, dual.matchUpId).disableAutoCalc).toBeFalsy();
       expect((nextDual(actual.record, dual.winnerMatchUpId).drawPositions ?? []).filter(Boolean).length).toEqual(1);
     }
   });
@@ -368,12 +371,13 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
       [third.matchUpId, { matchUpStatus: DOUBLE_DEFAULT }],
       [fourth.matchUpId, { winningSide: 2 }],
     ] as const)
-      expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
+      expect(previouslyDeclaredWinner({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: fourth.tieMatchUps[5].matchUpId, outcome: { matchUpStatus: DOUBLE_WALKOVER } }];
     const v1 = play(prepared, calls);
     expect(JSON.parse(v1.results)[0].success).toEqual(true);
     expect(nextDual(v1.record, fourth.matchUpId).winningSide).toEqual(2);
+    expect(nextDual(v1.record, fourth.matchUpId).disableAutoCalc).toBeFalsy();
     expect((nextDual(v1.record, fourth.winnerMatchUpId).drawPositions ?? []).filter(Boolean).length).toEqual(1);
     {
       const actual = play(prepared, calls);
@@ -425,6 +429,7 @@ const WALKS: [string, Record<string, unknown>, number][] = [
 ];
 
 const CLEARED = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
+reportOfferedActions(import.meta.url);
 
 /** the walk's next call, on the draw as it stands */
 function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear?: boolean; exitLineClear?: boolean } {
@@ -479,6 +484,17 @@ function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear
     outcome.matchUpStatus === TO_BE_PLAYED &&
     dual.tieMatchUps.some((line: any) => [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(line.matchUpStatus));
   return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags }, byeClear, exitLineClear };
+}
+
+/** the walk's next call that its matchUp offers, with the outcome the action gave; proposed up to four times */
+function offeredCall(random: () => number) {
+  for (let proposal = 0; proposal < 4; proposal += 1) {
+    const call = nextCall(random);
+    const { matchUpId, outcome, params } = call;
+    const offered = takeOfferedResult({ drawId: 'd', matchUpId, outcome, ...params });
+    if (offered) return { ...call, outcome: offered.params.outcome as Call['outcome'] };
+  }
+  return undefined;
 }
 
 const blank = (value: any): boolean =>
@@ -676,8 +692,18 @@ function checkStandings(record: Tournament, step: number) {
 const WALK_TIMEOUT = 120_000;
 const FLOOR = 10;
 
+/**
+ * Steps left out of the comparison with the older writer, by walk, each with how the two came to differ. The step is
+ * still played twice and compared with itself. They are reported where the draw's behaviour is decided.
+ */
+const OLDER_WRITER_DIFFERS: Record<string, Record<number, string>> = {
+  'COMPASS 8': {
+    205: 'a clear switching automatic scoring on replaces a winner entered by hand: only one writer carries the line-up',
+  },
+};
+
 describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw', () => {
-  it.each(WALKS)('%s', { timeout: WALK_TIMEOUT }, (_label, drawProfile, seed) => {
+  it.each(WALKS)('%s', { timeout: WALK_TIMEOUT }, (label, drawProfile, seed) => {
     generate(drawProfile, { nonRandom: seed });
     const random = createSeededRandom(seed);
     let record = stored();
@@ -686,7 +712,8 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
     const steps = 320;
     for (let step = 0; step < steps; step++) {
       tournamentEngine.setState(structuredClone(record));
-      const call = nextCall(random);
+      const call = offeredCall(random);
+      if (!call) continue;
       const exit = duals().find((m: any) => m.matchUpId === call.matchUpId && isAnyExit(m.matchUpStatus));
       const once = play(record, [call]);
       const next = stored();
@@ -709,6 +736,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
         total.native += 1;
         continue;
       }
+      if (OLDER_WRITER_DIFFERS[label]?.[step]) continue;
       const older = playOlder(prior, call);
       if (older.succeeded && v2.succeeded) {
         expect(standing(v2.record), context).toEqual(standing(older.record));

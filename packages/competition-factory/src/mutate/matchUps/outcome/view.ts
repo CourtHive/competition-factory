@@ -1,4 +1,4 @@
-import { tallyAfterTeamClear } from '@Query/matchUp/lineClearBlocked';
+import { tallyAfterTeamClear, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
 import { teamDecisionStands } from '@Query/matchUps/exitScoreLines';
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
 import { addMatchUpScheduleItems } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
@@ -53,6 +53,7 @@ import { resultOppositeABye } from '@Query/matchUp/clearsABye';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
+import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isLucky } from '@Query/drawDefinition/isLucky';
@@ -1881,6 +1882,11 @@ function downstreamTargets(
   return { ...asked, activeDownstream: getTargetsDownstream({ ...walked, clearing: true }).activeDownstream };
 }
 
+// Only the submitted match checks positions. A carry may arrive in a structure still being filled.
+function positionRequirement(submitted: boolean, check: Parameters<typeof positionsReadyForResult>[0]) {
+  return submitted && !positionsReadyForResult(check) ? { positionsIncomplete: true } : undefined;
+}
+
 export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}): OutcomeView {
   const { tournamentRecord, drawDefinition, event, request, policyDefinitions } = args;
   const empty: OutcomeView = {
@@ -1939,7 +1945,10 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
   const targetIndex = buildTargetIndex(inContextDrawMatchUps);
   const draw: DrawContext = { inContextDrawMatchUps, drawDefinition, targetIndex };
 
-  const { structure } = findStructure({ drawDefinition, structureId: inContextMatchUp?.structureId });
+  const { structure, containingStructure } = findStructure({
+    drawDefinition,
+    structureId: inContextMatchUp?.structureId,
+  });
   const isTeam = isMatchUpEventType(TEAM)(matchUp.matchUpType);
   const matchUpTieId = inContextMatchUp?.matchUpTieId;
   // the STORED result is judged under the STORED format; what the call would decide, under the
@@ -2138,6 +2147,11 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
         matchUp,
       }),
       requireForScoring,
+      ...positionRequirement(submitted, {
+        structure: containingStructure ?? structure,
+        scoring: policyDefinitions?.scoring,
+        inherited: appliedPolicies.scoring,
+      }),
     },
     feedEligibilityBlockedBy: feed?.sourceRoundMatchUpId ?? lineFeed?.sourceRoundMatchUpId,
     correctionKindBlockedBy: kind?.blockingMatchUpId,
@@ -2603,13 +2617,18 @@ function dualCallFields({
   matchUp: MatchUp;
   request: OutcomeRequest;
   isTeam: boolean;
-}): Pick<OutcomeView, 'dualSides' | 'clearsInheritedTieFormat'> {
+}): Pick<OutcomeView, 'dualSides' | 'clearsInheritedTieFormat' | 'teamWinnerFromLines'> {
   if (!isTeam) return {};
+  const teamWinnerFromLines = winnerFromLines({ matchUp, ...args });
   if (!request.flags.enableAutoCalc && matchUp.matchUpStatus !== BYE && isClearOutcome(request, matchUpTieId)) {
     const { drawDefinition, structure, event } = args;
-    return inheritsTieFormat({ matchUp, drawDefinition, structure, event }) ? { clearsInheritedTieFormat: true } : {};
+    const inherited = inheritsTieFormat({ matchUp, drawDefinition, structure, event });
+    return { teamWinnerFromLines, ...(inherited && { clearsInheritedTieFormat: true }) };
   }
-  return inContextMatchUp ? { dualSides: dualRewrite({ dualMatchUp: inContextMatchUp, ...args }).sides } : {};
+  return {
+    teamWinnerFromLines,
+    ...(inContextMatchUp && { dualSides: dualRewrite({ dualMatchUp: inContextMatchUp, ...args }).sides }),
+  };
 }
 
 /**

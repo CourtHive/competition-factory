@@ -34,6 +34,7 @@ import { lapseDeclines } from '@Mutate/drawDefinitions/resetDrawDefinition';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { decidedResultRefusal, isDecidedOutsideScore } from '@Scoring/analysis/decidedResult';
 import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
@@ -81,6 +82,7 @@ import {
   INVALID_SCORE,
   INVALID_VALUES,
   INVALID_WINNING_SIDE,
+  MISSING_TOURNAMENT_RECORD,
   SETTLE_BOUND_REACHED,
 } from '@Constants/errorConditionConstants';
 import {
@@ -171,6 +173,13 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
 
   const drawCheck = checkRequiredParameters(params, [{ [DRAW_DEFINITION]: true }]);
   if (drawCheck.error) return drawCheck;
+
+  // The schedule and result are one call. A direct caller must supply the record
+  // even when the result alone could be planned from the draw.
+  if (params.schedule && params.outcome && !params.tournamentRecord) {
+    const stack = 'setMatchUpStatus';
+    return decorateResult({ result: { error: MISSING_TOURNAMENT_RECORD, stack: [stack] }, stack });
+  }
 
   // read before the write only when asked: the account compares this reading with one taken after
   const before = params.returnOutcomeAccount ? accountReading(params) : undefined;
@@ -382,11 +391,16 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     outcome.score = scoreObject;
   }
 
-  // once, here, so the v2 decision and v1's writes read the same score
-  keepDualAggregate({ enableAutoCalc, stored: callMatchUp, outcome });
-  // and refused here, before either pipeline: a winner on a level TEAM tie records how it was decided
+  // A decision on an automatic team must explain the existing aggregate.
+  // Judge a manual decision first, independently of any points already played.
+  if (!disableAutoCalc) keepDualAggregate({ enableAutoCalc, stored: callMatchUp, outcome });
   const levelDual = levelDualRefusal({ ...params, matchUpsMap, stored: callMatchUp, outcome });
   if (levelDual) return decorateResult({ result: levelDual, stack });
+  // Once accepted, a decision retains the recorded sets for standings, even
+  // when it also supplies score strings. Strings alone replace the score.
+  if (disableAutoCalc && isDecidedOutsideScore(outcome?.score))
+    keepDualAggregate({ enableAutoCalc, stored: callMatchUp, outcome });
+
   // the reasons the call writes on its matchUp, read against those it holds now (`writeStatusReasons`)
   const statusReasons = callStatusReasons(matchUpId, reasons.input, callMatchUp);
 
@@ -663,7 +677,10 @@ type V1Target = {
   matchUpsMap: MatchUpsMap;
 };
 
-type LevelDualArgs = Pick<SetMatchUpStatusArgs, 'drawDefinition' | 'enableAutoCalc' | 'outcome' | 'event'> & {
+type LevelDualArgs = Pick<
+  SetMatchUpStatusArgs,
+  'drawDefinition' | 'disableAutoCalc' | 'enableAutoCalc' | 'outcome' | 'event'
+> & {
   matchUpsMap: MatchUpsMap;
   stored?: MatchUp;
 };
@@ -682,6 +699,7 @@ function keepDualAggregate({ enableAutoCalc, stored: dual, outcome }: KeepDualAg
 
 function levelDualRefusal({
   drawDefinition,
+  disableAutoCalc,
   enableAutoCalc,
   matchUpsMap,
   stored: dual,
@@ -689,6 +707,18 @@ function levelDualRefusal({
   event,
 }: LevelDualArgs) {
   if (dual?.matchUpType !== TEAM) return undefined;
+  // A manual winner need not explain a tie produced by the lines.
+  // A score submitted with that winner still has to describe its own decision.
+  if (disableAutoCalc && outcome?.winningSide && !outcome.score?.sets) {
+    // Without submitted sets there is no aggregate to test for a tie.
+    // Validate the decision itself, including the method and any shootout.
+    return decidedResultRefusal({
+      matchUpStatus: outcome.matchUpStatus,
+      winningSide: outcome.winningSide,
+      score: outcome.score,
+      level: true,
+    });
+  }
   return levelDualDecisionRefusal({
     matchUpStatus: outcome?.matchUpStatus,
     winningSide: outcome?.winningSide,

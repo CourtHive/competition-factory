@@ -117,7 +117,10 @@ it.each([
       // With lines, the withheld writer leaves a blank score on a double
       // walkover where the current writer and a fresh draw have no score.
       const win = { ...params, outcome: { winningSide } };
-      const result = matchUpStatus === DOUBLE_WALKOVER ? engine.setMatchUpStatus(win) : playFixtureResult(win);
+      const result =
+        matchUpStatus === DOUBLE_WALKOVER
+          ? engine.setMatchUpStatus({ ...win, disableAutoCalc: true })
+          : playFixtureResult(win);
       expect(result.success).toBe(true);
       checkLineUps();
       return { ...params, outcome: { matchUpStatus } };

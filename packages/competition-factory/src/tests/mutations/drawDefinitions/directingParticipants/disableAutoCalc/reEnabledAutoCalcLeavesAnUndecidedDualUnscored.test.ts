@@ -1,3 +1,4 @@
+import { expectTeamWinnerRefused } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
@@ -14,7 +15,7 @@ import { TEAM } from '@Constants/eventConstants';
 
 /**
  * A DUAL WHOSE LINES HOLD NO RESULT HOLDS NO SCORE ONCE ITS AUTO-CALC IS ENABLED AGAIN. A TEAM dual given a winner with
- * auto-calc disabled, then sent its winner again with `enableAutoCalc`, takes the winner its lines project: none, so it
+ * auto-calc disabled, then switched back to its lines without a named winner, has no projected winner, so it
  * returns to TO_BE_PLAYED. It also took their tally as its score, 0-0, and stood to be played carrying a score, where a
  * dual never touched holds none. The dual now holds no score, as a line's tally leaves it when the dual's lines hold no
  * result. Reached with no line ever decided, and with a line decided and then cleared by a reset of the dual. A dual
@@ -75,7 +76,8 @@ describe('re-enabling auto-calc on a dual whose lines hold no result', () => {
     expect(result.success).toEqual(true);
     expect(stored(matchUpId).matchUpStatus).toEqual(COMPLETED);
 
-    result = set(matchUpId, { winningSide: 1 }, { enableAutoCalc: true });
+    expectTeamWinnerRefused({ drawId: DRAW_ID, matchUpId, outcome: { winningSide: 1 }, enableAutoCalc: true });
+    result = set(matchUpId, {}, { enableAutoCalc: true });
     expect(result.success).toEqual(true);
     expectUntouched(matchUpId);
   });
@@ -105,7 +107,8 @@ describe('re-enabling auto-calc on a dual whose lines hold no result', () => {
     result = set(matchUpId, { winningSide: 1 }, { disableAutoCalc: true });
     expect(result.success).toEqual(true);
 
-    result = set(matchUpId, { winningSide: 1 }, { enableAutoCalc: true });
+    expectTeamWinnerRefused({ drawId: DRAW_ID, matchUpId, outcome: { winningSide: 1 }, enableAutoCalc: true });
+    result = set(matchUpId, {}, { enableAutoCalc: true });
     expect(result.success).toEqual(true);
     expectUntouched(matchUpId);
   });
@@ -136,7 +139,8 @@ describe('re-enabling auto-calc on a dual whose lines hold no result', () => {
     expect(result.success).toEqual(true);
     expect(stored(matchUpId).winningSide).toEqual(1);
 
-    result = set(matchUpId, { winningSide: 1 }, { enableAutoCalc: true });
+    expectTeamWinnerRefused({ drawId: DRAW_ID, matchUpId, outcome: { winningSide: 1 }, enableAutoCalc: true });
+    result = set(matchUpId, {}, { enableAutoCalc: true });
     expect(result.success).toEqual(true);
     const matchUp = stored(matchUpId);
     expect(matchUp.matchUpStatus).toEqual(IN_PROGRESS);

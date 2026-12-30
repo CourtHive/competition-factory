@@ -1,3 +1,4 @@
+import { expectTeamWinnerRefused } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { deleteNotices, setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
@@ -137,7 +138,15 @@ function prepare(recipe: Recipe) {
   let outcome: any = targetOutcome();
   if (recipe.action === 'clear') outcome = { matchUpStatus: TO_BE_PLAYED };
   if (recipe.action === 'correct') outcome = { matchUpStatus: WALKOVER, winningSide: 2 };
-  return { prepared, matchUpId, outcome, deciding: recipe.action === 'deciding', line };
+  if (recipe.action === 'dual') expectTeamWinnerRefused({ drawId: 'd', matchUpId, outcome });
+  return {
+    manual: recipe.action === 'dual',
+    prepared,
+    matchUpId,
+    outcome,
+    deciding: recipe.action === 'deciding',
+    line,
+  };
 }
 
 type Context = 'engine' | 'buffered' | 'draw-only' | 'no-ledger' | 'uncaptured';
@@ -235,6 +244,7 @@ function play(
     drawId: 'd',
     matchUpId: fixture.matchUpId,
     outcome: fixture.outcome,
+    ...(fixture.manual && { disableAutoCalc: true }),
   };
   let returned;
   const roots = structuredClone(fixture.prepared);

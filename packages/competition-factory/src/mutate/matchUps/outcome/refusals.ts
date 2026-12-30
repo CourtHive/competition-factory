@@ -1,3 +1,6 @@
+import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
+import { isDecidedOutsideScore } from '@Scoring/analysis/decidedResult';
+import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
@@ -21,15 +24,15 @@ import { relabelledAward } from './plan/relabelDoubleExit';
 import { withoutReasons } from './plan/submittedReasons';
 import { planWrite } from './write';
 import { awaitedSides } from './plan/awaitedOpponent';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { isClearOutcome, noScoreSubmitted } from '@Query/matchUp/isClearOutcome';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { chooseRoute, dualWinningSideChange } from './route';
-import { isDoubleExit, isExit } from '@Validators/isExit';
+import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { feederConflict } from './provenanceWrite';
 
 // constants and types
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
-import type { DirectionPlan, OutcomeRequest, OutcomeView, Refusal, Route } from './types';
+import type { BuildViewArgs, DirectionPlan, OutcomeRequest, OutcomeView, Refusal, Route } from './types';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -60,6 +63,8 @@ import {
   AWAITING_RESULT,
   BYE,
   CANCELLED,
+  COMPLETED,
+  completedMatchUpStatuses,
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
@@ -367,6 +372,11 @@ const clearsUndirectedLine = (request: OutcomeRequest, { line }: OutcomeView) =>
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
   const { participants } = view;
+  if (participants.positionsIncomplete && (winningSide || isAnyExit(matchUpStatus) || !noScoreSubmitted(request.score)))
+    return refuse(33, MISSING_ASSIGNMENTS, {
+      info: 'All positions in the structure must be assigned before entering a result.',
+    });
+
   // A walkover or a default on a line is given to a player of a team that is there, or against one. The team opposite
   // may still have to come, whatever the scoring policy requires.
   const lineExit =
@@ -703,6 +713,59 @@ function refuseAwaitedOpponent(request: OutcomeRequest, view: OutcomeView): Refu
   const awaited = awaitedSides(view, request.matchUpId, allowed);
   if (!awaited.length || allowed(awaited)) return undefined;
   return refuse(33, MISSING_ASSIGNMENTS, { info: 'an opponent still has to come from another matchUp' });
+}
+
+// A decision outside the score can break a tie, but cannot supply the
+// points or finish a line. Read the aggregate from the standing lines.
+function decidesLevelTeamMatch(
+  score: OutcomeRequest['score'],
+  context: Parameters<typeof generateTieMatchUpScore>[0],
+): boolean {
+  const lines = context.matchUp.tieMatchUps;
+  if (
+    !lines?.length ||
+    !lines.every(({ matchUpStatus }) => matchUpStatus && completedMatchUpStatuses.includes(matchUpStatus))
+  )
+    return false;
+  const { set, winningSide } = generateTieMatchUpScore(context);
+  if (winningSide || !set || set.side1Score !== set.side2Score) return false;
+  if (!score?.sets) return true;
+  const [submitted] = score.sets;
+  return (
+    score.sets.length === 1 &&
+    !submitted?.winningSide &&
+    (submitted?.setNumber ?? 1) === 1 &&
+    submitted?.side1Score === set.side1Score &&
+    submitted.side2Score === set.side2Score
+  );
+}
+
+// Check only the submitted winner. A line, an exit or a clear can also
+// produce a team winner during planning, without naming one by hand.
+export function refuseTeamWinner(
+  request: OutcomeRequest,
+  { drawDefinition, event, matchUpsMap }: BuildViewArgs,
+  view: OutcomeView,
+): Refusal | undefined {
+  const { winningSide, matchUpStatus, matchUpId, score, flags } = request;
+  if (!view.isTeam || !winningSide) return;
+  // Exits and called-off results follow their own rules when the lines are projected.
+  if (isAnyExit(matchUpStatus) || matchUpStatus === ABANDONED || matchUpStatus === CANCELLED) return;
+  // Switching back to the lines is a request to project their result.
+  // A submitted winner would otherwise be silently replaced by that projection.
+  if (flags.enableAutoCalc) return namedTeamWinnerRefusal();
+  if (!view.teamWinnerFromLines || !matchUpId || !drawDefinition || flags.disableAutoCalc) return;
+  if ((!matchUpStatus || matchUpStatus === COMPLETED) && isDecidedOutsideScore(score)) {
+    const { matchUp, structure } = findDrawMatchUp({ matchUpId, drawDefinition, matchUpsMap, event, inContext: false });
+    if (matchUp && decidesLevelTeamMatch(score, { matchUp, drawDefinition, structure, event, matchUpsMap })) return;
+  }
+  return namedTeamWinnerRefusal();
+}
+
+function namedTeamWinnerRefusal() {
+  return refuse(6, INVALID_MATCHUP_STATUS, {
+    info: 'Automatic scoring takes the team winner from its lines. Disable automatic scoring to enter a winner by hand.',
+  });
 }
 
 // Check the submitted clear and its origin before testing the result that will stand in its place.

@@ -1,3 +1,4 @@
+import { previouslyDeclaredWinner, expectTeamWinnerRefused } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { mocksEngine } from '@Assemblies/engines/mock';
@@ -46,7 +47,8 @@ function setup(lineUps: boolean) {
 
 function write(clock: string, matchUpId: string, outcome: { matchUpStatus?: string; winningSide: number }) {
   setClock(at(clock));
-  const result = tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome });
+  const submit = outcome.matchUpStatus === COMPLETED ? previouslyDeclaredWinner : tournamentEngine.setMatchUpStatus;
+  const result = submit({ drawId, matchUpId, outcome });
   expect(result.success).toBe(true);
   return result;
 }
@@ -95,15 +97,25 @@ it.each(runs)('%s: keeps the time the result was entered on a dual with no line 
 // cases below with a line scored exist only with line-ups.
 const exits = [DEFAULTED, RETIRED, WALKOVER];
 
-it.each(exits)(
-  'a dual with a line scored, then COMPLETED 1 on the dual, keeps its time when corrected to %s 1',
-  (exit) => {
-    const matchUpId = setup(true);
-    write('09:00', lineIds(matchUpId)[0], { winningSide: 1 });
-    expect(writeDual('10:00', matchUpId, { matchUpStatus: COMPLETED, winningSide: 1 }, 1)).toBe(at('09:00'));
-    expect(writeDual('11:00', matchUpId, { matchUpStatus: exit, winningSide: 1 }, 1)).toBe(at('09:00'));
-  },
-);
+it.each(exits)('a refused winner leaves the time of a line intact before a %s', (exit) => {
+  const matchUpId = setup(true);
+  write('09:00', lineIds(matchUpId)[0], { winningSide: 1 });
+  setClock(at('10:00'));
+  expectTeamWinnerRefused({ drawId, matchUpId, outcome: { matchUpStatus: COMPLETED, winningSide: 1 } });
+  expect(storedDual(matchUpId).schedule?.scoredTime).toBe(at('09:00'));
+  // This exit is the first team decision.
+  expect(writeDual('11:00', matchUpId, { matchUpStatus: exit, winningSide: 1 }, 1)).toBe(at('11:00'));
+});
+
+it.each(exits)('a declared team winner with one line played keeps its time when corrected to %s', (exit) => {
+  const matchUpId = setup(true);
+  write('09:00', lineIds(matchUpId)[0], { winningSide: 1 });
+  // Import the decision with its original score time. A new manual decision
+  // entered later would take the time of that call instead.
+  expect(writeDual('09:00', matchUpId, { matchUpStatus: COMPLETED, winningSide: 1 }, 1)).toBe(at('09:00'));
+  expect(storedDual(matchUpId).disableAutoCalc).toBeFalsy();
+  expect(writeDual('11:00', matchUpId, { matchUpStatus: exit, winningSide: 1 }, 1)).toBe(at('09:00'));
+});
 
 it.each(exits)('a dual its lines decided keeps its last line time when corrected to %s 1', (exit) => {
   const matchUpId = setup(true);
@@ -123,4 +135,15 @@ it('the line of a dual with no line-ups is refused, so a scored line needs line-
     outcome: { winningSide: 1 },
   });
   expect(result.error?.code).toBe(MISSING_ASSIGNMENTS.code);
+});
+
+it.each(exits)('keeps the time of a later manual decision when corrected to %s', (exit) => {
+  const matchUpId = setup(true);
+  write('09:00', lineIds(matchUpId)[0], { winningSide: 1 });
+  setClock(at('10:00'));
+  const outcome = { matchUpStatus: COMPLETED, winningSide: 1 };
+  expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome, disableAutoCalc: true }).success).toBe(true);
+  expect(dualTime(matchUpId, outcome, 1)).toBe(at('10:00'));
+  expect(writeDual('11:00', matchUpId, { matchUpStatus: exit, winningSide: 1 }, 1)).toBe(at('10:00'));
+  expect(storedDual(matchUpId).tieMatchUps?.[0].schedule?.scoredTime).toBe(at('09:00'));
 });

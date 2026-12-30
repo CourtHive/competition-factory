@@ -17,7 +17,7 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 
-import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -163,4 +163,24 @@ describe('notes that are not data', () => {
     expect(play()).toEqual(first);
     expect(play()).toEqual(first);
   });
+});
+
+it('forwards an unchanged note to the new walkover on a first double exit', () => {
+  function play(repeated: boolean) {
+    draw();
+    const matchUpId = findTarget(R1(1));
+    const submit = (outcome: Record<string, unknown>, notes?: string) =>
+      expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome, notes }).success).toBe(true);
+    const note = 'Neither arrived';
+    if (repeated) {
+      submit({ winningSide: 1 }, note);
+      submit({ matchUpStatus: TO_BE_PLAYED, score: { sets: [] }, clearStatusCodes: true });
+      expect(notesOf(JSON.stringify(storedRecord()))).toStrictEqual([note]);
+    }
+    submit({ matchUpStatus: DOUBLE_WALKOVER }, note);
+    return notesOf(JSON.stringify(storedRecord()));
+  }
+  const fresh = play(false);
+  expect(fresh).toEqual(['Neither arrived', 'Neither arrived']);
+  expect(play(true)).toStrictEqual(fresh);
 });

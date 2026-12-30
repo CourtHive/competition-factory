@@ -1,3 +1,4 @@
+import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -173,7 +174,7 @@ describe('a dual decided by its own exit or call keeps its winner while its line
     const lines = matchUps().filter((m) => m.matchUpTieId === dual.matchUpId && m.matchUpFormat.startsWith('SET3'));
     const outcome = lineOutcome(lines[0], 1);
     expect(set(lines[0].matchUpId, outcome).success).toBe(true);
-    expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: dual.matchUpId, outcome }).success).toBe(true);
+    expect(previouslyDeclaredWinner({ drawId: 'd', matchUpId: dual.matchUpId, outcome }).success).toBe(true);
     const draw = storedRecord().events![0].drawDefinitions![0];
     const held = matchUpsOf(draw.structures![0])!.find((m) => m.matchUpId === dual.matchUpId)!;
     expect(held.sides).toHaveLength(2);
@@ -189,9 +190,9 @@ describe('a dual decided by its own exit or call keeps its winner while its line
 
   it('preserves a one-seat default recorded against the declared winner', () => {
     const { A, final, lines, begin } = setup();
-    expect(
-      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
-    ).toBe(true);
+    expect(previouslyDeclaredWinner({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success).toBe(
+      true,
+    );
     expect(set(final.matchUpId, { matchUpStatus: DEFAULTED, winningSide: 2 }).success).toBe(true);
     expect(set(lines[1].matchUpId, lineOutcome(lines[1], 2)).success).toBe(true);
     begin();
@@ -206,7 +207,7 @@ describe('a dual decided by its own exit or call keeps its winner while its line
     const { A, final, lines, decideRest, begin } = setup();
     expect(set(lines[0].matchUpId, lineOutcome(lines[0], 1)).success).toEqual(true);
     expect(
-      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
+      previouslyDeclaredWinner({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
     ).toEqual(true);
     decideRest();
     begin();
@@ -219,7 +220,7 @@ describe('a dual decided by its own exit or call keeps its winner while its line
   it('a line DEFAULTED on a dual decided by its own call', () => {
     const { A, final, lines, decideRest, begin } = setup();
     expect(
-      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
+      previouslyDeclaredWinner({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
     ).toEqual(true);
     decideRest();
     begin();
@@ -233,7 +234,7 @@ describe('a dual decided by its own exit or call keeps its winner while its line
     const { A, final, lines, decideRest, begin } = setup();
     expect(set(lines[0].matchUpId, lineOutcome(lines[0], 1)).success).toEqual(true);
     expect(
-      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
+      previouslyDeclaredWinner({ drawId: 'd', matchUpId: A.matchUpId, outcome: { winningSide: 1 } }).success,
     ).toEqual(true);
     decideRest();
     begin();

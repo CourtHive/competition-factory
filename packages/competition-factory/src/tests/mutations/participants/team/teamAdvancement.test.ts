@@ -1,3 +1,4 @@
+import { enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
@@ -798,7 +799,7 @@ it('can set score of TEAM matchUps', () => {
   expect(targetMatchUp.matchUpStatus).toEqual(IN_PROGRESS);
   expect(targetMatchUp.matchUpStatusCodes).toBeUndefined();
 
-  result = tournamentEngine.setMatchUpStatus({
+  result = enterManualWinner({
     matchUpId: targetMatchUp.matchUpId,
     outcome,
     drawId,

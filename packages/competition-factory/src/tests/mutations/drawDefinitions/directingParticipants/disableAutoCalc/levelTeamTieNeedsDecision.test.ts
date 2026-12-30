@@ -15,7 +15,7 @@ const { INTENNSE_2026 } = tieFormatConstants;
 const INTENNSE_2026_FORMAT = tieFormats.INTENNSE_2026;
 
 /**
- * A winner on a level TEAM tie records how it was decided, as a single
+ * With automatic scoring a winner on a level TEAM tie records how it was decided, as a single
  * matchUp's does: `score.overtime` with `decidedIn: 'EXTERNAL'` and `decidedBy`. INTENNSE 2026 decides a tie by
  * `aggregateValue`; every segment is scored level, so the tie stands 140-140. Each case starts from a fresh record and
  * asserts the stored tie, not only the result.
@@ -70,7 +70,7 @@ function expectUnchanged(tie, drawType: string) {
 }
 
 describe.each([ROUND_ROBIN, SINGLE_ELIMINATION])('%s: a winner on a level TEAM tie', (drawType) => {
-  it.each([true, false])('refuses an unrecorded winner (disableAutoCalc: %s)', (disableAutoCalc) => {
+  it.each([true, false])('an unrecorded winner requires manual scoring (disableAutoCalc: %s)', (disableAutoCalc) => {
     const tie = playTie(drawType, { level: true });
     const result = tournamentEngine.setMatchUpStatus({
       outcome: { matchUpStatus: COMPLETED, winningSide: 1 },
@@ -78,8 +78,13 @@ describe.each([ROUND_ROBIN, SINGLE_ELIMINATION])('%s: a winner on a level TEAM t
       drawId: tie.drawId,
       disableAutoCalc,
     });
-    expect(result.error).toEqual(INVALID_SCORE);
-    expectUnchanged(tie, drawType);
+    if (disableAutoCalc) {
+      expect(result.success).toBe(true);
+      expect(readTie(tie)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1, disableAutoCalc: true });
+    } else {
+      expect(result.error).toEqual(INVALID_SCORE);
+      expectUnchanged(tie, drawType);
+    }
   });
 
   it('refuses an unrecorded winner with no matchUpStatus', () => {
@@ -210,18 +215,23 @@ describe.each([ROUND_ROBIN, SINGLE_ELIMINATION])('%s: a TEAM tie that is not lev
     expect(readTie(tie)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
   });
 
-  it('refuses a decision record: only a level tie is decided outside its score', () => {
+  it.each([true, false])('accepts a manual decision over uneven lines, with strings %s', (withStrings) => {
     const tie = playTie(drawType, { level: false });
+    const sets = structuredClone(readTie(tie).score.sets);
+    const strings = withStrings ? { scoreStringSide1: '140-140', scoreStringSide2: '140-140' } : {};
     const result = tournamentEngine.setMatchUpStatus({
-      outcome: { matchUpStatus: COMPLETED, winningSide: 1, score: { overtime: decision } },
+      outcome: { matchUpStatus: COMPLETED, winningSide: 1, score: { overtime: decision, ...strings } },
       matchUpId: tie.matchUpId,
       drawId: tie.drawId,
       disableAutoCalc: true,
     });
-    expect(result.error).toEqual(INVALID_SCORE);
+    expect(result.success).toEqual(true);
     const after = readTie(tie);
-    expect(after.score.overtime).toBeUndefined();
-    expect(after.score.scoreStringSide1).toEqual('141-140');
+    expect(after.score.overtime).toEqual(decision);
+    expect(after.winningSide).toBe(1);
+    expect(after.score.sets).toStrictEqual(sets);
+    expect(after.score.scoreStringSide1).toEqual(withStrings ? '140-140' : '141-140');
+    expect(after.score.scoreStringSide2).toEqual(withStrings ? '140-140' : '140-141');
   });
 });
 
@@ -322,14 +332,15 @@ describe('a level total its tally directives decide', () => {
     expect(final.sides.map(({ participantId }: any) => participantId)).toContain(winnerId);
   });
 
-  it('takes the winner its lines name without a record, and refuses the other side', () => {
+  it('a manual winner can replace the winner the lines name on a level total', () => {
     const tie = directedTie();
     const params = { matchUpId: tie.matchUpId, drawId: tie.drawId, disableAutoCalc: true };
     let result: any = tournamentEngine.setMatchUpStatus({
       ...params,
       outcome: { matchUpStatus: COMPLETED, winningSide: 2 },
     });
-    expect(result.error).toEqual(INVALID_SCORE);
+    expect(result.success).toBe(true);
+    expect(readTie(tie)).toMatchObject({ winningSide: 2, disableAutoCalc: true });
     result = tournamentEngine.setMatchUpStatus({ ...params, outcome: { matchUpStatus: COMPLETED, winningSide: 1 } });
     expect(result.success).toEqual(true);
     expect(readTie(tie).winningSide).toEqual(1);

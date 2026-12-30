@@ -46,9 +46,15 @@ const enter = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?:
 const accept = (...args: Parameters<typeof enter>) => expect(enter(...args).success).toBe(true);
 const refuse = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) => {
   const before = canonicalJson(getTournamentRecords());
-  expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus }).error).toEqual(
-    CANNOT_CHANGE_OUTCOME,
-  );
+  expect(
+    engine.setMatchUpStatus({
+      drawId,
+      matchUpId,
+      outcome,
+      propagateExitStatus,
+      ...(outcome.winningSide && !outcome.matchUpStatus && { disableAutoCalc: true }),
+    }).error,
+  ).toEqual(CANNOT_CHANGE_OUTCOME);
   expect(canonicalJson(getTournamentRecords())).toEqual(before);
 };
 const standing = () =>

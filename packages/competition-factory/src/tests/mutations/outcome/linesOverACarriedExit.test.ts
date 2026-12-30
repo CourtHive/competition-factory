@@ -1,3 +1,4 @@
+import { enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { snapshot, frozenInstant } from './clearRecord';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -74,10 +75,10 @@ it.each([1, 2])('lines won by side %s keep the walkover and its receipts past th
   expect(recorded).not.toHaveBeenCalled();
 });
 
-it('a winner named over those lines is stored as it was named', () => {
+it('a winner named over those lines needs manual scoring', () => {
   for (const line of [0, 1]) enter(met().tieMatchUps[line].matchUpId, { winningSide: 1 });
   enter(at('Main', 1, 2).matchUpId, { matchUpStatus: WALKOVER, winningSide: 2 }, { propagateExitStatus: false });
-  enter(met().matchUpId, { winningSide: 2 });
+  expect(enterManualWinner({ drawId, matchUpId: met().matchUpId, outcome: { winningSide: 2 } }).success).toBe(true);
   expect(met()).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
   expect(met().sideExitProvenance).toBeUndefined();
   expect(recorded).not.toHaveBeenCalled();
