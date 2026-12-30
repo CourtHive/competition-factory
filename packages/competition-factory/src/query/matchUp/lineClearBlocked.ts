@@ -15,11 +15,12 @@ import type { DrawDefinition, Event, MatchUp, Structure } from '@Types/tournamen
 import type { PositionTargetsResult } from './positionTargets';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import type { MatchUpsMap } from '@Types/factoryTypes';
+import type { MatchUpsMap, MatchUpOutcome } from '@Types/factoryTypes';
 
 /** A line has no links of its own. When a later result depends on the
- * dual, ask the same tally as a write before offering to clear the line. */
-export function lineClearBlocked({
+ * dual, ask the same tally as a write before offering to clear or change a line. */
+export function lineResultBlocked({
+  outcome = { matchUpStatus: TO_BE_PLAYED },
   inContextDrawMatchUps,
   drawDefinition,
   matchUpsMap,
@@ -30,6 +31,7 @@ export function lineClearBlocked({
 }: {
   inContextDrawMatchUps?: HydratedMatchUp[];
   targetData?: PositionTargetsResult;
+  outcome?: MatchUpOutcome;
   drawDefinition: DrawDefinition;
   matchUpsMap: MatchUpsMap;
   structure?: Structure;
@@ -43,7 +45,7 @@ export function lineClearBlocked({
   if (!dualMatchUp.winningSide || manualScoring(dualMatchUp)) return false;
   const tieFormat = resolveTieFormat({ matchUp: dualMatchUp, drawDefinition, structure, event })?.tieFormat;
   const context = { drawDefinition, dualMatchUp, matchUpsMap, tieFormat, structure, event };
-  const { projectedWinningSide } = getProjectedDualWinningSide({ ...context, matchUp, matchUpStatus: TO_BE_PLAYED });
+  const { projectedWinningSide } = getProjectedDualWinningSide({ ...context, matchUp, ...outcome });
   if (projectedWinningSide === dualMatchUp.winningSide) return false;
   const { lineDecided } = dualKeepsOwnDecision({ ...context, projectedWinningSide });
   return lineTakesPlayedOnDualWinner({

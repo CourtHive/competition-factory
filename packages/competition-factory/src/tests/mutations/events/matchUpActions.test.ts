@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 
 // constants
 import { END, PENALTY, REFEREE, SCHEDULE, SCORE, START, STATUS } from '@Constants/matchUpActionConstants';
-import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, CANCELLED, COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { SINGLES } from '@Constants/eventConstants';
@@ -67,7 +67,12 @@ it('can return valid actions for matchUps', () => {
   actionTypes = validActions.map((action) => action.type);
   expect(actionTypes.includes(SCHEDULE)).toEqual(true);
   expect(actionTypes.includes(REFEREE)).toEqual(true);
-  expect(actionTypes.includes(STATUS)).toEqual(false);
+  // No open-ended status form until both opponents arrive.
+  const statuses = validActions.filter((action) => action.type === STATUS);
+  expect(statuses.map((action) => action.payload?.outcome)).toEqual([
+    { matchUpStatus: ABANDONED },
+    { matchUpStatus: CANCELLED },
+  ]);
 });
 
 it('can score a matchUp using params provided in validActions', () => {

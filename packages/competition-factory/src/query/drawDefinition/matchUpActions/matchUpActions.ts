@@ -1,6 +1,8 @@
+import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
+import { resultActions } from './resultActions';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { TEAM } from '@Constants/matchUpTypes';
-import { lineClearBlocked, tallyAfterTeamClear, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
+import { lineResultBlocked, tallyAfterTeamClear, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
 import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { exitCarriedFrom, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -355,6 +357,26 @@ function automaticTeam(context: Parameters<typeof winnerFromLines>[0]) {
   return isMatchUpEventType(TEAM)(context.matchUp.matchUpType) && winnerFromLines(context);
 }
 
+function bothParticipantsAssigned(
+  matchUp: MatchUp,
+  inContextMatchUp?: HydratedMatchUp,
+  assignedPositions?: PositionAssignment[],
+) {
+  const hasParticipants = matchUp.sides?.filter((s) => s?.participantId).length === 2;
+
+  const participantAssignedDrawPositions = assignedPositions
+    ?.filter((assignment: PositionAssignment) => assignment.participantId)
+    .map((assignment: PositionAssignment) => assignment.drawPosition);
+
+  const matchUpDrawPositionsAreAssigned =
+    inContextMatchUp?.drawPositions?.length === 2 &&
+    inContextMatchUp.drawPositions.every((dp: number) => participantAssignedDrawPositions?.includes(dp)) &&
+    inContextMatchUp?.sides?.length === 2 &&
+    inContextMatchUp.sides.every(({ participantId: pid }: HydratedSide) => pid);
+
+  return matchUpDrawPositionsAreAssigned || hasParticipants;
+}
+
 function addStandardActions({
   event,
   validActions,
@@ -419,25 +441,15 @@ function addStandardActions({
 
   const isInComplete = !isDirectingMatchUpStatus({ matchUpStatus: matchUp.matchUpStatus });
 
-  const scoringActive = isScoringActive({ appliedPolicies, allPositionsAssigned, structure });
-  const hasParticipants = matchUp.sides?.filter((s) => s?.participantId).length === 2;
-
+  const scoringActive = positionsReadyForResult(structure, appliedPolicies.scoring, allPositionsAssigned);
+  const canEnterResult = scoringActive && !carriedExit;
   // a malformed round link is an error: the matchUp's actions are not offered over it
   const targets = getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId });
   if (targets.error) return decorateResult({ result: targets, stack: 'matchUpActions' });
   const { targetData, activeDownstream } = targets;
 
-  const participantAssignedDrawPositions = assignedPositions
-    ?.filter((assignment: PositionAssignment) => assignment.participantId)
-    .map((assignment: PositionAssignment) => assignment.drawPosition);
-
-  const matchUpDrawPositionsAreAssigned =
-    inContextMatchUp?.drawPositions?.length === 2 &&
-    inContextMatchUp.drawPositions.every((dp: number) => participantAssignedDrawPositions?.includes(dp)) &&
-    inContextMatchUp?.sides?.length === 2 &&
-    inContextMatchUp.sides.every(({ participantId: pid }: HydratedSide) => pid);
-
-  const readyToScore = (matchUpDrawPositionsAreAssigned || hasParticipants) && !(isDoubleExit && activeDownstream);
+  const readyToScore =
+    bothParticipantsAssigned(matchUp, inContextMatchUp, assignedPositions) && !(isDoubleExit && activeDownstream);
 
   if (isInComplete) {
     validActions.push({ payload: { drawId, matchUpId, schedule: {} }, method: SCHEDULE_ITEMS_METHOD, type: SCHEDULE });
@@ -463,7 +475,7 @@ function addStandardActions({
 
   if (isInComplete && readyToScore) validActions.push({ type: STATUS });
 
-  if (scoringActive && readyToScore && !carriedExit && !automaticTeam({ matchUp, structure, drawDefinition, event })) {
+  if (canEnterResult && readyToScore && !automaticTeam({ matchUp, structure, drawDefinition, event })) {
     validActions.push({
       info: 'set outcome and winningSide',
       method: SCORE_METHOD,
@@ -504,7 +516,7 @@ function addStandardActions({
     score: { scoreStringSide1: '', scoreStringSide2: '' },
     winningSide: undefined,
   } as const;
-  const dualId = isCollectionMatchUp && hasOutcomeToRemove && inContextMatchUp?.matchUpTieId;
+  const dualId = isCollectionMatchUp && inContextMatchUp?.matchUpTieId;
   const clearTargets = targetsForClear(targets, drawDefinition, inContextDrawMatchUps, dualId || matchUpId);
   if (clearTargets.error) return decorateResult({ result: clearTargets, stack: 'matchUpActions' });
   const held = heldClear({
@@ -518,7 +530,25 @@ function addStandardActions({
     matchUp,
     event,
   });
-  const clearable = scoringActive && hasOutcomeToRemove && !carriedExit;
+  validActions.push(
+    ...resultActions({
+      drawDefinition,
+      event,
+      structure,
+      matchUpsMap,
+      inContextDrawMatchUps,
+      matchUp,
+      inContextMatchUp,
+      drawId,
+      matchUpId,
+      targets: clearTargets,
+      policyActions,
+      canEnterResult,
+      requirePlayers: appliedPolicies.scoring?.requireParticipantsForScoring !== false,
+    }),
+  );
+
+  const clearable = hasOutcomeToRemove && !carriedExit;
   if (clearable && held) withheldActions.push(withheldClear(held));
   else if (clearable) {
     validActions.push({
@@ -542,7 +572,7 @@ function addStandardActions({
   // change WALKOVER <-> DEFAULTED and its reason, or clear it (CLEAR_SCORE); once they arrive it is a decided
   // walkover like any other. `recorded` names what stands, so a form can start from it.
   const loneExit =
-    scoringActive && !isCollectionMatchUp && !carriedExit
+    canEnterResult && !isCollectionMatchUp
       ? exitBeforeTheOpponentArrives({ inContextMatchUp, structure, drawDefinition, hasOutcomeToRemove })
       : undefined;
   if (loneExit) {
@@ -589,13 +619,13 @@ function heldClear({
   targetData,
   clearTargets,
   ...params
-}: Omit<Parameters<typeof lineClearBlocked>[0], 'targetData'> & {
+}: Omit<Parameters<typeof lineResultBlocked>[0], 'targetData'> & {
   targetData: ReturnType<typeof getTargetsDownstream>['targetData'];
   clearTargets: ReturnType<typeof getTargetsDownstream>;
   isLine: boolean;
 }): ClearRefusal | undefined {
   const { activeDownstream, blockingMatchUpId, targetData: clearTarget } = clearTargets;
-  const lineHeld = isLine && !!activeDownstream && lineClearBlocked({ ...params, targetData: clearTarget });
+  const lineHeld = isLine && !!activeDownstream && lineResultBlocked({ ...params, targetData: clearTarget });
   const team = !isLine && activeDownstream && params.matchUp.winningSide && clearTarget?.matchUp;
   const remainingWinner = team ? tallyAfterTeamClear({ ...params, matchUp: team })?.projectedWinningSide : undefined;
   // Keeping the winner leaves its path intact. The loser can still lose a
@@ -684,25 +714,4 @@ function exitBeforeTheOpponentArrives({
   if (!matchUpStatus || ![WALKOVER, DEFAULTED].includes(matchUpStatus) || !stands) return undefined;
   const matchUpStatusCode = inContextMatchUp.sideStatusCodes?.[exitingSideNumber];
   return { ...exiting, recorded: { matchUpStatus, ...(matchUpStatusCode ? { matchUpStatusCode } : {}) } };
-}
-
-function isScoringActive({
-  appliedPolicies,
-  allPositionsAssigned,
-  structure,
-}: {
-  appliedPolicies: PolicyDefinitions;
-  allPositionsAssigned?: boolean;
-  structure?: Structure;
-}) {
-  // the stage-scoped rules sit at the top of the scoring policy (`scoring.stage`), as every bundled policy states them
-  const stageSpecificPolicies = structure?.stage && appliedPolicies?.scoring?.stage?.[structure.stage];
-  const sequenceSpecificPolicies = structure?.stageSequence
-    ? stageSpecificPolicies?.stageSequence?.[structure.stageSequence]
-    : undefined;
-  const requireAllPositionsAssigned =
-    appliedPolicies?.scoring?.requireAllPositionsAssigned ||
-    stageSpecificPolicies?.requireAllPositionsAssigned ||
-    sequenceSpecificPolicies?.requireAllPositionsAssigned;
-  return !requireAllPositionsAssigned || allPositionsAssigned;
 }

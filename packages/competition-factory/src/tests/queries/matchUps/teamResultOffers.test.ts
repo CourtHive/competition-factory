@@ -1,0 +1,267 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { defined } from '@Tests/helpers/defined';
+import mocks from '@Assemblies/engines/mock';
+import engine from '@Engines/syncEngine';
+import { afterEach, expect, it, vi } from 'vitest';
+
+// constants and types
+import {
+  ABANDONED,
+  COMPLETED,
+  BYE,
+  CANCELLED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  DEFAULTED,
+  RETIRED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
+import {
+  SINGLE_ELIMINATION,
+  ROUND_ROBIN,
+  MAIN,
+  FIRST_ROUND_LOSER_CONSOLATION,
+} from '@Constants/drawDefinitionConstants';
+import { SINGLES, TEAM, DOUBLES } from '@Constants/eventConstants';
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { SCORE, STATUS, EXIT, SCORE_METHOD } from '@Constants/matchUpActionConstants';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
+import type { MatchUpOutcome } from '@Types/factoryTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
+
+const drawId = 'result-offers';
+const tieFormat = {
+  collectionDefinitions: [
+    { collectionId: 'singles', collectionName: 'Singles', matchUpType: SINGLES, matchUpCount: 3, matchUpValue: 1 },
+  ],
+  winCriteria: { valueGoal: 2 },
+};
+function start({
+  eventType = TEAM,
+  requirePlayers = true,
+  attach = true,
+  drawType = SINGLE_ELIMINATION,
+  size = 4,
+  participantsCount = size,
+  format = tieFormat,
+}: {
+  eventType?: typeof TEAM | typeof SINGLES | typeof DOUBLES;
+  requirePlayers?: boolean;
+  attach?: boolean;
+  drawType?: string;
+  size?: number;
+  participantsCount?: number;
+  format?: typeof tieFormat;
+} = {}) {
+  expect(
+    mocks.generateTournamentRecord({
+      drawProfiles: [
+        {
+          drawId,
+          drawType,
+          drawSize: size,
+          participantsCount,
+          eventType,
+          ...(eventType === TEAM && { tieFormat: format }),
+        },
+      ],
+      nonRandom: 1,
+      setState: true,
+    }).success,
+  ).toBe(true);
+  expect(
+    engine.attachPolicies({
+      policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: requirePlayers } },
+    }).success,
+  ).toBe(true);
+  if (eventType === TEAM && attach)
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+}
+const matches = () => defined(engine.allDrawMatchUps({ drawId, inContext: true }).matchUps);
+const at = (roundNumber: number, roundPosition: number) =>
+  defined(
+    matches().find(
+      (m) => !m.matchUpTieId && m.roundNumber === roundNumber && m.roundPosition === roundPosition && m.stage === MAIN,
+    ),
+  );
+const lineOf = (m: HydratedMatchUp, n = 0) => defined(m.tieMatchUps?.[n]);
+const send = (
+  { matchUpId }: { matchUpId: string },
+  outcome: MatchUpOutcome = { matchUpStatus: WALKOVER, winningSide: 1 },
+) => {
+  expect(engine.setMatchUpStatus({ matchUpId, drawId, outcome }).success).toBe(true);
+};
+const stopped: MatchUpOutcome[] = [{ matchUpStatus: ABANDONED }, { matchUpStatus: CANCELLED }];
+const lineExits = ([WALKOVER, DEFAULTED] as const).flatMap((matchUpStatus) =>
+  [1, 2].map((winningSide) => ({ matchUpStatus, winningSide })),
+);
+const teamExits: MatchUpOutcome[] = [
+  ...lineExits,
+  ...[1, 2].map((winningSide): MatchUpOutcome => ({ matchUpStatus: RETIRED, winningSide })),
+  { matchUpStatus: DOUBLE_WALKOVER },
+  { matchUpStatus: DOUBLE_DEFAULT },
+];
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  setSubscriptions({ subscriptions: {} });
+  engine.reset();
+});
+
+// Submit the exact payload on an independent copy of the standing results.
+// A query never changes the record or tries out the old writer to discover an action.
+function offers({ matchUpId }: { matchUpId: string }, expected: MatchUpOutcome[], automatic = false) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-09-18T11:00:00Z'));
+  const before = structuredClone(storedRecord());
+  const notice = vi.fn();
+  deleteNotices();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notice } });
+  const copied = vi.spyOn(recording, 'recordWholeCall').mockClear();
+  const old = vi.spyOn(legacy, 'setMatchUpState').mockClear();
+  const { validActions, error } = engine.matchUpActions({ drawId, matchUpId });
+  expect(error).toBeUndefined();
+  expect(storedRecord()).toStrictEqual(before);
+  expect(notice).not.toHaveBeenCalled();
+  expect(copied).not.toHaveBeenCalled();
+  expect(old).not.toHaveBeenCalled();
+  if (automatic) expect(validActions?.some((a) => a.type === SCORE)).toBe(false);
+  const actions = defined(validActions).filter(
+    (a) => (a.type === EXIT || a.type === STATUS) && (a.payload?.outcome as MatchUpOutcome | undefined)?.matchUpStatus,
+  );
+  const complete = expected.map((outcome) => ({
+    type:
+      outcome.matchUpStatus === COMPLETED || outcome.matchUpStatus === ABANDONED || outcome.matchUpStatus === CANCELLED
+        ? STATUS
+        : EXIT,
+    method: SCORE_METHOD,
+    payload: { drawId, matchUpId, outcome },
+  }));
+  expect(actions.map(({ method, payload, type }) => ({ method, payload, type }))).toEqual(
+    expect.arrayContaining(complete),
+  );
+  expect(actions).toHaveLength(expected.length);
+  for (const action of actions) {
+    expect(engine.setState(structuredClone(before)).success).toBe(true);
+    notice.mockClear();
+    const payload = action.payload as { drawId: string; matchUpId: string; outcome: MatchUpOutcome };
+    const result = engine.setMatchUpStatus(payload);
+    expect(result.error, JSON.stringify(payload)).toBeUndefined();
+    expect(result.success).toBe(true);
+    const after = defined(matches().find((m) => m.matchUpId === matchUpId));
+    expect(after.matchUpStatus).toBe(payload.outcome.matchUpStatus);
+    expect(after.winningSide).toBe(payload.outcome.winningSide);
+    const submitted = structuredClone(storedRecord());
+    expect(notice).toHaveBeenCalled();
+    const requested = defined(
+      expected.find(
+        (o) => o.matchUpStatus === payload.outcome.matchUpStatus && o.winningSide === payload.outcome.winningSide,
+      ),
+    );
+    expect(engine.setState(structuredClone(before)).success).toBe(true);
+    const direct = engine.setMatchUpStatus({ drawId, matchUpId, outcome: structuredClone(requested) });
+    expect(direct).toStrictEqual(result);
+    expect(storedRecord()).toStrictEqual(submitted);
+  }
+  expect(engine.setState(before).success).toBe(true);
+  vi.useRealTimers();
+  return validActions;
+}
+
+it.each([SINGLES, DOUBLES, TEAM] as const)(
+  'offers called-off statuses before either arrival and after the first in %s',
+  (eventType) => {
+    start({ eventType });
+    offers(at(2, 1), stopped, true);
+    send(at(1, 1));
+    offers(at(2, 1), stopped, true);
+  },
+);
+it.each([SINGLE_ELIMINATION, ROUND_ROBIN])('offers each team exit with both teams present in %s', (drawType) => {
+  start({ drawType });
+  const team = defined(matches().find((m) => m.tieMatchUps && m.sides?.every((s) => s.participantId)));
+  offers(team, [...stopped, ...teamExits], true);
+  send(lineOf(team), { winningSide: 1 });
+  offers(team, [...stopped, ...teamExits], true);
+});
+it.each([true, false])('uses the teams present for line exits, require players %s', (requirePlayers) => {
+  start({ requirePlayers });
+  offers(lineOf(at(2, 1)), stopped);
+  send(at(1, 1));
+  offers(lineOf(at(2, 1)), [...stopped, ...lineExits]);
+  offers(lineOf(at(1, 2)), [...stopped, ...lineExits]);
+});
+it.each([true, false])('checks a line without assigned players, require players %s', (requirePlayers) => {
+  start({ requirePlayers, attach: false });
+  const expected = requirePlayers ? stopped : [...stopped, ...lineExits];
+  offers(lineOf(at(1, 2)), expected);
+  send(at(1, 1));
+  offers(lineOf(at(2, 1)), expected);
+});
+it('offers nothing on a team BYE or its lines', () => {
+  start({ participantsCount: 3 });
+  const bye = defined(matches().find((m) => m.tieMatchUps && m.matchUpStatus === BYE));
+  offers(bye, [], true);
+  offers(lineOf(bye), []);
+});
+it('preserves a winner who has played on while allowing the other lines to finish', () => {
+  start();
+  send(lineOf(at(1, 1)), { winningSide: 1 });
+  send(lineOf(at(1, 1), 1), { winningSide: 1 });
+  send(at(1, 2));
+  send(lineOf(at(2, 1)), { winningSide: 2 });
+  offers(
+    at(1, 1),
+    teamExits.filter((o) => 'winningSide' in o && o.winningSide === 1),
+    true,
+  );
+  offers(
+    lineOf(at(1, 1)),
+    lineExits.filter((o) => o.winningSide === 1),
+  );
+  offers(lineOf(at(1, 1), 2), [...stopped, ...lineExits]);
+});
+
+it('offers both official decisions only when the lines finish level and unresolved', () => {
+  start({
+    format: {
+      collectionDefinitions: [{ ...tieFormat.collectionDefinitions[0], matchUpCount: 2 }],
+      winCriteria: { valueGoal: 1.5 },
+    },
+  });
+  send(lineOf(at(1, 1)), { winningSide: 1 });
+  offers(at(1, 1), [...stopped, ...teamExits], true);
+  send(lineOf(at(1, 1), 1), { winningSide: 2 });
+  const decisions = [1, 2].map((winningSide): MatchUpOutcome => {
+    const overtime = { decidedIn: 'EXTERNAL', decidedBy: { method: 'OFFICIAL_DECISION' } };
+    const score: MatchUpOutcome['score'] & { overtime: typeof overtime } = { overtime };
+    return { winningSide, matchUpStatus: COMPLETED, score };
+  });
+  offers(at(1, 1), [...stopped, ...teamExits, ...decisions], true);
+});
+
+it('keeps changes to a carried exit at its origin', () => {
+  start({ drawType: FIRST_ROUND_LOSER_CONSOLATION, size: 8 });
+  const source = at(1, 1);
+  const outcome = { matchUpStatus: WALKOVER, winningSide: 1 } as const;
+  expect(
+    engine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome, propagateExitStatus: true }).success,
+  ).toBe(true);
+  const receiver = defined(matches().find((m) => m.stage !== MAIN && m.tieMatchUps && m.matchUpStatus === WALKOVER));
+  offers(receiver, [], true);
+  offers(lineOf(receiver), []);
+});
+
+it('does not offer to call off a match whose winner has already played on', () => {
+  start({ eventType: SINGLES });
+  send(at(1, 1));
+  send(at(1, 2));
+  send(at(2, 1));
+  const actions = offers(at(1, 1), []);
+  expect(actions?.some((a) => a.type === SCORE)).toBe(true);
+});

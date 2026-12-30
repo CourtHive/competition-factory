@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // constants
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { SCORE } from '@Constants/matchUpActionConstants';
+import { SCORE, CLEAR_SCORE, STATUS } from '@Constants/matchUpActionConstants';
 
 // A policy can require every MAIN position to be assigned before scoring; the default does not. The stage-scoped rule
 // sits at the top of the scoring policy (`scoring.stage`), where every bundled policy states it.
@@ -112,4 +112,19 @@ describe('requireAllPositionsAssigned', () => {
     const { validActions } = tournamentEngine.matchUpActions({ matchUpId: consolationMatchUp.matchUpId, drawId });
     expect(validActions.map(({ type }) => type)).toContain(SCORE);
   });
+});
+
+it('allows removal while the remaining positions are still required for another result', () => {
+  const { firstMatchUp } = partlyPositionedMain(undefined);
+  const { matchUpId, drawId } = firstMatchUp();
+  expect(tournamentEngine.setMatchUpStatus({ matchUpId, drawId, outcome: { winningSide: 1 } }).success).toBe(true);
+  expect(tournamentEngine.attachPolicies({ policyDefinitions: policyLevel, allowReplacement: true }).success).toBe(
+    true,
+  );
+  const { validActions } = tournamentEngine.matchUpActions({ drawId, matchUpId });
+  expect(validActions.some((a) => a.type === SCORE || a.type === STATUS)).toBe(false);
+  const clear = validActions.find((a) => a.type === CLEAR_SCORE);
+  expect(clear).toBeDefined();
+  expect(tournamentEngine.setMatchUpStatus(clear.payload).success).toBe(true);
+  expect(firstMatchUp().winningSide).toBeUndefined();
 });

@@ -1,5 +1,7 @@
 import {
   CHECK_IN,
+  EXIT,
+  STATUS,
   CLEAR_SCHEDULE,
   SCHEDULE_DATE,
   SCHEDULE_LOCK,
@@ -16,10 +18,16 @@ const SCHEDULE_ACTION_TYPES = new Set<string>([
   SCOREKEEPER,
 ]);
 
-/**
- * The types of a matchUp's valid actions without its scheduling and staffing actions, which have their own suite
- * (`scheduleMatchUpActions.test.ts`): a suite about lineUps or positions asserts the actions it is about.
- */
-export function nonScheduleActionTypes(validActions: { type: string }[] = []): string[] {
-  return validActions.map(({ type }) => type).filter((type) => !SCHEDULE_ACTION_TYPES.has(type));
+// The line-up suites check assignment, substitution and the scoring forms.
+// Scheduling and complete calls have their own tests in scheduleMatchUpActions and teamResultOffers.
+export function nonScheduleActionTypes(
+  validActions: { type: string; payload?: { [key: string]: unknown } }[] = [],
+): string[] {
+  return validActions
+    .filter(({ type, payload }) => {
+      if (SCHEDULE_ACTION_TYPES.has(type)) return false;
+      if (type !== EXIT && type !== STATUS) return true;
+      return !(payload?.outcome as { matchUpStatus?: string } | undefined)?.matchUpStatus;
+    })
+    .map(({ type }) => type);
 }
