@@ -2148,8 +2148,7 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
       }),
       requireForScoring,
       ...positionRequirement(submitted, {
-        structure,
-        containingStructure,
+        structure: containingStructure ?? structure,
         scoring: policyDefinitions?.scoring,
         inherited: appliedPolicies.scoring,
       }),

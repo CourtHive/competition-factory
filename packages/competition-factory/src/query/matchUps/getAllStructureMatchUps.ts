@@ -1,7 +1,7 @@
-import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
+import { attachedScoring, positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
 import { getMatchUpCompetitiveProfile } from '@Query/matchUp/getMatchUpCompetitiveProfile';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
-import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
+import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { resolveCompetitiveBands } from '@Query/matchUp/resolveCompetitiveBands';
 import { getCollectionPositionMatchUps } from './getCollectionPositionMatchUps';
@@ -25,7 +25,7 @@ import { getRoundMatchUps } from './getRoundMatchUps';
 // constants and types
 import type { ResolvedScheduleTiming } from '@Query/extensions/matchUpFormatTiming/getScheduleTiming';
 import { MISSING_STRUCTURE } from '@Constants/errorConditionConstants';
-import { POLICY_TYPE_ROUND_NAMING, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -206,20 +206,12 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
 
   matchUpsMap ??= getMatchUpsMap({ drawDefinition, structure });
 
-  const { positionAssignments, allPositionsAssigned } = structureAssignedDrawPositions({ structure });
-  // A direct read of a group uses the same field of players and stage sequence as a read of the draw.
-  const containingStructure = drawDefinition?.structures?.find((parent) =>
-    structuresOf(parent)?.some((group) => group.structureId === structure.structureId),
-  );
+  const { positionAssignments } = getPositionAssignments({ structure });
   const scoringActive = positionsReadyForResult({
     structure,
-    containingStructure,
-    allPositionsAssigned,
+    structures: drawDefinition?.structures,
     scoring: params.policyDefinitions?.scoring,
-    inherited:
-      drawAppliedPolicies?.scoring ??
-      (event && getAppliedPolicies({ event, policyTypes: [POLICY_TYPE_SCORING] }).appliedPolicies?.scoring) ??
-      tournamentAppliedPolicies?.scoring,
+    inherited: drawAppliedPolicies?.scoring ?? attachedScoring(event) ?? tournamentAppliedPolicies?.scoring,
   });
   const { seedAssignments: structureSeedAssignments } = getStructureSeedAssignments({
     provisionalPositioning,
