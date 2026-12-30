@@ -1054,8 +1054,19 @@ it('respects custom action restrictions', () => {
 // A later-round matchUp whose participants have not yet advanced
 const emptyMatchUp = matchUps.find((m) => m.drawId === drawId && m.roundNumber === 3);
 const { validActions } = tournamentEngine.matchUpActions({ matchUpId: emptyMatchUp.matchUpId, drawId });
-expect(validActions.map((a) => a.type)).toEqual(['REFEREE', 'SCHEDULE', 'SCHEDULE_DATE', 'SCHEDULE_TIME']);
-// Cannot score (or change status, or penalize) until both participants are assigned; scheduling is not required
+expect(validActions.map((a) => a.type)).toEqual([
+  'REFEREE',
+  'SCHEDULE',
+  'STATUS',
+  'STATUS',
+  'SCHEDULE_DATE',
+  'SCHEDULE_TIME',
+]);
+// A match can be called off before either participant arrives. Scoring still needs both participants.
+expect(validActions.filter((a) => a.type === 'STATUS').map((a) => a.payload.outcome.matchUpStatus)).toEqual([
+  'ABANDONED',
+  'CANCELLED',
+]);
 ```
 
 ### Scenario 2: Scheduled, Ready to Play
@@ -1079,6 +1090,8 @@ expect(validActions.map((a) => a.type)).toEqual([
   'REFEREE',
   'PENALTY',
   'SCORE',
+  'STATUS',
+  'STATUS',
   'CLEAR_SCORE',
   'SCHEDULE_DATE',
   'SCHEDULE_TIME',
