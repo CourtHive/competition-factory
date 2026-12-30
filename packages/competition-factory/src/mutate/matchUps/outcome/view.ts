@@ -2062,16 +2062,13 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
     event,
   });
 
-  // Only the submitted clear substitutes the result earned on the lines.
-  // A temporary clear inside a correction must remain a bare clear.
-  const teamContext = { drawDefinition, matchUpsMap, structure, event };
-  const releasedExit = resultAfterClear(request, inContextMatchUp, teamContext, submitted);
-  let dualProjection: OutcomeView['dualProjection'];
-  if (isTeam && request.flags.enableAutoCalc) {
-    dualProjection = projectTeamOutcome({ matchUp: matchUp as HydratedMatchUp, ...teamContext }, request);
-    if (!releasedExit && dualProjection.score)
-      dualProjection.onClear = resultAfterClear(request, inContextMatchUp, teamContext, submitted, dualProjection);
-  }
+  const { releasedExit, dualProjection } = teamResults(
+    request,
+    inContextMatchUp,
+    { drawDefinition, matchUpsMap, structure, event },
+    submitted,
+    isTeam ? (matchUp as HydratedMatchUp) : undefined,
+  );
 
   return {
     ...empty,
@@ -2535,6 +2532,25 @@ function scoreOnChangedExit(
     return;
   if (status !== DEFAULTED && status !== RETIRED && status !== DOUBLE_DEFAULT && status !== ABANDONED) return;
   return tallyAfterTeamClear({ ...context, matchUp })?.score;
+}
+
+// Only the submitted clear substitutes the result earned on the lines.
+// A temporary clear inside a correction must remain a bare clear.
+function teamResults(
+  request: OutcomeRequest,
+  inContextMatchUp: HydratedMatchUp | undefined,
+  context: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'>,
+  submitted: boolean,
+  team?: HydratedMatchUp,
+) {
+  const releasedExit = resultAfterClear(request, inContextMatchUp, context, submitted);
+  let dualProjection: OutcomeView['dualProjection'];
+  if (team && request.flags.enableAutoCalc) {
+    dualProjection = projectTeamOutcome({ matchUp: team, ...context }, request);
+    if (!releasedExit && dualProjection.score)
+      dualProjection.onClear = resultAfterClear(request, inContextMatchUp, context, submitted, dualProjection);
+  }
+  return { releasedExit, dualProjection };
 }
 
 // The same projection also determines whether the team clear is offered.

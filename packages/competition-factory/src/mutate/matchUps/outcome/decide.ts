@@ -174,7 +174,7 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   // the status, score and winner from the standing lines.
   const restored = view.dualProjection?.onClear;
   if (restored) view = { ...view, releasedExit: restored };
-  const planned = restored ? { ...args.request, ...restored.result } : autoCalculated(args.request, view);
+  const planned = autoCalculated(args.request, view);
   const route = chooseRoute(planned, view);
   if (route === 'winner') view = afterNobodySentOn(view);
   // A replacement exit takes the lines that stand now. The writer must see
@@ -1096,6 +1096,7 @@ function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | und
 
 function autoCalculated(request: OutcomeRequest, view: OutcomeView): OutcomeRequest {
   if (!view.isTeam || !request.flags.enableAutoCalc || !view.dualProjection) return request;
+  if (view.dualProjection.onClear) return { ...request, ...view.dualProjection.onClear.result };
   return { ...request, winningSide: view.dualProjection.projectedWinningSide, score: view.dualProjection.score };
 }
 
