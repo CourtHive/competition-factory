@@ -1,3 +1,4 @@
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { reportOfferedActions, takeOfferedResult } from '@Tests/testHarness/offeredActions';
 import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
@@ -14,6 +15,7 @@ import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGrap
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -23,6 +25,7 @@ import { setClock } from '@Tools/clock';
 // constants and types
 
 import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUp, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { TEAM } from '@Constants/eventConstants';
@@ -692,21 +695,68 @@ function checkStandings(record: Tournament, step: number) {
 const WALK_TIMEOUT = 120_000;
 const FLOOR = 10;
 
-/**
- * Steps left out of the comparison with the older writer, by walk, each with how the two came to differ. The step is
- * still played twice and compared with itself. They are reported where the draw's behaviour is decided.
- */
-const OLDER_WRITER_DIFFERS: Record<string, Record<number, string>> = {
-  'COMPASS 8': {
-    205: 'a clear switching automatic scoring on replaces a winner entered by hand: only one writer carries the line-up',
-  },
-};
+// The older writer can drop the tally while keeping the lines. Start again
+// from the unplayed draw and enter just the lines that stand at this step.
+function checkAutomaticClear(
+  initial: Tournament,
+  before: HydratedMatchUp,
+  actual: ReturnType<typeof play>,
+  step: number,
+  context: string,
+) {
+  const result = ({ matchUpStatus, winningSide, score }: MatchUp) => ({ matchUpStatus, winningSide, score });
+  const current = defined<HydratedMatchUp>(duals().find((m: MatchUp) => m.matchUpId === before.matchUpId));
+  const lines = defined(before.tieMatchUps);
+  expect(current.tieMatchUps?.map(result), context).toStrictEqual(lines.map(result));
+  expect(actual.v1Writes, context).toBe(0);
+
+  expect(tournamentEngine.setState(structuredClone(initial)).success).toBe(true);
+  // A later round has no teams yet. Use an opening match in the same
+  // draw with the same line format for that tally.
+  const ready: HydratedMatchUp[] = duals().filter(
+    (m: HydratedMatchUp) => m.sides?.filter((side) => side.participantId).length === 2,
+  );
+  const target = defined(ready.find((m) => m.matchUpId === before.matchUpId) ?? ready[0]);
+  const reference = structuredClone(initial);
+  const drawDefinition = defined(reference.events?.[0].drawDefinitions?.[0]);
+  const matches = getMatchUpsMap({ drawDefinition }).drawMatchUps;
+  const places = defined(matches.find((m) => m.matchUpId === target.matchUpId)?.tieMatchUps);
+  const seat = (m: MatchUp) => [m.collectionId, m.collectionPosition];
+  expect(places.map(seat), context).toEqual(lines.map(seat));
+
+  // A line may retain points from before a default or a change of winner.
+  // A stored score and the later result were never submitted together.
+  // Keep those results in the fixture. Enter one outstanding exit to tally it.
+  const last = lines.findIndex((line) => !line.score && isAnyExit(line.matchUpStatus));
+  expect(last, context).toBeGreaterThanOrEqual(0);
+  for (const [i, line] of lines.entries()) {
+    if (i === last || line.matchUpStatus === TO_BE_PLAYED) continue;
+    const { matchUpStatus, winningSide, score } = line;
+    places[i].matchUpStatus = matchUpStatus;
+    if (winningSide) places[i].winningSide = winningSide;
+    if (score) places[i].score = structuredClone(score);
+  }
+  const replay = play(reference, [{ matchUpId: places[last].matchUpId, outcome: result(lines[last]) }]);
+  expect(replay.succeeded, context + replay.results).toBe(true);
+  checkStandings(stored(), step);
+  const fresh = defined<HydratedMatchUp>(duals().find((m: MatchUp) => m.matchUpId === target.matchUpId));
+  expect(current.disableAutoCalc, context).toBe(fresh.disableAutoCalc);
+  expect(current.tieMatchUps?.map(result), context).toStrictEqual(fresh.tieMatchUps?.map(result));
+  expect(result(current), context).toStrictEqual(result(fresh));
+  if (current.winningSide && before.winnerMatchUpId) {
+    expect(target.matchUpId, context).toBe(before.matchUpId);
+    const receiver = before.winnerMatchUpId;
+    const expected = defined(byCollection(replay.record)[receiver]);
+    expect(byCollection(actual.record)[receiver], context).toStrictEqual(expected);
+  }
+}
 
 describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw', () => {
   it.each(WALKS)('%s', { timeout: WALK_TIMEOUT }, (label, drawProfile, seed) => {
     generate(drawProfile, { nonRandom: seed });
     const random = createSeededRandom(seed);
-    let record = stored();
+    const initial = stored();
+    let record = initial;
     const total = { native: 0, made: 0, owned: 0, agreed: 0 };
     // Most line tallies are planned now. Longer walks still meet a few calls that are not.
     const steps = 320;
@@ -714,7 +764,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       tournamentEngine.setState(structuredClone(record));
       const call = offeredCall(random);
       if (!call) continue;
-      const exit = duals().find((m: any) => m.matchUpId === call.matchUpId && isAnyExit(m.matchUpStatus));
+      const team = duals().find((m: MatchUp) => m.matchUpId === call.matchUpId);
       const once = play(record, [call]);
       const next = stored();
       checkStandings(next, step);
@@ -722,21 +772,31 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       const prior = record;
       record = next;
       if (!v2.asked && !call.manualLine && !call.byeClear && !call.exitLineClear) continue;
-      const context = `step ${step}: ${JSON.stringify(call)}`;
+      const context = `${label} step ${step}: ${JSON.stringify(call)}`;
       expect(v2.results, context).toEqual(once.results);
       expect(v2.record, context).toEqual(once.record);
       expect(v2.notices, context).toEqual(once.notices);
       expect(v2.graph, context).toEqual(once.graph);
-      // A team clear used to erase the lines under an exit. The standing results now survive it.
-      if (exit && call.exitLineClear && !exit.disableAutoCalc && !call.params?.disableAutoCalc && v2.succeeded) {
+      if (team && call.params?.enableAutoCalc && call.outcome.matchUpStatus === TO_BE_PLAYED && v2.succeeded) {
+        checkAutomaticClear(initial, team, v2, step, context);
+        total.native += 1;
+        continue;
+      }
+      if (
+        team &&
+        isAnyExit(team.matchUpStatus) &&
+        call.exitLineClear &&
+        !team.disableAutoCalc &&
+        !call.params?.disableAutoCalc &&
+        v2.succeeded
+      ) {
         const after = standing(v2.record);
         const before = standing(JSON.stringify(prior));
-        for (const line of exit.tieMatchUps) expect(after[line.matchUpId], context).toEqual(before[line.matchUpId]);
+        for (const line of team.tieMatchUps) expect(after[line.matchUpId], context).toEqual(before[line.matchUpId]);
         expect(v2.v1Writes, context).toBe(0);
         total.native += 1;
         continue;
       }
-      if (OLDER_WRITER_DIFFERS[label]?.[step]) continue;
       const older = playOlder(prior, call);
       if (older.succeeded && v2.succeeded) {
         expect(standing(v2.record), context).toEqual(standing(older.record));

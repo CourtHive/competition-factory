@@ -247,6 +247,8 @@ export type OutcomeView = {
   };
   /** a TEAM dual under `enableAutoCalc`: the winner its lines project */
   dualProjection?: {
+    /** A clear restoring automatic scoring takes the line tally after checking the submitted call. */
+    onClear?: OutcomeView['releasedExit'];
     projectedWinningSide?: number;
     missingTeams?: boolean;
     score?: OutcomeScore;
