@@ -1,3 +1,4 @@
+import { enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { decideTeamByLines } from '@Tests/testHarness/teamByLines';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
@@ -152,7 +153,9 @@ describe('a dual-level clear', () => {
     teamDraw();
     const first = dual(1, 1);
     // a dual decided by its own call, its lines unplayed
-    expect(set(first.matchUpId, { winningSide: 1 }).success).toEqual(true);
+    expect(enterManualWinner({ drawId: 'd', matchUpId: first.matchUpId, outcome: { winningSide: 1 } }).success).toEqual(
+      true,
+    );
     const linesBefore = JSON.stringify(storedLines(first.matchUpId));
     const modified: string[] = [];
     setSubscriptions({

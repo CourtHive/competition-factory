@@ -164,6 +164,25 @@ const SCOPED_STATUSES = [CHALLENGED, DEAD_RUBBER] as const;
 const PARITY_KINDS: Kind[] = ['singles', 'rubber', 'decider', 'teamDecider', 'ladder'];
 const parityCases = PARITY_KINDS.flatMap((kind) => SCOPED_STATUSES.map((status) => ({ kind, status })));
 
+function scorableFixture(kind: Kind) {
+  const context = fixture(kind);
+  if (kind !== 'dual' && kind !== 'teamDecider') return context;
+  const {
+    record,
+    drawId,
+    drawDefinition,
+    matchUp: { matchUpId },
+  } = context;
+  const automatic = tournamentEngine.matchUpActions({ drawId, matchUpId });
+  expect(automatic.error).toBeUndefined();
+  expect(automatic.validActions?.some(({ type }) => type === SCORE)).toBe(false);
+  // Check the same scope rules where the team itself can be scored.
+  const team = defined(findDrawMatchUp({ drawDefinition, matchUpId }).matchUp, 'team');
+  team.disableAutoCalc = true;
+  tournamentEngine.setState(record);
+  return context;
+}
+
 function scoreAction(drawId: string, matchUpId: string) {
   const result = tournamentEngine.matchUpActions({ drawId, matchUpId });
   expect(result.error).toBeUndefined();
@@ -188,7 +207,7 @@ afterEach(() => {
 
 describe('SCORE scope metadata', () => {
   it.each(kinds)('advertises the registered scoped statuses for %s', (kind) => {
-    const { drawId, matchUp } = fixture(kind);
+    const { drawId, matchUp } = scorableFixture(kind);
     const statuses = scoreAction(drawId, matchUp.matchUpId).disabledMatchUpStatuses;
     const expected = kind === 'ladder' ? [] : [CHALLENGED];
     // The branch works before and after #5416: unregistered statuses must never be invented here.
@@ -204,7 +223,7 @@ describe('SCORE scope metadata', () => {
   });
 
   it.each(parityCases)('scope refusal: $kind / $status', ({ kind, status }) => {
-    const { drawId, matchUp } = fixture(kind);
+    const { drawId, matchUp } = scorableFixture(kind);
     const disabled = new Set(scoreAction(drawId, matchUp.matchUpId).disabledMatchUpStatuses);
 
     let result: any = tournamentEngine.setMatchUpStatus({

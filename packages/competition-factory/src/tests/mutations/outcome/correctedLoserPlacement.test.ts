@@ -150,7 +150,13 @@ describe.each([
 
   it.each([
     { label: 'a third placement', id: siblingLine, outcome: score, error: DRAW_POSITION_ASSIGNED, third: false },
-    { label: 'the main final', id: () => final().matchUpId, outcome: score, error: INVALID_MATCHUP },
+    {
+      label: 'the main final',
+      id: () => final().matchUpId,
+      outcome: score,
+      error: INVALID_MATCHUP,
+      disableAutoCalc: true,
+    },
     {
       label: 'a line of the main final',
       id: () => final().tieMatchUps![0].matchUpId,
@@ -164,9 +170,9 @@ describe.each([
       error: RESULTS_DOWNSTREAM,
     },
     { label: 'the overfull match itself', id: () => onward().matchUpId, outcome: score, error: INVALID_MATCHUP_STATUS },
-  ])('refuses $label without writing to the damaged draw', ({ id, outcome, error, third }) => {
+  ])('refuses $label without writing to the damaged draw', ({ id, outcome, error, third, disableAutoCalc }) => {
     const prepared = damaged(third);
-    const { result, notices } = playCall({ prepared, params: { drawId, matchUpId: id(), outcome } });
+    const { result, notices } = playCall({ prepared, params: { drawId, matchUpId: id(), outcome, disableAutoCalc } });
     expect(result.error).toEqual(error);
     if (error === RESULTS_DOWNSTREAM) {
       expect(result.context).toStrictEqual({ blockingMatchUpId: at(name, 2, 3 - fed).matchUpId });

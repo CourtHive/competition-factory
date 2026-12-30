@@ -663,7 +663,10 @@ type V1Target = {
   matchUpsMap: MatchUpsMap;
 };
 
-type LevelDualArgs = Pick<SetMatchUpStatusArgs, 'drawDefinition' | 'enableAutoCalc' | 'outcome' | 'event'> & {
+type LevelDualArgs = Pick<
+  SetMatchUpStatusArgs,
+  'drawDefinition' | 'disableAutoCalc' | 'enableAutoCalc' | 'outcome' | 'event'
+> & {
   matchUpsMap: MatchUpsMap;
   stored?: MatchUp;
 };
@@ -682,6 +685,7 @@ function keepDualAggregate({ enableAutoCalc, stored: dual, outcome }: KeepDualAg
 
 function levelDualRefusal({
   drawDefinition,
+  disableAutoCalc,
   enableAutoCalc,
   matchUpsMap,
   stored: dual,
@@ -689,6 +693,9 @@ function levelDualRefusal({
   event,
 }: LevelDualArgs) {
   if (dual?.matchUpType !== TEAM) return undefined;
+  // A manual winner need not explain a tie produced by the lines.
+  // A score submitted with that winner still has to describe its own decision.
+  if (disableAutoCalc && outcome?.winningSide && !outcome.score) return undefined;
   return levelDualDecisionRefusal({
     matchUpStatus: outcome?.matchUpStatus,
     winningSide: outcome?.winningSide,

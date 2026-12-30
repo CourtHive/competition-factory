@@ -612,27 +612,20 @@ it.each([SINGLES, DOUBLES] as const)('%s changing a scored win keeps the other l
   expect(snapshot().record).toStrictEqual(fresh);
 });
 
+const pastBye: History = {
+  nonRandom: 740037,
+  drawType: FEED_IN_CHAMPIONSHIP,
+  drawSize: 8,
+  participantsCount: 7,
+  first: [],
+  award: [1, WALKOVER, false],
+  last: [2, 1, DEFAULTED, true],
+};
+
 it.each([SINGLES, DOUBLES] as const)('%s an unopposed loss through a BYE leaves with its player', (eventType) => {
-  const {
-    restart,
-    play,
-    enter,
-    meeting: bye,
-    last,
-  } = start(
-    {
-      nonRandom: 740037,
-      drawType: FEED_IN_CHAMPIONSHIP,
-      drawSize: 8,
-      participantsCount: 7,
-      first: [],
-      award: [1, WALKOVER, false],
-      last: [2, 1, DEFAULTED, true],
-    },
-    eventType,
-  );
+  const { restart, play, enter, meeting: bye, last } = start(pastBye, eventType);
   const receiver = stored(bye).winnerMatchUpId!;
-  const replace = () => play([2, 1, DEFAULTED, true]);
+  const replace = () => play(pastBye.last);
   const answer = replace();
   expect(stored(receiver)).not.toHaveProperty('winningSide');
   expect(stored(receiver).matchUpStatus).toBe(DEFAULTED);
@@ -663,6 +656,50 @@ it.each([SINGLES, DOUBLES] as const)('%s an unopposed loss through a BYE leaves 
   const source = after.entities.get('match ' + last.matchUpId)!.content;
   expect(source).toHaveProperty('notes', notes);
   if ('notes' in source) delete source.notes;
+  expect(after.record).toStrictEqual(fresh);
+});
+
+it.each([SINGLES, DOUBLES] as const)('%s checks the schedule before replacing a winner past a BYE', (eventType) => {
+  const { restart, play, enter, meeting: bye, last } = start(pastBye, eventType);
+  const receiver = stored(bye).winnerMatchUpId!;
+  const answer = play(pastBye.last);
+  const fresh = snapshot().record;
+  restart();
+  play([2, 2, undefined, false]);
+  enter(receiver, { winningSide: 1, matchUpStatus: WALKOVER }, false);
+  const request = {
+    drawId,
+    matchUpId: last.matchUpId,
+    outcome: { winningSide: 1, matchUpStatus: DEFAULTED },
+    propagateExitStatus: true,
+  };
+  const before = structuredClone(storedRecord());
+  const notice = vi.fn();
+  deleteNotices();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notice, [MODIFY_DRAW_DEFINITION]: notice } });
+  const writer = vi.spyOn(legacy, 'setMatchUpState');
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  const refused = engine.setMatchUpStatus({ ...request, schedule: { scheduledDate: 'not-a-date' } });
+  expect(refused).toMatchObject({
+    error: { code: 'ERR_UNCHANGED_CANNOT_CHANGE_OUTCOME' },
+    info: 'a result recorded downstream fixes whether this outcome is an exit or a played result',
+    context: { currentMatchUpStatus: 'COMPLETED', blockingMatchUpId: receiver, matchUpStatus: DEFAULTED },
+    stack: ['setMatchUpStatus'],
+  });
+  expect(storedRecord()).toStrictEqual(before);
+  expect(notice).not.toHaveBeenCalled();
+  expect(recorder).not.toHaveBeenCalled();
+
+  const changes = watch();
+  const { stack, ...accepted } = engine.setMatchUpStatus({ ...request, schedule: { startTime: '10:00' } });
+  expect(stack).toEqual(['setMatchUpStatus']);
+  expect(accepted).toStrictEqual(answer);
+  changes(last.matchUpId, bye, receiver);
+  expect(writer).not.toHaveBeenCalled();
+  const after = snapshot();
+  const source = after.entities.get('match ' + last.matchUpId)!.content as MatchUp;
+  expect(source.timeItems).toEqual([expect.objectContaining({ itemType: 'SCHEDULE.TIME.START', itemValue: '10:00' })]);
+  delete source.timeItems;
   expect(after.record).toStrictEqual(fresh);
 });
 

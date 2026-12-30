@@ -1,3 +1,4 @@
+import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
 import { isAnyExit } from '@Validators/isExit';
 import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
@@ -339,9 +340,9 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
   ])('a line %s on a dual decided by %j', (matchUpStatus, decided) => {
     generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(DOMINANT_DUO) });
     const dual = duals().find((each: any) => each.roundNumber === 1);
-    expect(
-      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: dual.matchUpId, outcome: decided }).success,
-    ).toEqual(true);
+    expect(previouslyDeclaredWinner({ drawId: 'd', matchUpId: dual.matchUpId, outcome: decided }).success).toEqual(
+      true,
+    );
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: dual.tieMatchUps[0].matchUpId, outcome: { matchUpStatus } }];
     const v1 = play(prepared, calls);
@@ -355,6 +356,7 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
       expect(actual.graph).toEqual(v1.graph);
       // the dual keeps its winner, and that winner stands in the next dual
       expect(nextDual(actual.record, dual.matchUpId).winningSide).toEqual(decided.winningSide);
+      expect(nextDual(actual.record, dual.matchUpId).disableAutoCalc).toBeFalsy();
       expect((nextDual(actual.record, dual.winnerMatchUpId).drawPositions ?? []).filter(Boolean).length).toEqual(1);
     }
   });
@@ -368,12 +370,13 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
       [third.matchUpId, { matchUpStatus: DOUBLE_DEFAULT }],
       [fourth.matchUpId, { winningSide: 2 }],
     ] as const)
-      expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
+      expect(previouslyDeclaredWinner({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
     const prepared = stored();
     const calls: Call[] = [{ matchUpId: fourth.tieMatchUps[5].matchUpId, outcome: { matchUpStatus: DOUBLE_WALKOVER } }];
     const v1 = play(prepared, calls);
     expect(JSON.parse(v1.results)[0].success).toEqual(true);
     expect(nextDual(v1.record, fourth.matchUpId).winningSide).toEqual(2);
+    expect(nextDual(v1.record, fourth.matchUpId).disableAutoCalc).toBeFalsy();
     expect((nextDual(v1.record, fourth.winnerMatchUpId).drawPositions ?? []).filter(Boolean).length).toEqual(1);
     {
       const actual = play(prepared, calls);

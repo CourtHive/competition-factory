@@ -391,7 +391,7 @@ for (const viaLine of [true, false]) {
     if (viaLine) enter(source.tieMatchUps[1].matchUpId, { winningSide: 2 }, rules);
     const id = viaLine ? source.tieMatchUps[0].matchUpId : source.matchUpId;
     expectRefused(RESULTS_DOWNSTREAM, () => {
-      const answer = send(id, { winningSide: 2 }, noCarry);
+      const answer = send(id, { winningSide: 2 }, { ...noCarry, ...(!viaLine && { disableAutoCalc: true }) });
       expect(answer.context).toStrictEqual({ blockingMatchUpId: final.matchUpId });
       return answer;
     });
@@ -402,7 +402,8 @@ it('refuses a team correction into two closed places just as on a fresh draw', (
   generate(FEED_IN_CHAMPIONSHIP_TO_SF, { participantsCount: 5 }, 164820390);
   placeBye(4);
   const source = main(1, 2);
-  const award = () => send(source.matchUpId, { winningSide: 2 }, { policyDefinitions: withBye.policyDefinitions });
+  const award = () =>
+    send(source.matchUpId, { winningSide: 2 }, { disableAutoCalc: true, policyDefinitions: withBye.policyDefinitions });
   const { stack, ...fresh } = award();
   expect(fresh.error).toStrictEqual(DRAW_POSITION_OCCUPIED);
   enter(source.tieMatchUps[2].matchUpId, { winningSide: 1 }, withBye);

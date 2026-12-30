@@ -1,3 +1,4 @@
+import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
@@ -74,7 +75,7 @@ const enter = (matchUpId: string, outcome: Record<string, unknown>, params: Reco
 
 // Requests whose subject is a declared winner rather than a line tally.
 const declareWinner = (id: string, outcome: Record<string, unknown>, params: Record<string, unknown> = {}) =>
-  expect(set(id, outcome, params).success).toBe(true);
+  expect(previouslyDeclaredWinner({ drawId: DRAW_ID, matchUpId: id, outcome, ...params }).success).toBe(true);
 
 /** the stored record, as text: every value and every stamp */
 const record = () => JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
@@ -124,7 +125,8 @@ describe('a refused TEAM dual call leaves the record as it was', () => {
     generate();
     const first = dual(1, 1);
     for (const [matchUpId, outcome] of decide(first) as [string, Record<string, unknown>][])
-      declareWinner(matchUpId, outcome);
+      if (matchUpId === first.matchUpId) declareWinner(matchUpId, outcome);
+      else enter(matchUpId, outcome);
     enter(dual(1, 2).matchUpId, { winningSide: 1 });
     enter(dual(2, 1).matchUpId, { winningSide: 1 });
 

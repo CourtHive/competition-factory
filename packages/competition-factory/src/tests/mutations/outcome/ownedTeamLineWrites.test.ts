@@ -1,3 +1,4 @@
+import { previouslyDeclaredWinner, enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { expectStoredResult } from '@Tests/testHarness/outcome/directionFixtures';
@@ -17,7 +18,7 @@ import { setClock } from '@Tools/clock';
 
 // constants
 
-import { IN_PROGRESS, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, IN_PROGRESS, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
   COMPASS,
@@ -235,7 +236,7 @@ function prepare(
     const outcome =
       (dualExit === 'winner' && { winningSide: 1 }) ||
       (dualExit === 'DOUBLE_WALKOVER' ? { matchUpStatus: dualExit } : { matchUpStatus: dualExit, winningSide: 1 });
-    expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
+    expect(previouslyDeclaredWinner({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
   }
   if (playoffPositioned) positionPlayoff(!!playoffPlayed);
   if (autoCalcOff) {
@@ -313,7 +314,7 @@ function prepare(
   return record;
 }
 
-function play({ step, stray, setupAfter }: Scenario, prepared: any, realClock = false) {
+function play({ step, stray, setupAfter, dualExit }: Scenario, prepared: any, realClock = false) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared));
   deleteNotices();
@@ -330,7 +331,8 @@ function play({ step, stray, setupAfter }: Scenario, prepared: any, realClock = 
 
   v1Writes.count = 0;
   if (!realClock) setClock('2026-10-25T00:01:00.000Z');
-  const { stack: _stack, ...result } = tournamentEngine.setMatchUpStatus({
+  const submit = step.dual && !step.flags?.enableAutoCalc ? enterManualWinner : tournamentEngine.setMatchUpStatus;
+  const { stack: _stack, ...result } = submit({
     outcome: stepOutcome(step),
     ...step.flags,
     drawId: 'd',
@@ -339,6 +341,13 @@ function play({ step, stray, setupAfter }: Scenario, prepared: any, realClock = 
   expect(result.success, JSON.stringify(result.error)).toBe(true);
   const stored = storedRecord();
   const record = canonicalJson(stored);
+  if (dualExit === 'winner') {
+    const dual = expectStoredResult(record, findDual(step.target).matchUpId, {
+      winningSide: 1,
+      matchUpStatus: COMPLETED,
+    });
+    expect(dual.disableAutoCalc).toBeFalsy();
+  }
   if (step.flags?.enableAutoCalc) {
     const points = setupAfter!.length;
     const expected = points === 5 ? { winningSide: 1 } : { matchUpStatus: IN_PROGRESS };
@@ -1191,12 +1200,9 @@ const OWNED: [string, Scenario][] = [
       step: { target: R1(0, 4, 'Group 1'), winningSide: 1 },
     },
   ],
-  // S7, the line exits (O12): a line's own single exit on a dual already decided, whose lines then project no winner
-  // (`line-score`): the line written as v1 writes a line result, the dual un-decided as its tally leaves it. In a round
-  // robin the dual's removal a line makes is not walled by WIN_RATIO (v1's `scoreModification` reports no connected
-  // structures); the group's tally is re-read
+  // A line that projects no winner leaves the team's own decision in place.
   [
-    'ROUND_ROBIN: a line WALKOVER on a dual decided by its own call: the dual un-decided from its lines, the group re-tallied',
+    'ROUND_ROBIN: a line WALKOVER leaves the declared group winner in place',
     {
       drawProfile: { drawSize: 4, drawType: ROUND_ROBIN },
       setup: [],
@@ -1232,7 +1238,7 @@ const OWNED: [string, Scenario][] = [
     },
   ],
   [
-    'ROUND_ROBIN: a line WALKOVER on a dual decided by its own WALKOVER: the dual un-decided from its lines',
+    'ROUND_ROBIN: a line WALKOVER under a team WALKOVER',
     {
       drawProfile: { drawSize: 4, drawType: ROUND_ROBIN },
       setup: [],
@@ -1250,7 +1256,7 @@ const OWNED: [string, Scenario][] = [
     },
   ],
   [
-    'a line WALKOVER on a dual decided by its own call: the dual un-decided, its winner taken back from the next dual',
+    'a line WALKOVER leaves the declared team winner in place',
     {
       drawProfile: { drawSize: 4, drawType: SINGLE_ELIMINATION },
       setup: [],
@@ -1259,7 +1265,7 @@ const OWNED: [string, Scenario][] = [
     },
   ],
   [
-    'a line played on a dual decided by its own exit: the dual un-decided from its lines, its winner taken back',
+    'a line played under a team exit',
     {
       drawProfile: { drawSize: 4, drawType: SINGLE_ELIMINATION },
       setup: [{ target: R1(1, 0), winningSide: 1 }],
@@ -1268,7 +1274,7 @@ const OWNED: [string, Scenario][] = [
     },
   ],
   [
-    'ROUND_ROBIN_WITH_PLAYOFF: a line WALKOVER un-decides a group dual once both groups are complete and the playoff positioned',
+    'ROUND_ROBIN_WITH_PLAYOFF: a line WALKOVER leaves the declared group winner in place once both groups are complete and the playoff positioned',
     {
       drawProfile: { drawSize: 8, drawType: ROUND_ROBIN_WITH_PLAYOFF },
       setup: [
@@ -1499,7 +1505,7 @@ const OWNED: [string, Scenario][] = [
     },
   ],
   [
-    'ROUND_ROBIN_WITH_PLAYOFF: a line WALKOVER un-decides a group dual once the playoff is positioned and its dual decided',
+    'ROUND_ROBIN_WITH_PLAYOFF: a line WALKOVER leaves the declared group winner in place once the playoff is positioned and its dual decided',
     {
       drawProfile: { drawSize: 8, drawType: ROUND_ROBIN_WITH_PLAYOFF },
       setup: [
@@ -1739,7 +1745,7 @@ const OWNED: [string, Scenario][] = [
     },
   ],
   [
-    'a line played on a dual decided by its own winner: the dual un-decided from its lines, its winner taken back',
+    'a second line leaves the declared team winner in place at one win each',
     {
       drawProfile: { drawSize: 4, drawType: SINGLE_ELIMINATION },
       setup: [{ target: R1(1, 0), winningSide: 1 }],
@@ -1818,7 +1824,7 @@ const RECORDED: [string, Scenario][] = [
   [
     // the title is the fixed corpus's identity for these calls, so it stands: since the class 4 rule the
     // line no longer un-decides the dual (decided by its own call, it keeps its winner)
-    "a line DEFAULTED under a scoring policy's processCodes un-deciding its dual: v1's (the codes on the line, exitReason)",
+    'a line DEFAULTED with processCodes keeps the declared team winner',
     {
       drawProfile: { drawSize: 4, drawType: ROUND_ROBIN },
       policyDefinitions: POLICY_SCORING_DEFAULT,
