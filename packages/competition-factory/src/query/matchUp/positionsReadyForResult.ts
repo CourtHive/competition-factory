@@ -1,33 +1,56 @@
-import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 
 // constants and types
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import type { Structure } from '@Types/tournamentTypes';
+import { APPLIED_POLICIES } from '@Constants/extensionConstants';
+import type { Event, Structure } from '@Types/tournamentTypes';
+import type { PolicyDefinitions } from '@Types/factoryTypes';
 import type { ScoringPolicy } from '@Types/policyShapes';
+
+export function attachedScoring(element?: Event | Structure): ScoringPolicy | undefined {
+  if (!element?.extensions?.length) return element?.appliedPolicies?.scoring;
+  return firstClassOrExtension({ element, attribute: APPLIED_POLICIES, name: APPLIED_POLICIES })?.scoring;
+}
 
 type PositionCheck = {
   structure?: Structure;
-  containingStructure?: Structure;
-  allPositionsAssigned?: boolean;
+  structures?: Structure[];
   scoring?: ScoringPolicy;
   inherited?: ScoringPolicy;
+  appliedPolicies?: PolicyDefinitions;
 };
 
-/** The container owns the stage, sequence and positions of its groups. A policy supplied
- * on the call takes precedence over the structure's policy, then the inherited one. */
-export function positionsReadyForResult(check: PositionCheck) {
-  const structure = check.containingStructure ?? check.structure;
-  if (!structure) return true;
-  const scoring =
-    check.scoring ??
-    getAppliedPolicies({ structure, policyTypes: [POLICY_TYPE_SCORING] }).appliedPolicies?.scoring ??
-    check.inherited;
-  if (!scoring) return true;
+/** The call overrides the structure, which overrides the inherited policy.
+ * The actions query already resolved all three together. */
+function requiresPositions(structure: Structure, check: PositionCheck) {
+  const scoring = check.appliedPolicies
+    ? check.appliedPolicies.scoring
+    : (check.scoring ?? attachedScoring(structure) ?? check.inherited);
+  if (!scoring) return false;
   const stage = structure.stage && scoring.stage?.[structure.stage];
   const sequence = structure.stageSequence ? stage?.stageSequence?.[structure.stageSequence] : undefined;
-  const required =
-    scoring.requireAllPositionsAssigned || stage?.requireAllPositionsAssigned || sequence?.requireAllPositionsAssigned;
-  const assigned = check.containingStructure ? undefined : check.allPositionsAssigned;
-  return !required || (assigned ?? !!structureAssignedDrawPositions({ structure }).allPositionsAssigned);
+  return (
+    scoring.requireAllPositionsAssigned || stage?.requireAllPositionsAssigned || sequence?.requireAllPositionsAssigned
+  );
+}
+
+export function positionsReadyForResult(check: PositionCheck) {
+  const { structure, structures } = check;
+  if (!structure) return true;
+  const required = requiresPositions(structure, check);
+
+  // Only a direct group read needs to find its container. It owns the stage,
+  // sequence and positions. Skip the group search if neither policy requires it.
+  if (structures && !structures.includes(structure)) {
+    for (const parent of structures) {
+      const groups = structuresOf(parent);
+      if (!groups) continue;
+      const parentRequired = requiresPositions(parent, check);
+      if (!required && !parentRequired) continue;
+      if (groups.some((group) => group.structureId === structure.structureId))
+        return !parentRequired || !!structureAssignedDrawPositions({ structure: parent }).allPositionsAssigned;
+    }
+  }
+  return !required || !!structureAssignedDrawPositions({ structure }).allPositionsAssigned;
 }
