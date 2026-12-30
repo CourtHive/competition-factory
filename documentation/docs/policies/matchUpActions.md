@@ -562,12 +562,13 @@ MatchUp actions availability depends on matchUp state:
 
 **Available Actions (no participants assigned yet):**
 
+- When policy permits, two `STATUS` actions supply complete calls to record `ABANDONED` or `CANCELLED`. These calls can still be offered while the draw requires more positions to be filled.
 - `SCHEDULE`, `SCHEDULE_DATE`, `SCHEDULE_TIME` - Set court/date/time
 - `REFEREE` - Assign referee
 
 **Not Available:**
 
-- `SCORE` / `STATUS` - Both sides must have participants (ready to score); scheduling is not a precondition
+- `SCORE` and the general `STATUS` form need both participants. A line can get both players from the line-ups even in an ad hoc draw. A team match scored from its lines has no `SCORE` form.
 - `PENALTY` - Needs a participant to penalize
 - `START` / `END` - Cannot start unassigned matchUp
 

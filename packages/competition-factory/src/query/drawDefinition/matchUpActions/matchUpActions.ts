@@ -368,13 +368,15 @@ function bothParticipantsAssigned(
     ?.filter((assignment: PositionAssignment) => assignment.participantId)
     .map((assignment: PositionAssignment) => assignment.drawPosition);
 
-  const matchUpDrawPositionsAreAssigned =
-    inContextMatchUp?.drawPositions?.length === 2 &&
-    inContextMatchUp.drawPositions.every((dp: number) => participantAssignedDrawPositions?.includes(dp)) &&
+  // A line gets its players from the team line-ups, even when no draw positions exist.
+  const playersAssigned =
     inContextMatchUp?.sides?.length === 2 &&
     inContextMatchUp.sides.every(({ participantId: pid }: HydratedSide) => pid);
+  const positionsAssigned =
+    inContextMatchUp?.drawPositions?.length === 2 &&
+    inContextMatchUp.drawPositions.every((dp: number) => participantAssignedDrawPositions?.includes(dp));
 
-  return matchUpDrawPositionsAreAssigned || hasParticipants;
+  return hasParticipants || (playersAssigned && (!!inContextMatchUp.matchUpTieId || positionsAssigned));
 }
 
 function addStandardActions({
@@ -543,7 +545,8 @@ function addStandardActions({
       matchUpId,
       targets: clearTargets,
       policyActions,
-      canEnterResult,
+      carriedExit,
+      scoringActive,
       requirePlayers: appliedPolicies.scoring?.requireParticipantsForScoring !== false,
     }),
   );

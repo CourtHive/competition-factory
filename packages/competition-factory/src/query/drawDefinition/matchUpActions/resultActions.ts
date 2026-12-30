@@ -35,7 +35,8 @@ type ResultContext = {
   targets: ReturnType<typeof getTargetsDownstream>;
   inContextDrawMatchUps?: HydratedMatchUp[];
   inContextMatchUp?: HydratedMatchUp;
-  canEnterResult: boolean;
+  carriedExit: boolean;
+  scoringActive: boolean;
   drawDefinition: DrawDefinition;
   matchUpsMap: MatchUpsMap;
   requirePlayers: boolean;
@@ -47,6 +48,10 @@ type ResultContext = {
   event?: Event;
 };
 
+type OfferedOutcome = MatchUpOutcome & {
+  score?: { overtime: Pick<OvertimeScoreContext, 'decidedIn' | 'decidedBy'> };
+};
+
 function lineUnavailable(dual?: MatchUp) {
   return !dual || (isPropagatedExit({ matchUp: dual }) && !isRecordedHere(dual));
 }
@@ -56,15 +61,12 @@ function lineUnavailable(dual?: MatchUp) {
 export function resultActions(context: ResultContext): MatchUpAction[] {
   const { drawId, matchUpId, matchUp, targets, inContextMatchUp: current } = context;
   const actions: MatchUpAction[] = [];
-  if (!context.canEnterResult || !current) return actions;
+  if (context.carriedExit || !current) return actions;
   const line = !!current.matchUpTieId;
   const dual = line ? targets.targetData?.matchUp : current;
   if (holdsABye(current) || holdsABye(dual) || (line && lineUnavailable(dual))) return actions;
 
-  function offer(
-    type: string,
-    outcome: MatchUpOutcome & { score?: { overtime: Pick<OvertimeScoreContext, 'decidedIn' | 'decidedBy'> } },
-  ) {
+  function offer(type: string, outcome: OfferedOutcome) {
     if (!isAvailableAction({ action: type, policyActions: context.policyActions })) return;
     if (targets.activeDownstream) {
       if (line) {
@@ -76,6 +78,7 @@ export function resultActions(context: ResultContext): MatchUpAction[] {
 
   offer(STATUS, { matchUpStatus: ABANDONED });
   offer(STATUS, { matchUpStatus: CANCELLED });
+  if (!context.scoringActive) return actions;
 
   if (line) {
     if ([1, 2].every((winningSide) => lineWinnerSeatEmpty({ dualMatchUp: dual, winningSide }))) return actions;
@@ -90,18 +93,22 @@ export function resultActions(context: ResultContext): MatchUpAction[] {
     isMatchUpEventType(TEAM)(matchUp.matchUpType) &&
     current.sides?.filter((side) => side.participantId).length === 2
   ) {
-    for (const matchUpStatus of [WALKOVER, DEFAULTED, RETIRED] as const)
-      for (const winningSide of [1, 2]) offer(EXIT, { matchUpStatus, winningSide });
-    for (const matchUpStatus of [DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const) offer(EXIT, { matchUpStatus });
-
-    if (decidesLevelTeamMatch(undefined, context)) {
-      for (const winningSide of [1, 2])
-        offer(STATUS, {
-          matchUpStatus: COMPLETED,
-          winningSide,
-          score: { overtime: { decidedIn: EXTERNAL, decidedBy: { method: 'OFFICIAL_DECISION' } } },
-        });
-    }
+    offerTeamResults(context, offer);
   }
   return actions;
+}
+
+function offerTeamResults(context: ResultContext, offer: (type: string, outcome: OfferedOutcome) => void) {
+  for (const matchUpStatus of [WALKOVER, DEFAULTED, RETIRED] as const)
+    for (const winningSide of [1, 2]) offer(EXIT, { matchUpStatus, winningSide });
+  for (const matchUpStatus of [DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const) offer(EXIT, { matchUpStatus });
+
+  if (decidesLevelTeamMatch(undefined, context)) {
+    for (const winningSide of [1, 2])
+      offer(STATUS, {
+        matchUpStatus: COMPLETED,
+        winningSide,
+        score: { overtime: { decidedIn: EXTERNAL, decidedBy: { method: 'OFFICIAL_DECISION' } } },
+      });
+  }
 }

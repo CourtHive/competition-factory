@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 // constants
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { ABANDONED, CANCELLED } from '@Constants/matchUpStatusConstants';
 import { SCORE, CLEAR_SCORE, STATUS } from '@Constants/matchUpActionConstants';
 
 // A policy can require every MAIN position to be assigned before scoring; the default does not. The stage-scoped rule
@@ -122,7 +123,11 @@ it('allows removal while the remaining positions are still required for another 
     true,
   );
   const { validActions } = tournamentEngine.matchUpActions({ drawId, matchUpId });
-  expect(validActions.some((a) => a.type === SCORE || a.type === STATUS)).toBe(false);
+  expect(validActions.some((a) => a.type === SCORE)).toBe(false);
+  expect(validActions.filter((a) => a.type === STATUS).map((a) => a.payload.outcome.matchUpStatus)).toEqual([
+    ABANDONED,
+    CANCELLED,
+  ]);
   const clear = validActions.find((a) => a.type === CLEAR_SCORE);
   expect(clear).toBeDefined();
   expect(tournamentEngine.setMatchUpStatus(clear.payload).success).toBe(true);
