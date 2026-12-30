@@ -3,7 +3,7 @@ import { decidesLevelTeamMatch, linePlayersReady } from '@Query/matchUp/resultEl
 import { feedEligibilityChange } from '@Query/matchUp/feedEligibilityGuard';
 import { correctionKindChange } from '@Query/matchUp/correctionKindGuard';
 import { enteredFrom } from '@Query/matchUp/enteredFrom';
-import { carriesExitFrom, repeatedCarry } from '@Query/matchUp/repeatedCarry';
+import { carriesExitFrom, enteredWhereCarried, repeatedCarry } from '@Query/matchUp/repeatedCarry';
 import { findPolicy } from '@Acquire/findPolicy';
 import { calledOffLineNeedsPlayers, lineResultBlocked } from '@Query/matchUp/lineClearBlocked';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -11,7 +11,7 @@ import { lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
 import { holdsABye } from '@Query/matchUp/clearsABye';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
-import { EXTERNAL } from '@Scoring/analysis/decidedResult';
+import { decidedResultRefusal, EXTERNAL } from '@Scoring/analysis/decidedResult';
 
 // constants and types
 import type { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
@@ -80,10 +80,18 @@ export function resultActions(context: ResultContext): MatchUpAction[] {
       // A played line can hold the team in its next match before that match has a winner.
       if (
         (targets.activeDownstream || context.clearTargets.activeDownstream) &&
-        lineResultBlocked({ ...context, targetData: targets.targetData, outcome })
+        lineResultBlocked({
+          ...context,
+          targetData: targets.targetData,
+          scoringDownstream: targets.activeDownstream,
+          outcome,
+        })
       )
         return;
     } else {
+      // A team call without a score keeps any recorded decision outside the score.
+      if (matchUp.matchUpType === TEAM && !outcome.score && decidedResultRefusal({ ...outcome, score: matchUp.score }))
+        return;
       const changesWinner = matchUp.winningSide && outcome.winningSide && outcome.winningSide !== matchUp.winningSide;
       const downstream = changesWinner ? context.clearTargets : targets;
       if (downstream.activeDownstream && (!outcome.winningSide || outcome.winningSide !== matchUp.winningSide)) return;
@@ -98,7 +106,7 @@ export function resultActions(context: ResultContext): MatchUpAction[] {
     const outcome = { matchUpStatus };
     if (
       line &&
-      dual?.winningSide &&
+      dual &&
       !linePlayersReady(players, context.requirePlayers, adHoc) &&
       calledOffLineNeedsPlayers(context, dual, outcome)
     )
@@ -133,9 +141,21 @@ function offerTeamResults(context: ResultContext, offer: (type: string, outcome:
     propagateExitStatus: policy?.propagateExitStatus,
     propagateRetirementAsExit: policy?.propagateRetirementAsExit ?? false,
   };
+  const award = targets.targetData?.targetMatchUps?.loserMatchUp;
+  const carryView = flags.propagateExitStatus &&
+    award && {
+      isTeam: true,
+      inContextDrawMatchUps,
+      targets: {
+        loserMatchUpId: award.matchUpId,
+        sideParticipantIds: {
+          1: context.inContextMatchUp?.sides?.find((side) => side.sideNumber === 1)?.participantId,
+          2: context.inContextMatchUp?.sides?.find((side) => side.sideNumber === 2)?.participantId,
+        },
+      },
+    };
   // Turning propagation off can withdraw a carried award even when
   // the same exit is entered again. A result beyond the award holds it.
-  const award = targets.targetData?.targetMatchUps?.loserMatchUp;
   const heldAward =
     matchUp.winningSide &&
     flags.propagateExitStatus === false &&
@@ -146,7 +166,10 @@ function offerTeamResults(context: ResultContext, offer: (type: string, outcome:
       if (heldAward && winningSide === matchUp.winningSide) continue;
       const outcome = { matchUpStatus, winningSide };
       if (matchUp.winningSide && loserTargetLink) {
-        const repeat = repeatedCarry({ ...outcome, flags }, matchUp, inContextDrawMatchUps, drawDefinition, true);
+        const request = { ...outcome, flags };
+        // Turning carry on must not replace an entered result on the loser's path.
+        if (carryView && enteredWhereCarried(request, carryView)) continue;
+        const repeat = repeatedCarry(request, matchUp, inContextDrawMatchUps, drawDefinition, true);
         if (correctionKindChange({ ...context, ...outcome, ...flags, repeat, loserTargetLink })) continue;
       }
       offer(EXIT, outcome);
