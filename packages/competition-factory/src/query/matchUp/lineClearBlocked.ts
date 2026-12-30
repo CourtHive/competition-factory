@@ -8,6 +8,7 @@ import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from './lineTakes
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { getProjectedDualWinningSide } from './getProjectedDualWinningSide';
 import { dualKeepsOwnDecision } from './dualKeepsOwnDecision';
+import { isDirectingMatchUpStatus } from './checkStatusType';
 import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
@@ -42,18 +43,26 @@ export function lineResultBlocked({
 }): boolean {
   const dualMatchUp = targetData?.matchUp;
   if (!dualMatchUp) return false;
-  if (holdsTeamResult({ matchUp: dualMatchUp, drawDefinition, structure, event })) return false;
+  const automatic = winnerFromLines({ matchUp: dualMatchUp, drawDefinition, structure, event });
+  if (automatic && teamDecisionStands(dualMatchUp.matchUpStatus)) return false;
   if (isDoubleExit(dualMatchUp.matchUpStatus)) return true;
-  if (manualScoring(dualMatchUp)) return false;
-  const replacingLine = scoringDownstream && (matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus));
-  if (!dualMatchUp.winningSide && !replacingLine) return false;
+
+  // A line which already has a winner reaches dispatch even if the team
+  // match is still level. Only a clear uses the walk for entered results.
+  const clearing = outcome.matchUpStatus === TO_BE_PLAYED;
+  const replacingLine = (clearing || scoringDownstream) && (matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus));
+  if (!replacingLine && (!automatic || !dualMatchUp.winningSide)) return false;
+  if (!automatic && outcome.winningSide === matchUp.winningSide) return false;
   const tieFormat = resolveTieFormat({ matchUp: dualMatchUp, drawDefinition, structure, event })?.tieFormat;
   const context = { drawDefinition, dualMatchUp, matchUpsMap, tieFormat, structure, event };
   const { projectedWinningSide } = getProjectedDualWinningSide({ ...context, matchUp, ...outcome });
+  // Dispatch checks a changed line that projects a different team winner
+  // even under manual scoring (rows 13 and 14). Without a projected winner,
+  // row 15 also checks non-directing calls on an automatically scored line.
+  if (replacingLine && projectedWinningSide) return projectedWinningSide !== dualMatchUp.winningSide;
+  if (!automatic) return false;
+  if (!dualMatchUp.winningSide) return !!replacingLine && !isDirectingMatchUpStatus(outcome);
   if (projectedWinningSide === dualMatchUp.winningSide) return false;
-  // Entry also checks a decided line that projects a different team winner
-  // (refuseDispatch, rows 13 and 14). A clear uses only the entered results.
-  if (replacingLine && projectedWinningSide) return true;
   const { lineDecided } = dualKeepsOwnDecision({ ...context, projectedWinningSide });
   return lineTakesPlayedOnDualWinner({
     declaredWinnerPlayedOn:

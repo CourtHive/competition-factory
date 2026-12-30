@@ -161,25 +161,28 @@ function offerTeamResults(context: ResultContext, offer: (type: string, outcome:
     flags.propagateExitStatus === false &&
     carriesExitFrom(award, matchUp.matchUpId) &&
     enteredFrom(context, award);
-  for (const matchUpStatus of [WALKOVER, DEFAULTED, RETIRED] as const) {
-    for (const winningSide of [1, 2]) {
-      if (heldAward && winningSide === matchUp.winningSide) continue;
-      const outcome = { matchUpStatus, winningSide };
-      if (matchUp.winningSide && loserTargetLink) {
-        const request = { ...outcome, flags };
-        // Turning carry on must not replace an entered result on the loser's path.
-        if (carryView && enteredWhereCarried(request, carryView)) continue;
-        const repeat = repeatedCarry(request, matchUp, inContextDrawMatchUps, drawDefinition, true);
-        if (correctionKindChange({ ...context, ...outcome, ...flags, repeat, loserTargetLink })) continue;
-      }
-      offer(EXIT, outcome);
+  function offerWinner(type: string, outcome: OfferedOutcome & { winningSide: number }) {
+    if (heldAward && outcome.winningSide === matchUp.winningSide) return;
+    if (matchUp.winningSide && loserTargetLink) {
+      const request = { ...outcome, flags };
+      // Turning carry on must not replace an entered result on the loser's path.
+      if (carryView && enteredWhereCarried(request, carryView)) return;
+      const repeat = repeatedCarry(request, matchUp, inContextDrawMatchUps, drawDefinition, true);
+      if (correctionKindChange({ ...context, ...outcome, ...flags, repeat, loserTargetLink })) return;
     }
+    offer(type, outcome);
+  }
+
+  for (const matchUpStatus of [WALKOVER, DEFAULTED, RETIRED] as const) {
+    for (const winningSide of [1, 2]) offerWinner(EXIT, { matchUpStatus, winningSide });
   }
   for (const matchUpStatus of [DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const) offer(EXIT, { matchUpStatus });
 
-  if (decidesLevelTeamMatch(undefined, context)) {
+  // Entry lays the decision over the stored tally. Level lines alone cannot
+  // supply the set missing after a walkover or under manual scoring.
+  if (matchUp.score?.sets?.length && decidesLevelTeamMatch(matchUp.score, context)) {
     for (const winningSide of [1, 2])
-      offer(STATUS, {
+      offerWinner(STATUS, {
         matchUpStatus: COMPLETED,
         winningSide,
         score: { overtime: { decidedIn: EXTERNAL, decidedBy: { method: 'OFFICIAL_DECISION' } } },
