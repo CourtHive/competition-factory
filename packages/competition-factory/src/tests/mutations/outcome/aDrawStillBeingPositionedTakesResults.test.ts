@@ -227,27 +227,42 @@ describe('requiring all positions before recording a result', () => {
     },
   );
 
-  it.each([1, 2])('uses the container sequence and every group in a round robin, required sequence %i', (sequence) => {
-    const assign = open(ROUND_ROBIN, policy({ stage: { [MAIN]: { stageSequence: { [sequence]: required } } } }));
+  it('uses the container and every group in a round robin', () => {
+    const assign = open(ROUND_ROBIN, policy({ stage: { [MAIN]: { stageSequence: { 1: required } } } }));
     assign([1, 2, 3, 4]);
-    const container = defined(storedRecord().events?.[0].drawDefinitions?.[0].structures?.[0]);
-    container.stageSequence = 2;
     const match = defined(matches().find((m) => m.sides?.length === 2 && m.sides.every((s) => s.participantId)));
     const { matchUpId } = match;
-    const { validActions } = engine.matchUpActions({ drawId, matchUpId });
-    expect(match.readyToScore).toBe(sequence !== 2);
-    expect(validActions?.some((action) => action.type === SCORE)).toBe(sequence !== 2);
-    if (sequence === 2) {
-      refused(matchUpId, scored(1));
-      assign([5, 6, 7, 8]);
-      expect(engine.matchUpActions({ drawId, matchUpId }).validActions?.some((action) => action.type === SCORE)).toBe(
-        true,
-      );
-    }
+    expect(match.readyToScore).toBe(false);
+    expect(engine.matchUpActions({ drawId, matchUpId }).validActions?.some((action) => action.type === SCORE)).toBe(
+      false,
+    );
+    refused(matchUpId, scored(1));
+    assign([5, 6, 7, 8]);
+    expect(engine.matchUpActions({ drawId, matchUpId }).validActions?.some((action) => action.type === SCORE)).toBe(
+      true,
+    );
     expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: scored(1) }).success).toBe(true);
     expect(matches().find((m) => m.matchUpId === matchUpId)?.winningSide).toBe(1);
     expect(drawInvariants(storedRecord())).toEqual([]);
   });
+
+  it.each([1, 2])(
+    'takes a result in a round robin container that is not the first of the main draw, required sequence %i',
+    (sequence) => {
+      const assign = open(ROUND_ROBIN, policy({ stage: { [MAIN]: { stageSequence: { [sequence]: required } } } }));
+      assign([1, 2, 3, 4]);
+      const container = defined(storedRecord().events?.[0].drawDefinitions?.[0].structures?.[0]);
+      container.stageSequence = 2;
+      const match = defined(matches().find((m) => m.sides?.length === 2 && m.sides.every((s) => s.participantId)));
+      const { matchUpId } = match;
+      const { validActions } = engine.matchUpActions({ drawId, matchUpId });
+      expect(match.readyToScore).toBe(true);
+      expect(validActions?.some((action) => action.type === SCORE)).toBe(true);
+      expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: scored(1) }).success).toBe(true);
+      expect(matches().find((m) => m.matchUpId === matchUpId)?.winningSide).toBe(1);
+      expect(drawInvariants(storedRecord())).toEqual([]);
+    },
+  );
 
   it('checks the whole draw when a group is read directly and the event requires all positions', () => {
     open(ROUND_ROBIN)([1, 2, 3, 4]);
