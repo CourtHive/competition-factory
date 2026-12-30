@@ -1,6 +1,7 @@
+import { attachedScoring, positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
 import { getMatchUpCompetitiveProfile } from '@Query/matchUp/getMatchUpCompetitiveProfile';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
-import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
+import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { resolveCompetitiveBands } from '@Query/matchUp/resolveCompetitiveBands';
 import { getCollectionPositionMatchUps } from './getCollectionPositionMatchUps';
@@ -27,7 +28,6 @@ import { MISSING_STRUCTURE } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import type { ScoringSequencePolicy } from '@Types/policyShapes';
 import {
   ContextContent,
   ContextProfile,
@@ -204,19 +204,15 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     ...params.policyDefinitions,
   };
 
-  // the stage-scoped rules sit at the top of the scoring policy (`scoring.stage`), as every bundled policy states them
-  const stageSpecificPolicies = structure.stage && appliedPolicies?.scoring?.stage?.[structure.stage];
-  const sequenceSpecificPolicies =
-    structure.stageSequence && stageSpecificPolicies?.stageSequence?.[structure.stageSequence];
-  const requireAllPositionsAssigned =
-    appliedPolicies?.scoring?.requireAllPositionsAssigned ||
-    stageSpecificPolicies?.requireAllPositionsAssigned ||
-    (sequenceSpecificPolicies as ScoringSequencePolicy | undefined)?.requireAllPositionsAssigned;
-
   matchUpsMap ??= getMatchUpsMap({ drawDefinition, structure });
 
-  const { positionAssignments, allPositionsAssigned } = structureAssignedDrawPositions({ structure });
-  const scoringActive = !requireAllPositionsAssigned || allPositionsAssigned;
+  const { positionAssignments } = getPositionAssignments({ structure });
+  const scoringActive = positionsReadyForResult({
+    structure,
+    structures: drawDefinition?.structures,
+    scoring: params.policyDefinitions?.scoring,
+    inherited: drawAppliedPolicies?.scoring ?? attachedScoring(event) ?? tournamentAppliedPolicies?.scoring,
+  });
   const { seedAssignments: structureSeedAssignments } = getStructureSeedAssignments({
     provisionalPositioning,
     drawDefinition,

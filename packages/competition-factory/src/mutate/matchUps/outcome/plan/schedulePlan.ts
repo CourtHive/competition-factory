@@ -35,9 +35,7 @@ export function separateResultFields(
   const id = request.matchUpId;
   if (!id || (!schedule && notes === undefined)) return;
   const attached = request.winningSide || request.matchUpStatus || request.score;
-  // Without a tournament record the direct caller cannot schedule. Keep
-  // the unresolved request so only plans that already handle it can run.
-  const carries = schedule && (!attached || !args.tournamentRecord) ? { schedule } : undefined;
+  const carries = schedule && !attached ? { schedule } : undefined;
   const plan = schedule && attached ? scheduledFor({ ...args, view }) : undefined;
   const current = notes && args.matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === id)?.notes;
   return {

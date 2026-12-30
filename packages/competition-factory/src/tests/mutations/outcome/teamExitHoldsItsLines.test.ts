@@ -2,7 +2,7 @@ import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/struc
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
 import { expectTeamWinnerRefused } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
-import { INVALID_DATE, INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { INVALID_DATE, INVALID_MATCHUP_STATUS, INVALID_SCORE } from '@Constants/errorConditionConstants';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -15,7 +15,7 @@ import { drawId, stored, snapshot, frozenInstant } from './clearRecord';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
-import { expect, it, vi, afterEach } from 'vitest';
+import { describe, expect, it, vi, afterEach } from 'vitest';
 
 // constants and types
 import {
@@ -594,6 +594,7 @@ it('accepts only the level set the completed lines earned', () => {
     return { matchUpStatus: COMPLETED, winningSide: 2, score };
   };
   expectTeamWinnerRefused({ drawId, matchUpId: dual.matchUpId, outcome: decide(2) });
+  expectTeamWinnerRefused({ drawId, matchUpId: dual.matchUpId, enableAutoCalc: true, outcome: decide(1) });
   send(dual, decide(1));
   expect(dual).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2, score: { sets: [levelSet(1)], overtime } });
 });
@@ -723,3 +724,107 @@ for (const decision of [false, true]) {
     },
   );
 }
+
+it.each([{ enableAutoCalc: true }, { disableAutoCalc: false }])(
+  'refuses a winner on an automatic team with %j',
+  (flags) => {
+    const { dual } = start();
+    const notified = vi.fn();
+    setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+    expectTeamWinnerRefused({ drawId, matchUpId: dual.matchUpId, ...flags, outcome: { winningSide: 1 } });
+    expect(notified).not.toHaveBeenCalled();
+  },
+);
+
+for (const manual of [false, true]) {
+  it.each(exits)(
+    `turning automatic scoring on with $matchUpStatus on a ${manual ? 'manual' : 'line-scored'} team`,
+    ({ matchUpStatus, winningSide }) => {
+      const { dual, lines, send } = start();
+      const matchUpId = dual.matchUpId;
+      const strings = { scoreStringSide1: '2-0', scoreStringSide2: '0-2' };
+      if (manual) {
+        const outcome = { matchUpStatus: COMPLETED, winningSide: 1, score: strings };
+        expect(engine.setMatchUpStatus({ drawId, matchUpId, disableAutoCalc: true, outcome }).success).toBe(true);
+        expect(dual.disableAutoCalc).toBe(true);
+      }
+      send(lines[0], { winningSide: 1 });
+      send(lines[1], { winningSide: 1 });
+      const before = structuredClone(dual.tieMatchUps);
+      const held = structuredClone(dual.score);
+      const notified = vi.fn();
+      setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+
+      // Ask for the other side to distinguish the submitted winner from the one projected by the lines.
+      const outcome = { matchUpStatus, ...(winningSide && { winningSide: 2 }) };
+      const result = engine.setMatchUpStatus({ drawId, matchUpId, enableAutoCalc: true, outcome });
+      expect(result.success).toBe(true);
+      expect(notified).toHaveBeenCalled();
+      expect(dual).not.toHaveProperty('disableAutoCalc');
+      expect(dual.tieMatchUps).toStrictEqual(before);
+      const calledOff = matchUpStatus === ABANDONED || matchUpStatus === CANCELLED;
+      expect(dual.matchUpStatus).toBe(calledOff ? COMPLETED : matchUpStatus);
+      const winner = winningSide || calledOff ? 1 : undefined;
+      expect(dual.winningSide).toBe(winner);
+      const next = stored(defined(dual.winnerMatchUpId));
+      expect(next.drawPositions?.filter(Boolean)).toEqual(winner ? [defined(dual.drawPositions)[0]] : []);
+      if (matchUpStatus === WALKOVER || matchUpStatus === DOUBLE_WALKOVER) {
+        expect(dual).not.toHaveProperty('score');
+      } else if (matchUpStatus === DOUBLE_DEFAULT) {
+        expect(dual.score).toStrictEqual(held);
+      } else {
+        expect(dual.score).toStrictEqual({ ...strings, sets: [{ side1Score: 2, side2Score: 0, winningSide: 1 }] });
+      }
+    },
+  );
+}
+
+describe('manual team results without sets', () => {
+  const strings = { scoreStringSide1: '1-3', scoreStringSide2: '3-1' };
+  const cases = [[], [1], [1, 1], [1, 2]].flatMap((winners) => [
+    { winners, decision: true },
+    { winners, decision: false },
+  ]);
+  it.each(cases)('records a manual result over lines $winners, decision alone $decision', ({ winners, decision }) => {
+    const score: MatchUpOutcome['score'] & { overtime?: typeof overtime } = decision ? { overtime } : strings;
+    const { dual, lines, send } = start(SINGLE_ELIMINATION, {
+      collectionDefinitions: [{ ...tieFormat.collectionDefinitions[0], matchUpCount: 2 }],
+      winCriteria: { valueGoal: 1.5 },
+    });
+    for (const [i, winningSide] of winners.entries()) send(lines[i], { winningSide });
+    const held = structuredClone(dual.score);
+    const before = structuredClone(dual.tieMatchUps);
+    const notified = vi.fn();
+    const old = vi.spyOn(legacy, 'setMatchUpState').mockClear();
+    const copied = vi.spyOn(recording, 'recordWholeCall').mockClear();
+    setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+    const outcome: MatchUpOutcome = { matchUpStatus: COMPLETED, winningSide: 2, score: structuredClone(score) };
+    const result = engine.setMatchUpStatus({ drawId, matchUpId: dual.matchUpId, disableAutoCalc: true, outcome });
+    expect(result).toMatchObject({ success: true, stack: ['setMatchUpStatus'] });
+    expect(dual).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2, disableAutoCalc: true });
+    expect(dual.score).toStrictEqual(decision ? { ...held, overtime } : strings);
+    expect(dual.tieMatchUps).toStrictEqual(before);
+    expect(stored(dual.winnerMatchUpId!).drawPositions).toContain(dual.drawPositions![1]);
+    expect(notified).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ matchUp: expect.objectContaining({ matchUpId: dual.matchUpId, winningSide: 2 }) }),
+      ]),
+    );
+    expect(old).not.toHaveBeenCalled();
+    expect(copied).not.toHaveBeenCalled();
+  });
+
+  it('still checks how an external manual decision was made', () => {
+    const { dual } = start();
+    const before = structuredClone(storedRecord());
+    const score = { overtime: { decidedIn: 'EXTERNAL' } };
+    const result = engine.setMatchUpStatus({
+      drawId,
+      matchUpId: dual.matchUpId,
+      disableAutoCalc: true,
+      outcome: { winningSide: 2, score },
+    });
+    expect(result.error).toEqual(INVALID_SCORE);
+    expect(storedRecord()).toStrictEqual(before);
+  });
+});

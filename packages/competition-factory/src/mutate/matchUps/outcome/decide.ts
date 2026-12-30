@@ -835,7 +835,10 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   /** v1's refusal of the call, met on a copy before any write (`plan/recordedCall.ts`), returned as it stands */
   refusedOnCopy?: ResultType;
 } {
-  let view = buildOutcomeView(args, { submitted: true });
+  // A carried exit arrives as part of another result. Rebuilding a submitted
+  // relabel, on the other hand, must keep the original position requirement.
+  const submission = { submitted: !args.request.flags.propagatingExit };
+  let view = buildOutcomeView(args, submission);
   const submitted = args.request;
   // Resolve an invalid schedule on the submitted call, in refusal order.
   // Rebuilding the view or replacing a result must never set that failure aside.
@@ -853,26 +856,21 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   if (changesCarriedExit(args.request, view)) {
     const flags = { ...args.request.flags, propagateExitStatus: true };
     args = { ...args, request: { ...args.request, flags } };
-    view = buildOutcomeView(args);
+    view = buildOutcomeView(args, submission);
   }
   const refusal: Refusal | undefined = refuseOutcome(args.request, view) ?? refuseTeamWinner(submitted, args, view);
   let replacement: ReturnType<typeof planCall> | undefined;
   if (refusal?.row === 22) replacement = replacePastBye(args, view);
   else if (!refusal) replacement = clearWhereByeWon(args, view);
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
-  if (fields?.failure) {
-    if (args.tournamentRecord) return { refused: fields.failure };
-    // A direct call without a tournament record may still have a complete
-    // result plan. Otherwise its schedule fails before any writer is needed.
-    args = { ...args, writeOnCopy: undefined };
-  }
+  if (fields?.failure) return { refused: fields.failure };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const decision = replacement ?? planCall(args, view);
   if (decision.refused) return { refused: decision.refused };
   const { outcome, phases, route, refusedOnCopy } = decision;
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
   if (refusedOnCopy) return { refusedOnCopy };
-  if (!outcome.ops || !OWNED_SHAPES.has(outcome.shape)) return fields?.failure ? { refused: fields.failure } : {};
+  if (!outcome.ops || !OWNED_SHAPES.has(outcome.shape)) return {};
   const { shape } = outcome;
   let ops = outcome.ops;
   if (fields && !outcome.recordedResult) {

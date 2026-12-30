@@ -1,7 +1,10 @@
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
+import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { afterEach, describe, expect, it } from 'vitest';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -19,7 +22,10 @@ function carriedExits(matchUp: { sideExitProvenance?: SideExitProvenance }) {
   return Object.values(matchUp.sideExitProvenance ?? {}).filter((receipt) => receipt.matchUpStatus).length;
 }
 
-afterEach(() => engine.reset());
+afterEach(() => {
+  setSubscriptions({ subscriptions: {} });
+  engine.reset();
+});
 
 const matches = () => engine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
 const main = (roundNumber: number, roundPosition: number) =>
@@ -70,6 +76,8 @@ const standing = () =>
       status: m.matchUpStatus,
       winner: m.winningSide,
       exits: carriedExits(m),
+      positions: m.drawPositions,
+      score: m.score,
     }))
     .sort((a, b) => a.at.localeCompare(b.at));
 
@@ -90,6 +98,49 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP, COMPASS])('%
       expect(awarded.sides?.find((side) => side.sideNumber === awarded.winningSide)?.participantId).toBe(loserOf(2));
       return first;
     }
+
+    it.each([true, false])(
+      'carries a withheld exit when explicitly requested, neighbour first %s',
+      (neighbourFirst) => {
+        carry(neighbourFirst);
+        const expected = standing();
+        generate(drawType);
+        const [first, second] = [main(1, 1).matchUpId, main(1, 2).matchUpId];
+        if (neighbourFirst) enter(second, { winningSide: 1 });
+        enter(first, exit, false);
+        expect(carried(first)).toStrictEqual([]);
+        const changed: { matchUp: { matchUpId: string } }[] = [];
+        deleteNotices();
+        setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: (items) => changed.push(...items) } });
+        enter(first, exit, true);
+        const [receiver] = carried(first);
+        expect(receiver.matchUpStatus).toBe(matchUpStatus);
+        expect(changed.map(({ matchUp }) => matchUp.matchUpId)).toContain(receiver.matchUpId);
+        if (!neighbourFirst) enter(second, { winningSide: 1 });
+        expect(standing()).toStrictEqual(expected);
+      },
+    );
+
+    it('protects a played receiver when explicitly asked to start carrying', () => {
+      generate(drawType);
+      const first = main(1, 1).matchUpId;
+      enter(first, exit, false);
+      enter(main(1, 2).matchUpId, { winningSide: 1 });
+      const receiver = matchOf([loserOf(1), loserOf(2)]);
+      enter(
+        receiver.matchUpId,
+        mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome,
+      );
+      const before = structuredClone(storedRecord());
+      const refused = attempt(first, exit, true);
+      expect(refused).toMatchObject({
+        error: CANNOT_CHANGE_OUTCOME,
+        context: { blockingMatchUpId: receiver.matchUpId },
+      });
+      expect(storedRecord()).toStrictEqual(before);
+      expect(carried(first)).toStrictEqual([]);
+      enter(first, exit);
+    });
 
     describe.each([true, false])('the neighbouring match played first: %s', (neighbourFirst) => {
       it('stays carried when the flag is left out', () => {

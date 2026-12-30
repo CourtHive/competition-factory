@@ -24,7 +24,7 @@ import { relabelledAward } from './plan/relabelDoubleExit';
 import { withoutReasons } from './plan/submittedReasons';
 import { planWrite } from './write';
 import { awaitedSides } from './plan/awaitedOpponent';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { isClearOutcome, noScoreSubmitted } from '@Query/matchUp/isClearOutcome';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { chooseRoute, dualWinningSideChange } from './route';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
@@ -372,6 +372,11 @@ const clearsUndirectedLine = (request: OutcomeRequest, { line }: OutcomeView) =>
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
   const { participants } = view;
+  if (participants.positionsIncomplete && (winningSide || isAnyExit(matchUpStatus) || !noScoreSubmitted(request.score)))
+    return refuse(33, MISSING_ASSIGNMENTS, {
+      info: 'All positions in the structure must be assigned before entering a result.',
+    });
+
   // A walkover or a default on a line is given to a player of a team that is there, or against one. The team opposite
   // may still have to come, whatever the scoring policy requires.
   const lineExit =
@@ -743,21 +748,21 @@ export function refuseTeamWinner(
   view: OutcomeView,
 ): Refusal | undefined {
   const { winningSide, matchUpStatus, matchUpId, score, flags } = request;
-  if (
-    !view.teamWinnerFromLines ||
-    !winningSide ||
-    !matchUpId ||
-    !drawDefinition ||
-    flags.disableAutoCalc ||
-    isAnyExit(matchUpStatus) ||
-    matchUpStatus === ABANDONED ||
-    matchUpStatus === CANCELLED
-  )
-    return;
+  if (!view.isTeam || !winningSide) return;
+  // Exits and called-off results follow their own rules when the lines are projected.
+  if (isAnyExit(matchUpStatus) || matchUpStatus === ABANDONED || matchUpStatus === CANCELLED) return;
+  // Switching back to the lines is a request to project their result.
+  // A submitted winner would otherwise be silently replaced by that projection.
+  if (flags.enableAutoCalc) return namedTeamWinnerRefusal();
+  if (!view.teamWinnerFromLines || !matchUpId || !drawDefinition || flags.disableAutoCalc) return;
   if ((!matchUpStatus || matchUpStatus === COMPLETED) && isDecidedOutsideScore(score)) {
     const { matchUp, structure } = findDrawMatchUp({ matchUpId, drawDefinition, matchUpsMap, event, inContext: false });
     if (matchUp && decidesLevelTeamMatch(score, { matchUp, drawDefinition, structure, event, matchUpsMap })) return;
   }
+  return namedTeamWinnerRefusal();
+}
+
+function namedTeamWinnerRefusal() {
   return refuse(6, INVALID_MATCHUP_STATUS, {
     info: 'Automatic scoring takes the team winner from its lines. Disable automatic scoring to enter a winner by hand.',
   });

@@ -1,4 +1,8 @@
-import { previouslyDeclaredWinner, enterManualWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
+import {
+  previouslyDeclaredWinner,
+  expectTeamWinnerRefused,
+  enterManualWinner,
+} from '@Tests/testHarness/outcome/manualTeamWinner';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { expectStoredResult } from '@Tests/testHarness/outcome/directionFixtures';
@@ -331,9 +335,19 @@ function play({ step, stray, setupAfter, dualExit }: Scenario, prepared: any, re
 
   v1Writes.count = 0;
   if (!realClock) setClock('2026-10-25T00:01:00.000Z');
+  if (step.flags?.enableAutoCalc) {
+    expectTeamWinnerRefused({
+      drawId: 'd',
+      matchUpId,
+      enableAutoCalc: true,
+      outcome: { winningSide: step.winningSide },
+    });
+    expect(notices).toStrictEqual([]);
+    expect(v1Writes.count).toBe(0);
+  }
   const submit = step.dual && !step.flags?.enableAutoCalc ? enterManualWinner : tournamentEngine.setMatchUpStatus;
   const { stack: _stack, ...result } = submit({
-    outcome: stepOutcome(step),
+    outcome: step.flags?.enableAutoCalc ? {} : stepOutcome(step),
     ...step.flags,
     drawId: 'd',
     matchUpId,
@@ -1762,7 +1776,7 @@ const OWNED: [string, Scenario][] = [
     },
   ],
   [
-    "a dual's own call that enables auto-calc: the winner projected from the lines, disableAutoCalc removed",
+    'enabling automatic scoring refuses even the projected winner, then projects it when no winner is sent',
     {
       drawProfile: { drawSize: 4, drawType: SINGLE_ELIMINATION },
       setup: [],
@@ -1772,7 +1786,7 @@ const OWNED: [string, Scenario][] = [
     },
   ],
   [
-    "a dual's own call that enables auto-calc naming the other side: the lines' winner is written",
+    'enabling automatic scoring refuses the opposite winner, then projects the lines alone',
     {
       drawProfile: { drawSize: 4, drawType: SINGLE_ELIMINATION },
       setup: [],
@@ -1955,7 +1969,7 @@ const RECORDED: [string, Scenario][] = [
     },
   ],
   [
-    "a dual's own call that enables auto-calc with too few lines played to decide it: v1's (no winner projected)",
+    'enabling automatic scoring refuses a named winner with too few lines, then projects the unfinished score',
     {
       drawProfile: { drawSize: 4, drawType: SINGLE_ELIMINATION },
       setup: [],
