@@ -209,19 +209,31 @@ it.each([SINGLE_ELIMINATION, ROUND_ROBIN])('offers each team exit with both team
   send(lineOf(team), { winningSide: 1 });
   offers(team, [...stopped, ...teamExits], true);
 });
-it.each([true, false])('uses the teams present for line exits, require players %s', (requirePlayers) => {
+function offersForOnlyTeam(canExit = true) {
+  const final = at(2, 1);
+  const teams = defined(final.sides).filter((side) => side.participantId);
+  expect(teams).toHaveLength(1);
+  const exits = canExit ? lineExits.filter((exit) => exit.winningSide === teams[0].sideNumber) : [];
+  expect(exits).toHaveLength(canExit ? 2 : 0);
+  offers(lineOf(final), [...stopped, ...exits]);
+}
+
+it.each([true, false])('offers a line exit only to the team present, require players %s', (requirePlayers) => {
   start({ requirePlayers });
   offers(lineOf(at(2, 1)), stopped);
   send(at(1, 1));
-  offers(lineOf(at(2, 1)), [...stopped, ...lineExits]);
+  offersForOnlyTeam();
   offers(lineOf(at(1, 2)), [...stopped, ...lineExits]);
+  start({ requirePlayers });
+  send(at(1, 2));
+  offersForOnlyTeam();
 });
 it.each([true, false])('checks a line without assigned players, require players %s', (requirePlayers) => {
   start({ requirePlayers, attach: false });
   const expected = requirePlayers ? stopped : [...stopped, ...lineExits];
   offers(lineOf(at(1, 2)), expected);
   send(at(1, 1));
-  offers(lineOf(at(2, 1)), expected);
+  offersForOnlyTeam(!requirePlayers);
 });
 it('offers nothing on a team BYE or its lines', () => {
   start({ participantsCount: 3 });

@@ -81,13 +81,14 @@ export function resultActions(context: ResultContext): MatchUpAction[] {
   if (!context.scoringActive) return actions;
 
   if (line) {
-    if ([1, 2].every((winningSide) => lineWinnerSeatEmpty({ dualMatchUp: dual, winningSide }))) return actions;
+    const winners = [1, 2].filter((winningSide) => !lineWinnerSeatEmpty({ dualMatchUp: dual, winningSide }));
+    if (!winners.length) return actions;
     const players = current.sides?.filter((side) => side.participantId).length ?? 0;
     const requirePlayers = context.requirePlayers && !!dual && winnerFromLines({ ...context, matchUp: dual });
     for (const matchUpStatus of [WALKOVER, DEFAULTED] as const) {
       if (!linePlayersReady(players, requirePlayers, isAdHoc({ structure: context.structure }), matchUpStatus))
         continue;
-      for (const winningSide of [1, 2]) offer(EXIT, { matchUpStatus, winningSide });
+      for (const winningSide of winners) offer(EXIT, { matchUpStatus, winningSide });
     }
   } else if (
     isMatchUpEventType(TEAM)(matchUp.matchUpType) &&
