@@ -12,8 +12,26 @@ import engine from '@Engines/syncEngine';
 import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
 import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import { TEAM } from '@Constants/matchUpTypes';
-import { FIRST_MATCH_LOSER_CONSOLATION, MAIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { COMPLETED, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { SCORE, STATUS } from '@Constants/matchUpActionConstants';
+import {
+  FIRST_MATCH_LOSER_CONSOLATION,
+  MAIN,
+  ROUND_ROBIN,
+  SINGLE_ELIMINATION,
+} from '@Constants/drawDefinitionConstants';
+import {
+  ABANDONED,
+  CANCELLED,
+  NOT_PLAYED,
+  IN_PROGRESS,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  COMPLETED,
+  DEFAULTED,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
@@ -167,12 +185,17 @@ describe('requiring all positions before recording a result', () => {
     ['sequence', { stage: { [MAIN]: { stageSequence: { 1: required } } } }],
   ] as const;
 
-  function refused(matchUpId: string, outcome: MatchUpOutcome) {
+  function refused(matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) {
     const before = structuredClone(storedRecord());
     const notice = vi.fn();
     deleteNotices();
     setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notice, [MODIFY_POSITION_ASSIGNMENTS]: notice } });
-    const response = engine.setMatchUpStatus({ drawId, matchUpId, outcome });
+    const response = engine.setMatchUpStatus({
+      drawId,
+      matchUpId,
+      outcome,
+      ...(propagateExitStatus !== undefined && { propagateExitStatus }),
+    });
     expect(response.error).toEqual(MISSING_ASSIGNMENTS);
     expect(storedRecord()).toStrictEqual(before);
     expect(notice).not.toHaveBeenCalled();
@@ -189,6 +212,111 @@ describe('requiring all positions before recording a result', () => {
     assign([8]);
     expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: scored(1) }).success).toBe(true);
     expect(main(1, 1).winningSide).toBe(1);
+  });
+
+  it.each([undefined, true, false])(
+    'checks a carried exit again when its status changes, propagation %s',
+    (propagateExitStatus) => {
+      open(FIRST_MATCH_LOSER_CONSOLATION)([1, 2]);
+      const matchUpId = main(1, 1).matchUpId;
+      const outcome = { matchUpStatus: WALKOVER, winningSide: 1 } as const;
+      expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus: true }).success).toBe(true);
+      expect(matches().some((m) => m.stage !== MAIN && m.matchUpStatus === WALKOVER)).toBe(true);
+      expect(engine.attachPolicies({ policyDefinitions: policy(required) }).success).toBe(true);
+      refused(matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 }, propagateExitStatus);
+    },
+  );
+
+  it.each([1, 2])('uses the container sequence and every group in a round robin, required sequence %i', (sequence) => {
+    const assign = open(ROUND_ROBIN, policy({ stage: { [MAIN]: { stageSequence: { [sequence]: required } } } }));
+    assign([1, 2, 3, 4]);
+    const container = defined(storedRecord().events?.[0].drawDefinitions?.[0].structures?.[0]);
+    container.stageSequence = 2;
+    const match = defined(matches().find((m) => m.sides?.length === 2 && m.sides.every((s) => s.participantId)));
+    const { matchUpId } = match;
+    const { validActions } = engine.matchUpActions({ drawId, matchUpId });
+    expect(match.readyToScore).toBe(sequence !== 2);
+    expect(validActions?.some((action) => action.type === SCORE)).toBe(sequence !== 2);
+    if (sequence === 2) {
+      refused(matchUpId, scored(1));
+      assign([5, 6, 7, 8]);
+      expect(engine.matchUpActions({ drawId, matchUpId }).validActions?.some((action) => action.type === SCORE)).toBe(
+        true,
+      );
+    }
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: scored(1) }).success).toBe(true);
+    expect(matches().find((m) => m.matchUpId === matchUpId)?.winningSide).toBe(1);
+    expect(drawInvariants(storedRecord())).toEqual([]);
+  });
+
+  it('checks the whole draw when a group is read directly and the event requires all positions', () => {
+    open(ROUND_ROBIN)([1, 2, 3, 4]);
+    const { eventId } = defined(engine.getEvent({ drawId }).event);
+    expect(engine.attachPolicies({ eventId, policyDefinitions: policy(required) }).success).toBe(true);
+    const match = defined(matches().find((m) => m.sides?.length === 2 && m.sides.every((s) => s.participantId)));
+    const { matchUpId, structureId } = match;
+    expect(match.readyToScore).toBe(false);
+    const group = engine.getAllStructureMatchUps({ drawId, structureId, inContext: true });
+    expect(group.matchUps?.find((m) => m.matchUpId === matchUpId)?.readyToScore).toBe(false);
+    expect(engine.matchUpActions({ drawId, matchUpId }).validActions?.some((a) => a.type === SCORE)).toBe(false);
+    refused(matchUpId, scored(1));
+    expect(
+      engine.attachPolicies({ drawId, policyDefinitions: policy({ requireAllPositionsAssigned: false }) }).success,
+    ).toBe(true);
+    expect(matches().find((m) => m.matchUpId === matchUpId)?.readyToScore).toBe(true);
+    expect(engine.matchUpActions({ drawId, matchUpId }).validActions?.some((a) => a.type === SCORE)).toBe(true);
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: scored(1) }).success).toBe(true);
+  });
+
+  it('checks the submitted result in the main draw and lets its loser enter an incomplete structure', () => {
+    const play = (requireAllPositionsAssigned: boolean) => {
+      open(FIRST_MATCH_LOSER_CONSOLATION, policy({ requireAllPositionsAssigned }))([1, 2, 3, 4, 5, 6, 7, 8]);
+      const states: ReturnType<typeof standing>[] = [];
+      for (const roundPosition of [1, 2]) {
+        const matchUpId = main(1, roundPosition).matchUpId;
+        const outcome = roundPosition === 1 ? ({ matchUpStatus: WALKOVER, winningSide: 1 } as const) : scored(2);
+        const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus: true });
+        expect(result.success, JSON.stringify(result.error)).toBe(true);
+        const receiver = defined(matches().find((m) => m.stage !== MAIN && m.matchUpStatus === WALKOVER));
+        expect(!!receiver.winningSide).toBe(roundPosition === 2);
+        expect(drawInvariants(storedRecord())).toEqual([]);
+        states.push(standing());
+      }
+      return states;
+    };
+    expect(play(true)).toStrictEqual(play(false));
+  });
+
+  it.each([ABANDONED, CANCELLED, NOT_PLAYED, TO_BE_PLAYED] as const)(
+    'allows %s alone while the draw is being filled',
+    (matchUpStatus) => {
+      open(SINGLE_ELIMINATION, policy(required))([1, 2]);
+      const matchUpId = main(1, 1).matchUpId;
+      const { validActions } = engine.matchUpActions({ drawId, matchUpId });
+      expect(validActions?.some((a) => a.type === STATUS)).toBe(true);
+      expect(validActions?.some((a) => a.type === SCORE)).toBe(false);
+      const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome: { matchUpStatus } });
+      expect(result.success, JSON.stringify(result.error)).toBe(true);
+      expect(main(1, 1).matchUpStatus).toBe(matchUpStatus);
+      expect(main(2, 1).sides?.some((s) => s.participantId)).toBe(false);
+    },
+  );
+
+  it('requires positions for unfinished scores and exits without a winner', () => {
+    open(SINGLE_ELIMINATION, policy(required))([1, 2]);
+    const matchUpId = main(1, 1).matchUpId;
+    refused(matchUpId, {
+      matchUpStatus: IN_PROGRESS,
+      score: { sets: [{ setNumber: 1, side1Score: 1, side2Score: 0 }] },
+    });
+    for (const matchUpStatus of [DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const) refused(matchUpId, { matchUpStatus });
+  });
+
+  it('can abandon all remaining matches in a partly positioned draw', () => {
+    open(SINGLE_ELIMINATION, policy(required))([1, 2]);
+    const result = engine.abandonTournamentMatchUps({ drawIds: [drawId] });
+    expect(result).toMatchObject({ success: true, abandoned: 7 });
+    expect(matches().every((m) => m.matchUpStatus === ABANDONED)).toBe(true);
   });
 
   it('uses the dual’s structure for a line', () => {

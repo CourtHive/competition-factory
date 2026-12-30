@@ -1610,7 +1610,7 @@ const { changed } = engine.setParticipantCheckInState({
 
 - A request for the state already held returns `{ success: true, changed: false }` and writes nothing.
 - An actual transition returns `{ success: true, changed: true }` and appends one attestation, applying the same rules as `checkInParticipant` / `checkOutParticipant`.
-- A check-out is refused with `INVALID_ACTION` once the matchUp is in play, completed or scored, whether or not the participant is already out.
+- A check-out is refused with `INVALID_ACTION` once the matchUp has begun, whether or not the participant is already out. Any one of these says it has: a call to court (`schedule.calledAt`), a recorded start or end time, a score, or an active or completed `matchUpStatus`. A planned date, time or court does not.
 - Attribution policy is checked only on an actual arrival, as with `checkInParticipant`.
 
 `changed: false` holds no fact for another copy of the record to replay. The legacy `toggleParticipantCheckInState` and the strict `checkOutParticipant` (which refuses a redundant check-out) are unchanged.

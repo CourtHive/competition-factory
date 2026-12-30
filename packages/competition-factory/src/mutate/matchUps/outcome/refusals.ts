@@ -24,7 +24,7 @@ import { relabelledAward } from './plan/relabelDoubleExit';
 import { withoutReasons } from './plan/submittedReasons';
 import { planWrite } from './write';
 import { awaitedSides } from './plan/awaitedOpponent';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { isClearOutcome, noScoreSubmitted } from '@Query/matchUp/isClearOutcome';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { chooseRoute, dualWinningSideChange } from './route';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
@@ -371,7 +371,7 @@ const clearsUndirectedLine = (request: OutcomeRequest, { line }: OutcomeView) =>
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
   const { participants } = view;
-  if (participants.positionsIncomplete && (matchUpStatus || winningSide || request.score) && !isClearOutcome(request))
+  if (participants.positionsIncomplete && (winningSide || isAnyExit(matchUpStatus) || !noScoreSubmitted(request.score)))
     return refuse(33, MISSING_ASSIGNMENTS, {
       info: 'All positions in the structure must be assigned before entering a result.',
     });

@@ -441,7 +441,7 @@ function addStandardActions({
 
   const isInComplete = !isDirectingMatchUpStatus({ matchUpStatus: matchUp.matchUpStatus });
 
-  const scoringActive = positionsReadyForResult(structure, appliedPolicies.scoring, allPositionsAssigned);
+  const scoringActive = positionsReadyForResult({ structure, scoring: appliedPolicies.scoring, allPositionsAssigned });
   const canEnterResult = scoringActive && !carriedExit;
   // a malformed round link is an error: the matchUp's actions are not offered over it
   const targets = getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId });
