@@ -1,4 +1,4 @@
-import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { reportOfferedActions, takeOfferedResult } from '@Tests/testHarness/offeredActions';
 import { previouslyDeclaredWinner } from '@Tests/testHarness/outcome/manualTeamWinner';
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
@@ -695,11 +695,47 @@ function checkStandings(record: Tournament, step: number) {
 const WALK_TIMEOUT = 120_000;
 const FLOOR = 10;
 
-// The older writer can drop the tally while keeping the lines. Start again
-// from the unplayed draw and enter just the lines that stand at this step.
+// A scored line can later be defaulted on both sides. Its points and the
+// double default arrived on separate calls, and must be replayed that way.
+function standingLines(team: HydratedMatchUp, scored: Map<string, Call>, target = team): Call[] {
+  const lines = defined(team.tieMatchUps);
+  const places = defined(target.tieMatchUps);
+  const seat = (m: MatchUp) => [m.collectionId, m.collectionPosition];
+  expect(places.map(seat)).toEqual(lines.map(seat));
+  return lines.flatMap(({ matchUpId: original, matchUpStatus, winningSide, score }, index) => {
+    if (matchUpStatus === TO_BE_PLAYED) return [];
+    const { matchUpId } = places[index];
+    if (matchUpStatus === DOUBLE_DEFAULT && score) {
+      const prior = defined(scored.get(original));
+      return [
+        { matchUpId, outcome: prior.outcome },
+        { matchUpId, outcome: { matchUpStatus } },
+      ];
+    }
+    return [{ matchUpId, outcome: { matchUpStatus, winningSide, score } }];
+  });
+}
+
+// A walkover entered on a single occupied seat still stands after the
+// other team arrives. Replay that call between the two sets of lines to
+// keep the receipt as well as both teams and their line-ups.
+function standingFeeds(before: HydratedMatchUp, teams: HydratedMatchUp[], scored: Map<string, Call>, source: Call[]) {
+  const receiver = defined(teams.find((m) => m.matchUpId === before.winnerMatchUpId));
+  const other = teams.find((m) => m.matchUpId !== before.matchUpId && m.winnerMatchUpId === receiver.matchUpId);
+  const neighbour = other?.winningSide ? standingLines(other, scored) : [];
+  const { matchUpId, matchUpStatus, winningSide } = receiver;
+  if (!isRecordedHere(receiver)) return [...source, ...neighbour];
+  const exit = { matchUpId, outcome: { matchUpStatus, winningSide }, params: { propagateExitStatus: true } };
+  const arrived = defined(receiver.sides?.find((side) => side.sideNumber !== winningSide)?.participantId);
+  const sourceFirst = before.sides?.some((side) => side.participantId === arrived);
+  return sourceFirst ? [...source, exit, ...neighbour] : [...neighbour, exit, ...source];
+}
+
 function checkAutomaticClear(
   initial: Tournament,
   before: HydratedMatchUp,
+  teams: HydratedMatchUp[],
+  scored: Map<string, Call>,
   actual: ReturnType<typeof play>,
   step: number,
   context: string,
@@ -717,27 +753,10 @@ function checkAutomaticClear(
     (m: HydratedMatchUp) => m.sides?.filter((side) => side.participantId).length === 2,
   );
   const target = defined(ready.find((m) => m.matchUpId === before.matchUpId) ?? ready[0]);
-  const reference = structuredClone(initial);
-  const drawDefinition = defined(reference.events?.[0].drawDefinitions?.[0]);
-  const matches = getMatchUpsMap({ drawDefinition }).drawMatchUps;
-  const places = defined(matches.find((m) => m.matchUpId === target.matchUpId)?.tieMatchUps);
-  const seat = (m: MatchUp) => [m.collectionId, m.collectionPosition];
-  expect(places.map(seat), context).toEqual(lines.map(seat));
-
-  // A line may retain points from before a default or a change of winner.
-  // A stored score and the later result were never submitted together.
-  // Keep those results in the fixture. Enter one outstanding exit to tally it.
-  const last = lines.findIndex((line) => !line.score && isAnyExit(line.matchUpStatus));
-  expect(last, context).toBeGreaterThanOrEqual(0);
-  for (const [i, line] of lines.entries()) {
-    if (i === last || line.matchUpStatus === TO_BE_PLAYED) continue;
-    const { matchUpStatus, winningSide, score } = line;
-    places[i].matchUpStatus = matchUpStatus;
-    if (winningSide) places[i].winningSide = winningSide;
-    if (score) places[i].score = structuredClone(score);
-  }
-  const replay = play(reference, [{ matchUpId: places[last].matchUpId, outcome: result(lines[last]) }]);
-  expect(replay.succeeded, context + replay.results).toBe(true);
+  const source = standingLines(before, scored, target);
+  const calls = current.winningSide && before.winnerMatchUpId ? standingFeeds(before, teams, scored, source) : source;
+  const replay = play(initial, calls);
+  expect(JSON.parse(replay.results), context).toMatchObject(calls.map(() => ({ success: true })));
   checkStandings(stored(), step);
   const fresh = defined<HydratedMatchUp>(duals().find((m: MatchUp) => m.matchUpId === target.matchUpId));
   expect(current.disableAutoCalc, context).toBe(fresh.disableAutoCalc);
@@ -746,8 +765,14 @@ function checkAutomaticClear(
   if (current.winningSide && before.winnerMatchUpId) {
     expect(target.matchUpId, context).toBe(before.matchUpId);
     const receiver = before.winnerMatchUpId;
-    const expected = defined(byCollection(replay.record)[receiver]);
-    expect(byCollection(actual.record)[receiver], context).toStrictEqual(expected);
+    const expected = byCollection(replay.record);
+    const observed = byCollection(actual.record);
+    const feeders = teams.filter(
+      (m) => m.winnerMatchUpId === receiver && (m.matchUpId === before.matchUpId || m.winningSide),
+    );
+    for (const id of [receiver, ...feeders.map((m) => m.matchUpId)]) {
+      expect(observed[id], context).toStrictEqual(defined(expected[id]));
+    }
   }
 }
 
@@ -757,6 +782,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
     const random = createSeededRandom(seed);
     const initial = stored();
     let record = initial;
+    const scored = new Map<string, Call>();
     const total = { native: 0, made: 0, owned: 0, agreed: 0 };
     // Most line tallies are planned now. Longer walks still meet a few calls that are not.
     const steps = 320;
@@ -764,8 +790,11 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       tournamentEngine.setState(structuredClone(record));
       const call = offeredCall(random);
       if (!call) continue;
-      const team = duals().find((m: MatchUp) => m.matchUpId === call.matchUpId);
+      const teams: HydratedMatchUp[] = duals();
+      const team = teams.find((m) => m.matchUpId === call.matchUpId);
       const once = play(record, [call]);
+      if (once.succeeded && call.outcome.score && call.outcome.matchUpStatus !== TO_BE_PLAYED)
+        scored.set(call.matchUpId, call);
       const next = stored();
       checkStandings(next, step);
       const v2 = play(record, [call]);
@@ -778,7 +807,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       expect(v2.notices, context).toEqual(once.notices);
       expect(v2.graph, context).toEqual(once.graph);
       if (team && call.params?.enableAutoCalc && call.outcome.matchUpStatus === TO_BE_PLAYED && v2.succeeded) {
-        checkAutomaticClear(initial, team, v2, step, context);
+        checkAutomaticClear(initial, team, teams, scored, v2, step, context);
         total.native += 1;
         continue;
       }
@@ -792,7 +821,8 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       ) {
         const after = standing(v2.record);
         const before = standing(JSON.stringify(prior));
-        for (const line of team.tieMatchUps) expect(after[line.matchUpId], context).toEqual(before[line.matchUpId]);
+        for (const line of defined(team.tieMatchUps))
+          expect(after[line.matchUpId], context).toEqual(before[line.matchUpId]);
         expect(v2.v1Writes, context).toBe(0);
         total.native += 1;
         continue;
