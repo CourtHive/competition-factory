@@ -749,19 +749,12 @@ export function refuseTeamWinner(
 ): Refusal | undefined {
   const { winningSide, matchUpStatus, matchUpId, score, flags } = request;
   if (!view.isTeam || !winningSide) return;
+  // Exits and called-off results follow their own rules when the lines are projected.
+  if (isAnyExit(matchUpStatus) || matchUpStatus === ABANDONED || matchUpStatus === CANCELLED) return;
   // Switching back to the lines is a request to project their result.
   // A submitted winner would otherwise be silently replaced by that projection.
   if (flags.enableAutoCalc) return namedTeamWinnerRefusal();
-  if (
-    !view.teamWinnerFromLines ||
-    !matchUpId ||
-    !drawDefinition ||
-    flags.disableAutoCalc ||
-    isAnyExit(matchUpStatus) ||
-    matchUpStatus === ABANDONED ||
-    matchUpStatus === CANCELLED
-  )
-    return;
+  if (!view.teamWinnerFromLines || !matchUpId || !drawDefinition || flags.disableAutoCalc) return;
   if ((!matchUpStatus || matchUpStatus === COMPLETED) && isDecidedOutsideScore(score)) {
     const { matchUp, structure } = findDrawMatchUp({ matchUpId, drawDefinition, matchUpsMap, event, inContext: false });
     if (matchUp && decidesLevelTeamMatch(score, { matchUp, drawDefinition, structure, event, matchUpsMap })) return;
