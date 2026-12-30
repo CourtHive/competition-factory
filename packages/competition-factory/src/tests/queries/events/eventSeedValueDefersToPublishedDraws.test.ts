@@ -46,7 +46,9 @@ const eventEntry = (participantId: string, usePublishState: boolean) =>
 
 it('seeding published for the event shows the event seed value', () => {
   const { eventId, participantId } = seededEvent();
-  expect(eventEntry(participantId, true).seedValue).toBeUndefined();
+  // nothing of the event is published yet: the published view has no entry for it, and the whole view has
+  expect(eventEntry(participantId, true)).toBeUndefined();
+  expect(eventEntry(participantId, false).eventId).toEqual(eventId);
   expect(tournamentEngine.publishEventSeeding({ eventId }).success).toEqual(true);
   expect(eventEntry(participantId, true).seedValue).toEqual(7);
 });
