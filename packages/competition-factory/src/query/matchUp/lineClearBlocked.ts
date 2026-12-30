@@ -22,6 +22,7 @@ import type { MatchUpsMap, MatchUpOutcome } from '@Types/factoryTypes';
 export function lineResultBlocked({
   outcome = { matchUpStatus: TO_BE_PLAYED },
   inContextDrawMatchUps,
+  scoringDownstream,
   drawDefinition,
   matchUpsMap,
   targetData,
@@ -31,6 +32,7 @@ export function lineResultBlocked({
 }: {
   inContextDrawMatchUps?: HydratedMatchUp[];
   targetData?: PositionTargetsResult;
+  scoringDownstream?: boolean;
   outcome?: MatchUpOutcome;
   drawDefinition: DrawDefinition;
   matchUpsMap: MatchUpsMap;
@@ -42,11 +44,16 @@ export function lineResultBlocked({
   if (!dualMatchUp) return false;
   if (holdsTeamResult({ matchUp: dualMatchUp, drawDefinition, structure, event })) return false;
   if (isDoubleExit(dualMatchUp.matchUpStatus)) return true;
-  if (!dualMatchUp.winningSide || manualScoring(dualMatchUp)) return false;
+  if (manualScoring(dualMatchUp)) return false;
+  const replacingLine = scoringDownstream && (matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus));
+  if (!dualMatchUp.winningSide && !replacingLine) return false;
   const tieFormat = resolveTieFormat({ matchUp: dualMatchUp, drawDefinition, structure, event })?.tieFormat;
   const context = { drawDefinition, dualMatchUp, matchUpsMap, tieFormat, structure, event };
   const { projectedWinningSide } = getProjectedDualWinningSide({ ...context, matchUp, ...outcome });
   if (projectedWinningSide === dualMatchUp.winningSide) return false;
+  // Entry also checks a decided line that projects a different team winner
+  // (refuseDispatch, rows 13 and 14). A clear uses only the entered results.
+  if (replacingLine && projectedWinningSide) return true;
   const { lineDecided } = dualKeepsOwnDecision({ ...context, projectedWinningSide });
   return lineTakesPlayedOnDualWinner({
     declaredWinnerPlayedOn:
@@ -82,15 +89,15 @@ function manualScoring(matchUp: MatchUp & { _disableAutoCalc?: boolean }) {
   );
 }
 
-// Removing a line under a manual winner checks its players. With
-// automatic scoring the same check applies if the team loses its win.
+// Removing a line under a manual winner checks its players. With automatic
+// scoring entry checks them whenever the projected winner changes.
 export function calledOffLineNeedsPlayers(
   { drawDefinition, matchUpsMap, structure, matchUp, event }: TeamContext<MatchUp>,
   dualMatchUp: HydratedMatchUp,
   outcome: MatchUpOutcome,
 ) {
   const team = { matchUp: dualMatchUp, drawDefinition, structure, event };
-  if (!winnerFromLines(team)) return true;
+  if (!winnerFromLines(team)) return !!dualMatchUp.winningSide;
   if (teamDecisionStands(dualMatchUp.matchUpStatus)) return false;
   const tieFormat = resolveTieFormat(team)?.tieFormat;
   const context = { drawDefinition, dualMatchUp, matchUpsMap, tieFormat, structure, event };

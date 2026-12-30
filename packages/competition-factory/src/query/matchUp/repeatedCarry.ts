@@ -1,3 +1,4 @@
+import { entered, indexed } from './enteredFrom';
 import { carriedExitStatus, getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
 
 // constants and types
@@ -81,4 +82,37 @@ export function repeatedCarry(
   // A retirement that was already carried stands until explicitly withdrawn.
   const next = explicit !== false && (carried || (explicit === true && eligible));
   return { carried, next };
+}
+
+/** the call writes a single exit that v1 would carry across a loser link (`directLoser`'s `validExitToPropagate`) */
+export function propagatesSingleExit({ matchUpStatus, flags }: CarryRequest): boolean {
+  if (!flags.propagateExitStatus) return false;
+  return (
+    matchUpStatus === WALKOVER ||
+    matchUpStatus === DEFAULTED ||
+    (matchUpStatus === RETIRED && flags.propagateRetirementAsExit)
+  );
+}
+
+/** A match of two teams on the loser's way, past any BYE, whose entered result an exit entered here would replace. */
+export function enteredWhereCarried(
+  request: CarryRequest,
+  view: {
+    isTeam: boolean;
+    inContextDrawMatchUps?: HydratedMatchUp[];
+    targets: { loserMatchUpId?: string; sideParticipantIds: { 1?: string; 2?: string } };
+  },
+): string | undefined {
+  if (!view.isTeam || !propagatesSingleExit(request)) return undefined;
+  const seen = new Set<string>();
+  let target = indexed(view, view.targets.loserMatchUpId);
+  while (target?.matchUpStatus === BYE && !seen.has(target.matchUpId)) {
+    seen.add(target.matchUpId);
+    target = indexed(view, target.winnerMatchUpId);
+  }
+  const loser = request.winningSide && view.targets.sideParticipantIds[request.winningSide === 1 ? 2 : 1];
+  const teams = target?.sides?.flatMap((side) => side.participantId ?? []) ?? [];
+  return target && loser && teams.length === 2 && teams.includes(loser) && entered(target)
+    ? target.matchUpId
+    : undefined;
 }
