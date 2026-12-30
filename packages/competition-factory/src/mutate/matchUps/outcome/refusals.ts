@@ -748,9 +748,12 @@ export function refuseTeamWinner(
   view: OutcomeView,
 ): Refusal | undefined {
   const { winningSide, matchUpStatus, matchUpId, score, flags } = request;
+  if (!view.isTeam || !winningSide) return;
+  // Switching back to the lines is a request to project their result.
+  // A submitted winner would otherwise be silently replaced by that projection.
+  if (flags.enableAutoCalc) return namedTeamWinnerRefusal();
   if (
     !view.teamWinnerFromLines ||
-    !winningSide ||
     !matchUpId ||
     !drawDefinition ||
     flags.disableAutoCalc ||
@@ -763,6 +766,10 @@ export function refuseTeamWinner(
     const { matchUp, structure } = findDrawMatchUp({ matchUpId, drawDefinition, matchUpsMap, event, inContext: false });
     if (matchUp && decidesLevelTeamMatch(score, { matchUp, drawDefinition, structure, event, matchUpsMap })) return;
   }
+  return namedTeamWinnerRefusal();
+}
+
+function namedTeamWinnerRefusal() {
   return refuse(6, INVALID_MATCHUP_STATUS, {
     info: 'Automatic scoring takes the team winner from its lines. Disable automatic scoring to enter a winner by hand.',
   });

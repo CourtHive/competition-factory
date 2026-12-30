@@ -594,6 +594,7 @@ it('accepts only the level set the completed lines earned', () => {
     return { matchUpStatus: COMPLETED, winningSide: 2, score };
   };
   expectTeamWinnerRefused({ drawId, matchUpId: dual.matchUpId, outcome: decide(2) });
+  expectTeamWinnerRefused({ drawId, matchUpId: dual.matchUpId, enableAutoCalc: true, outcome: decide(1) });
   send(dual, decide(1));
   expect(dual).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2, score: { sets: [levelSet(1)], overtime } });
 });
@@ -723,3 +724,27 @@ for (const decision of [false, true]) {
     },
   );
 }
+
+it.each([{ enableAutoCalc: true }, { disableAutoCalc: false }])(
+  'refuses a winner on an automatic team with %j',
+  (flags) => {
+    const { dual } = start();
+    const notified = vi.fn();
+    setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+    expectTeamWinnerRefused({ drawId, matchUpId: dual.matchUpId, ...flags, outcome: { winningSide: 1 } });
+    expect(notified).not.toHaveBeenCalled();
+  },
+);
+
+it.each([WALKOVER, DEFAULTED, RETIRED])('refuses a named %s while turning automatic scoring on', (matchUpStatus) => {
+  const { dual, lines, send } = start();
+  expect(engine.disableTieAutoCalc({ drawId, matchUpId: dual.matchUpId }).success).toBe(true);
+  send(lines[0], { winningSide: 1 });
+  send(lines[1], { winningSide: 1 });
+  expectTeamWinnerRefused({
+    drawId,
+    matchUpId: dual.matchUpId,
+    enableAutoCalc: true,
+    outcome: { matchUpStatus, winningSide: 1 },
+  });
+});
