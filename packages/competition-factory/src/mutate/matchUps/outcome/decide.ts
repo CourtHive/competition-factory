@@ -837,36 +837,42 @@ export function decideOutcomeV2(args: BuildViewArgs): {
 } {
   let view = buildOutcomeView(args, { submitted: true });
   const submitted = args.request;
-  const fields =
-    submitted.carries && (submitted.carries.schedule || submitted.carries.notes !== undefined)
-      ? separateResultFields({ ...args, view })
-      : undefined;
+  // Resolve an invalid schedule on the submitted call, in refusal order.
+  // Rebuilding the view or replacing a result must never set that failure aside.
+  const blockedSchedule = view.scheduleRefusal && refuseOutcome(submitted, view);
+  if (blockedSchedule) return { refused: toResult(blockedSchedule, args) };
+  const fields = separateResultFields(args, view);
   if (fields) args = { ...args, request: fields.request };
   if (view.releasedExit) {
     const blocked = refuseSubmittedResult(args.request, view);
     if (blocked) return { refused: toResult(blocked, args) };
     const { releasedExit } = view;
     args = { ...args, request: { ...args.request, ...releasedExit.result } };
-    view = { ...buildOutcomeView(args), releasedExit, scheduleRefusal: view.scheduleRefusal };
+    view = { ...buildOutcomeView(args), releasedExit };
   }
   if (changesCarriedExit(args.request, view)) {
     const flags = { ...args.request.flags, propagateExitStatus: true };
     args = { ...args, request: { ...args.request, flags } };
-    view = { ...buildOutcomeView(args), scheduleRefusal: view.scheduleRefusal };
+    view = buildOutcomeView(args);
   }
   const refusal: Refusal | undefined = refuseOutcome(args.request, view) ?? refuseTeamWinner(submitted, args, view);
   let replacement: ReturnType<typeof planCall> | undefined;
   if (refusal?.row === 22) replacement = replacePastBye(args, view);
   else if (!refusal) replacement = clearWhereByeWon(args, view);
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
-  if (fields?.failure) return { refused: fields.failure };
+  if (fields?.failure) {
+    if (args.tournamentRecord) return { refused: fields.failure };
+    // A direct call without a tournament record may still have a complete
+    // result plan. Otherwise its schedule fails before any writer is needed.
+    args = { ...args, writeOnCopy: undefined };
+  }
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const decision = replacement ?? planCall(args, view);
   if (decision.refused) return { refused: decision.refused };
   const { outcome, phases, route, refusedOnCopy } = decision;
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
   if (refusedOnCopy) return { refusedOnCopy };
-  if (!outcome.ops || !OWNED_SHAPES.has(outcome.shape)) return {};
+  if (!outcome.ops || !OWNED_SHAPES.has(outcome.shape)) return fields?.failure ? { refused: fields.failure } : {};
   const { shape } = outcome;
   let ops = outcome.ops;
   if (fields && !outcome.recordedResult) {

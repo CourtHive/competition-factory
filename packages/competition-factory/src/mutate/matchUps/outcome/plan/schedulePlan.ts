@@ -26,14 +26,19 @@ type ScheduleArgs = Pick<PlanArgs, 'request' | 'view' | 'tournamentRecord' | 'dr
 // Separate the submitted fields before choosing a refusal, direction or plan.
 // A schedule on its own is the operation: it keeps an unplayed line's players.
 // An attached schedule can fail independently, before any write.
-export function separateResultFields(args: ScheduleArgs & { matchUpsMap?: MatchUpsMap }) {
+export function separateResultFields(
+  args: Omit<ScheduleArgs, 'view'> & { matchUpsMap?: MatchUpsMap },
+  view: ScheduleArgs['view'],
+) {
   const { request } = args;
   const { schedule, notes } = request.carries ?? {};
   const id = request.matchUpId;
-  if (!id) return;
+  if (!id || (!schedule && notes === undefined)) return;
   const attached = request.winningSide || request.matchUpStatus || request.score;
-  const carries = schedule && !attached ? { schedule } : undefined;
-  const plan = schedule && attached ? scheduledFor(args) : undefined;
+  // Without a tournament record the direct caller cannot schedule. Keep
+  // the unresolved request so only plans that already handle it can run.
+  const carries = schedule && (!attached || !args.tournamentRecord) ? { schedule } : undefined;
+  const plan = schedule && attached ? scheduledFor({ ...args, view }) : undefined;
   const current = notes && args.matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === id)?.notes;
   return {
     request: { ...request, carries },

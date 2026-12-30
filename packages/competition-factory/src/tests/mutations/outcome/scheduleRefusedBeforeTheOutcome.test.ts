@@ -8,6 +8,10 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
+import { setClock } from '@Tools/clock';
+import { frozenInstant, snapshot, stored } from './clearRecord';
 
 // constants
 
@@ -109,6 +113,8 @@ describe('a schedule its own write refuses is refused before the outcome, alike 
 
 afterEach(() => {
   vi.restoreAllMocks();
+  setSubscriptions({ subscriptions: {} });
+  setClock();
 });
 
 it('reports a missing tournament for an attached schedule without recording the result', () => {
@@ -160,7 +166,8 @@ it('returns a schedule write error unchanged before committing the result', () =
   }
 });
 
-it('refuses an invalid date before relabelling a carried exit', () => {
+function carriedWalkover() {
+  setClock(frozenInstant);
   const drawId = 'd';
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawSize: 8, drawId, drawType: FIRST_ROUND_LOSER_CONSOLATION }],
@@ -170,6 +177,7 @@ it('refuses an invalid date before relabelling a carried exit', () => {
   const { matchUpId } = tournamentEngine
     .allDrawMatchUps({ drawId })
     .matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1);
+  const clean = structuredClone(storedRecord());
   const result = tournamentEngine.setMatchUpStatus({
     drawId,
     matchUpId,
@@ -177,15 +185,78 @@ it('refuses an invalid date before relabelling a carried exit', () => {
     propagateExitStatus: true,
   });
   expect(result.success).toBe(true);
+  return { clean, relabel: { drawId, matchUpId, outcome: { matchUpStatus: DEFAULTED, winningSide: 1 } as const } };
+}
+
+it('keeps a carried exit and its time unchanged when the schedule write fails', () => {
+  const { relabel } = carriedWalkover();
   const before = structuredClone(storedRecord());
-  const relabel = tournamentEngine.setMatchUpStatus({
-    drawId,
-    matchUpId,
-    outcome: { matchUpStatus: DEFAULTED, winningSide: 1 },
-    schedule: { scheduledDate: 'not-a-date' },
+  const notice = vi.fn();
+  deleteNotices();
+  setSubscriptions({ subscriptions: { [MODIFY_DRAW_DEFINITION]: notice, [MODIFY_MATCHUP]: notice } });
+  const actual = scheduling.addMatchUpScheduleItems;
+  vi.spyOn(scheduling, 'addMatchUpScheduleItems').mockImplementation((params) =>
+    params.validateOnly ? actual(params) : { error: INVALID_VALUES, info: 'Cannot schedule' },
+  );
+  const refused = tournamentEngine.setMatchUpStatus({ ...relabel, schedule: { startTime: '10:00' } });
+  expect(refused).toMatchObject({
+    error: INVALID_VALUES,
+    info: 'Cannot schedule',
+    stack: ['setMatchUpStatus', 'setMatchUpStatus'],
   });
-  expect(relabel.error).toEqual(INVALID_DATE);
+  expect(notice).not.toHaveBeenCalled();
   expect(storedRecord()).toStrictEqual(before);
+});
+
+it.each([
+  { schedule: { startTime: '10:00' }, propagateExitStatus: undefined },
+  { schedule: { startTime: '10:00' }, propagateExitStatus: true },
+  { schedule: { scheduledDate: 'not-a-date' }, propagateExitStatus: undefined },
+  { schedule: { stopTime: '10:00' }, propagateExitStatus: undefined },
+  { schedule: { venueId: 'missing' }, propagateExitStatus: undefined },
+])(
+  'a direct carried exit change without a tournament record succeeds without scheduling %j',
+  ({ schedule, propagateExitStatus }) => {
+    const { clean, relabel } = carriedWalkover();
+    const event = storedRecord().events![0];
+    const drawDefinition = event.drawDefinitions![0];
+    const copied = vi.spyOn(recording, 'recordWholeCall').mockClear();
+    const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+    const result = setMatchUpStatus({
+      ...relabel,
+      drawDefinition,
+      event,
+      ...(propagateExitStatus !== undefined && { propagateExitStatus }),
+      schedule,
+    });
+    expect(result).toStrictEqual({ success: true, stack: ['setMatchUpStatus'] });
+    expect(old).not.toHaveBeenCalled();
+    expect(copied).not.toHaveBeenCalled();
+    const source = stored(relabel.matchUpId);
+    expect(source).not.toHaveProperty('timeItems');
+    expect(source.matchUpStatus).toBe(DEFAULTED);
+    expect(stored(source.loserMatchUpId!).matchUpStatus).toBe(DEFAULTED);
+    const after = snapshot().record;
+    expect(tournamentEngine.setState(clean).success).toBe(true);
+    expect(tournamentEngine.setMatchUpStatus({ ...relabel, propagateExitStatus: true }).success).toBe(true);
+    expect(after).toStrictEqual(snapshot().record);
+  },
+);
+
+it('refuses an invalid date before relabelling a carried exit', () => {
+  const { relabel } = carriedWalkover();
+  const before = structuredClone(storedRecord());
+  const refused = tournamentEngine.setMatchUpStatus({ ...relabel, schedule: { scheduledDate: 'not-a-date' } });
+  expect(refused.error).toEqual(INVALID_DATE);
+  expect(storedRecord()).toStrictEqual(before);
+
+  const accepted = tournamentEngine.setMatchUpStatus({ ...relabel, schedule: { startTime: '10:00' } });
+  expect(accepted.success).toBe(true);
+  const source = stored(relabel.matchUpId);
+  expect(source.timeItems).toContainEqual(
+    expect.objectContaining({ itemType: 'SCHEDULE.TIME.START', itemValue: '10:00' }),
+  );
+  expect(stored(source.loserMatchUpId!).matchUpStatus).toBe(DEFAULTED);
 });
 
 it('returns the structure lookup error without a schedule writer frame', () => {

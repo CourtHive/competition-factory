@@ -680,3 +680,46 @@ it('keeps an event-reported score when cancelling a held default in a group', ()
   expect(stored(matchUpId).matchUpStatus).toBe(CANCELLED);
   expect(stored(matchUpId).score).toStrictEqual(score);
 });
+
+for (const decision of [false, true]) {
+  it.each([
+    { label: 'no lines', winners: [], status: TO_BE_PLAYED, tally: undefined },
+    { label: 'one line played', winners: [1], status: IN_PROGRESS, tally: '1-0' },
+    { label: 'the other side winning both lines', winners: [1, 1], status: COMPLETED, tally: '2-0' },
+    { label: 'level lines', winners: [1, 2], status: IN_PROGRESS, tally: '1-1' },
+  ])(
+    `switching to manual scoring accepts a winner with $label, official decision ${decision}`,
+    ({ winners, status, tally }) => {
+      const { dual, lines, send } = start(SINGLE_ELIMINATION, {
+        collectionDefinitions: [{ ...tieFormat.collectionDefinitions[0], matchUpCount: 2 }],
+        winCriteria: { valueGoal: 1.5 },
+      });
+      for (const [i, winningSide] of winners.entries()) send(lines[i], { winningSide });
+      expect(dual.matchUpStatus).toBe(status);
+      expect(dual.winningSide).toBe(status === COMPLETED ? 1 : undefined);
+      expect(dual.score?.scoreStringSide1).toBe(tally);
+      const before = structuredClone(dual.tieMatchUps);
+      const copied = vi.spyOn(recording, 'recordWholeCall').mockClear();
+      const old = vi.spyOn(legacy, 'setMatchUpState').mockClear();
+      const notified = vi.fn();
+      setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+      const score = { overtime, sets: [levelSet(2)] };
+      const outcome: MatchUpOutcome = decision
+        ? { matchUpStatus: COMPLETED, winningSide: 2, score }
+        : { winningSide: 2 };
+      const result = engine.setMatchUpStatus({ drawId, matchUpId: dual.matchUpId, disableAutoCalc: true, outcome });
+      expect(result).toMatchObject({ success: true, stack: ['setMatchUpStatus'] });
+      expect(dual).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2, disableAutoCalc: true });
+      if (decision) expect(dual.score).toMatchObject({ overtime, sets: [levelSet(2)] });
+      expect(dual.tieMatchUps).toStrictEqual(before);
+      expect(stored(dual.winnerMatchUpId!).drawPositions).toContain(dual.drawPositions![1]);
+      expect(notified).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({ matchUp: expect.objectContaining({ matchUpId: dual.matchUpId, winningSide: 2 }) }),
+        ]),
+      );
+      expect(old).not.toHaveBeenCalled();
+      expect(copied).not.toHaveBeenCalled();
+    },
+  );
+}
