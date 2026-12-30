@@ -736,18 +736,48 @@ it.each([{ enableAutoCalc: true }, { disableAutoCalc: false }])(
   },
 );
 
-it.each([WALKOVER, DEFAULTED, RETIRED])('refuses a named %s while turning automatic scoring on', (matchUpStatus) => {
-  const { dual, lines, send } = start();
-  expect(engine.disableTieAutoCalc({ drawId, matchUpId: dual.matchUpId }).success).toBe(true);
-  send(lines[0], { winningSide: 1 });
-  send(lines[1], { winningSide: 1 });
-  expectTeamWinnerRefused({
-    drawId,
-    matchUpId: dual.matchUpId,
-    enableAutoCalc: true,
-    outcome: { matchUpStatus, winningSide: 1 },
-  });
-});
+for (const manual of [false, true]) {
+  it.each(exits)(
+    `turning automatic scoring on with $matchUpStatus on a ${manual ? 'manual' : 'line-scored'} team`,
+    ({ matchUpStatus, winningSide }) => {
+      const { dual, lines, send } = start();
+      const matchUpId = dual.matchUpId;
+      const strings = { scoreStringSide1: '2-0', scoreStringSide2: '0-2' };
+      if (manual) {
+        const outcome = { matchUpStatus: COMPLETED, winningSide: 1, score: strings };
+        expect(engine.setMatchUpStatus({ drawId, matchUpId, disableAutoCalc: true, outcome }).success).toBe(true);
+        expect(dual.disableAutoCalc).toBe(true);
+      }
+      send(lines[0], { winningSide: 1 });
+      send(lines[1], { winningSide: 1 });
+      const before = structuredClone(dual.tieMatchUps);
+      const held = structuredClone(dual.score);
+      const notified = vi.fn();
+      setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+
+      // Ask for the other side to distinguish the submitted winner from the one projected by the lines.
+      const outcome = { matchUpStatus, ...(winningSide && { winningSide: 2 }) };
+      const result = engine.setMatchUpStatus({ drawId, matchUpId, enableAutoCalc: true, outcome });
+      expect(result.success).toBe(true);
+      expect(notified).toHaveBeenCalled();
+      expect(dual).not.toHaveProperty('disableAutoCalc');
+      expect(dual.tieMatchUps).toStrictEqual(before);
+      const calledOff = matchUpStatus === ABANDONED || matchUpStatus === CANCELLED;
+      expect(dual.matchUpStatus).toBe(calledOff ? COMPLETED : matchUpStatus);
+      const winner = winningSide || calledOff ? 1 : undefined;
+      expect(dual.winningSide).toBe(winner);
+      const next = stored(defined(dual.winnerMatchUpId));
+      expect(next.drawPositions?.filter(Boolean)).toEqual(winner ? [defined(dual.drawPositions)[0]] : []);
+      if (matchUpStatus === WALKOVER || matchUpStatus === DOUBLE_WALKOVER) {
+        expect(dual).not.toHaveProperty('score');
+      } else if (matchUpStatus === DOUBLE_DEFAULT) {
+        expect(dual.score).toStrictEqual(held);
+      } else {
+        expect(dual.score).toStrictEqual({ ...strings, sets: [{ side1Score: 2, side2Score: 0, winningSide: 1 }] });
+      }
+    },
+  );
+}
 
 describe('manual team results without sets', () => {
   const strings = { scoreStringSide1: '1-3', scoreStringSide2: '3-1' };

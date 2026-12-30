@@ -1,3 +1,4 @@
+import { directResult, history, reportOfferedActions, takeOfferedResult } from '@Tests/testHarness/offeredActions';
 import { removeDoubleExit } from '@Mutate/drawDefinitions/matchUpGovernor/removeDoubleExit';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
@@ -246,37 +247,53 @@ const producedFrom = (matchUps: MatchUp[]) =>
     .map((provenance) => provenance?.previousMatchUpStatus)
     .filter((status) => DOUBLE_EXITS.includes(status));
 
+reportOfferedActions(import.meta.url);
+
+/** a result, a clear or an exit proposed for any matchUp that is not a BYE */
+function proposeCall(random: () => number) {
+  const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
+  const matchUp = pick(drawMatchUps().filter((each) => each.matchUpStatus !== 'BYE'));
+  const side = pick([1, 2]);
+  const outcome = pick<Record<string, unknown>>([
+    won(side),
+    won(side),
+    { matchUpStatus: DOUBLE_WALKOVER },
+    { matchUpStatus: DOUBLE_DEFAULT },
+    { matchUpStatus: DOUBLE_WALKOVER },
+    { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } },
+    { matchUpStatus: WALKOVER, winningSide: side },
+    { matchUpStatus: DEFAULTED, winningSide: side },
+    {
+      ...generateOutcomeFromScoreString({ scoreString: '6-1 2-1', winningSide: side }).outcome,
+      matchUpStatus: RETIRED,
+    },
+  ]);
+  const params = random() < 0.3 ? { propagateExitStatus: true } : {};
+  return { matchUp, outcome, params };
+}
+
 /**
- * A SEEDED WALK of a lucky draw: results, clears, single and double exits on any matchUp, each from the record v1
- * leaves before it. No call throws, v2 and the differential leave what v1 leaves, and no matchUp ever holds an exit a
- * double exit produced.
+ * A SEEDED WALK of a lucky draw: the results, clears, single and double exits its matchUps offer, each from the record
+ * v1 leaves before it. No call throws, v2 and the differential leave what v1 leaves, and no matchUp ever holds an exit
+ * a double exit produced. A proposal the matchUp does not offer is proposed again, up to four times a step.
  */
 describe.each([7, 8, 11, 12])('LUCKY_DRAW %i: along a seeded walk', (drawSize) => {
   it('no call throws, v2 leaves what v1 leaves, and a double exit produces nothing', () => {
     generate(drawSize, drawSize);
     const random = createSeededRandom(drawSize);
-    const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
     let record = stored();
     let doubleExits = 0;
     for (let step = 0; step < 60; step++) {
       tournamentEngine.setState(structuredClone(record));
-      const matchUp = pick(drawMatchUps().filter((each) => each.matchUpStatus !== 'BYE'));
-      const side = pick([1, 2]);
-      const outcome = pick<Record<string, unknown>>([
-        won(side),
-        won(side),
-        { matchUpStatus: DOUBLE_WALKOVER },
-        { matchUpStatus: DOUBLE_DEFAULT },
-        { matchUpStatus: DOUBLE_WALKOVER },
-        { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } },
-        { matchUpStatus: WALKOVER, winningSide: side },
-        { matchUpStatus: DEFAULTED, winningSide: side },
-        {
-          ...generateOutcomeFromScoreString({ scoreString: '6-1 2-1', winningSide: side }).outcome,
-          matchUpStatus: RETIRED,
-        },
-      ]);
-      const params = random() < 0.3 ? { propagateExitStatus: true } : {};
+      let offered: ReturnType<typeof proposeCall> | undefined;
+      for (let proposal = 0; proposal < 4 && !offered; proposal += 1) {
+        const proposed = proposeCall(random);
+        const { matchUpId } = proposed.matchUp;
+        const taken = takeOfferedResult({ drawId: 'd', matchUpId, outcome: proposed.outcome, ...proposed.params });
+        if (taken) offered = { ...proposed, outcome: taken.params.outcome };
+      }
+      if (!offered) continue;
+      const { matchUp, outcome, params } = offered;
       const call = { matchUpId: matchUp.matchUpId, outcome, params };
       const context = `step ${step}: R${matchUp.roundNumber}P${matchUp.roundPosition} ${JSON.stringify({ outcome, params }).slice(0, 120)}`;
       const v1 = alike(record, call, context);
@@ -291,6 +308,18 @@ describe.each([7, 8, 11, 12])('LUCKY_DRAW %i: along a seeded walk', (drawSize) =
     }
     expect(doubleExits).toBeGreaterThan(5);
   });
+});
+
+// the same proposals on one draw, each sent whether or not it is offered
+it('LUCKY_DRAW 8: direct calls are refused with nothing changed, or leave a consistent draw', () => {
+  generate(8, 8);
+  const random = createSeededRandom(8);
+  const log = history('lucky direct | drawSize 8');
+  for (let step = 0; step < 60; step++) {
+    const { matchUp, outcome, params } = proposeCall(random);
+    const request = { drawId: 'd', matchUpId: matchUp.matchUpId, outcome, ...params };
+    if (log.finding(directResult(request, log, `R${matchUp.roundNumber}P${matchUp.roundPosition}`))) break;
+  }
 });
 
 it('preserves the public error fields and diagnostic array on a refused lucky outcome', () => {

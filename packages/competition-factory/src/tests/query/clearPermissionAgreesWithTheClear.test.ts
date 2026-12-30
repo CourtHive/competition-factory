@@ -1,4 +1,5 @@
-import { attachTeamLineUps, playFixtureResult } from '@Tests/testHarness/outcome/fixtureResult';
+import { attachTeamLineUps, fixtureCalls } from '@Tests/testHarness/outcome/fixtureResult';
+import { reportOfferedActions, takeOfferedResult } from '@Tests/testHarness/offeredActions';
 import { rng, SWEEP_DRAW_TYPES } from '@Tests/testHarness/exitPropagation/sweep';
 import { getTournamentRecords } from '@Global/state/globalState';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
@@ -25,6 +26,7 @@ import {
 } from '@Constants/matchUpStatusConstants';
 
 const drawId = 'clear-permission';
+reportOfferedActions(import.meta.url);
 const record = () => Object.values(getTournamentRecords())[0] as Tournament;
 const matchUps = (): HydratedMatchUp[] => engine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
 
@@ -77,38 +79,47 @@ function play(random: () => number) {
   const [line] = random() < 0.4 ? (chosen.tieMatchUps ?? []) : [];
   const { matchUpId } = line ?? chosen;
   const outcome = { ...(matchUpStatus && { matchUpStatus }), ...(!nobody && { winningSide }) };
-  playFixtureResult({ propagateExitStatus: random() < 0.7, matchUpId, outcome, drawId });
+  // the draw is played forward with results its matchUps offer: a team's win on its lines, one line at a time
+  for (const request of fixtureCalls({ propagateExitStatus: random() < 0.7, matchUpId, outcome, drawId })) {
+    const offered = takeOfferedResult(request);
+    if (!offered || !engine.setMatchUpStatus(offered.params).success) return;
+  }
 }
 
 const decided = ({ matchUpStatus, winningSide }: HydratedMatchUp) =>
   !!winningSide || (!!matchUpStatus && matchUpStatus !== TO_BE_PLAYED && matchUpStatus !== BYE);
 
 describe.each([SINGLES, TEAM])('%s', (eventType) => {
-  it('offers a clear exactly where it succeeds, and otherwise gives its code and the result that holds it', () => {
-    const counts = { offered: 0, blocked: 0 };
-    for (const [index, drawType] of SWEEP_DRAW_TYPES.entries()) {
-      for (const seed of [1, 2, 3, 4]) {
-        const random = rng(1000 * index + seed);
-        if (!generate(drawType, eventType, seed)) continue;
-        for (let step = 0; step < 9; step++) play(random);
-        const standing = structuredClone(record());
-        for (const matchUp of matchUps().filter(decided)) {
-          engine.setState(structuredClone(standing));
-          const { said, done, at } = asked(matchUp);
-          // a carried exit is changed where it was entered: no later result holds it, and nothing is said of one
-          if (done.code === CANNOT_CHANGE_OUTCOME.code) {
-            expect(said, at).toEqual({ offered: false, code: undefined, blockedBy: undefined });
-            continue;
+  // each draw is played forward on what its matchUps offer: about 5s alone, and several times that under coverage
+  it(
+    'offers a clear exactly where it succeeds, and otherwise gives its code and the result that holds it',
+    { timeout: 120_000 },
+    () => {
+      const counts = { offered: 0, blocked: 0 };
+      for (const [index, drawType] of SWEEP_DRAW_TYPES.entries()) {
+        for (const seed of [1, 2, 3, 4]) {
+          const random = rng(1000 * index + seed);
+          if (!generate(drawType, eventType, seed)) continue;
+          for (let step = 0; step < 9; step++) play(random);
+          const standing = structuredClone(record());
+          for (const matchUp of matchUps().filter(decided)) {
+            engine.setState(structuredClone(standing));
+            const { said, done, at } = asked(matchUp);
+            // a carried exit is changed where it was entered: no later result holds it, and nothing is said of one
+            if (done.code === CANNOT_CHANGE_OUTCOME.code) {
+              expect(said, at).toEqual({ offered: false, code: undefined, blockedBy: undefined });
+              continue;
+            }
+            expect(said, `${drawType} ${seed}: ${at}`).toEqual(done);
+            if (said.offered) counts.offered += 1;
+            if (said.blockedBy) counts.blocked += 1;
           }
-          expect(said, `${drawType} ${seed}: ${at}`).toEqual(done);
-          if (said.offered) counts.offered += 1;
-          if (said.blockedBy) counts.blocked += 1;
         }
       }
-    }
-    expect(counts.offered).toBeGreaterThan(50);
-    expect(counts.blocked).toBeGreaterThan(20);
-  });
+      expect(counts.offered).toBeGreaterThan(50);
+      expect(counts.blocked).toBeGreaterThan(20);
+    },
+  );
 });
 
 it('names the later result that holds a clear, and nothing where the clear is offered', () => {
