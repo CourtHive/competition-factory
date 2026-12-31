@@ -311,6 +311,7 @@ export type Resolution = {
 type Policy = Pick<OutcomeFlags, 'propagateExitStatus'> & {
   doubleExitPropagateBye?: boolean;
   carryReasonPastBye?: boolean;
+  teamsAsPlayers?: true;
   firstArrival?: boolean;
 };
 type Stored = { matchUpStatus?: MatchUpStatusUnion; winningSide?: number; scoreHasValue?: boolean };
@@ -722,7 +723,8 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
     policy.carryReasonPastBye &&
     (claim.kind === 'exit' || ((claim.kind === 'entrant' || claim.kind === 'bye') && policy.firstArrival)) &&
     status === INCOMPLETE;
-  const bye = calledOff && linkedBye(feed, peer);
+  // The players-only projection of a dual hides its lines but must still keep the dual's stored sides.
+  const bye = calledOff && !policy.teamsAsPlayers && linkedBye(feed, peer);
   const stored = {
     matchUpStatus: waits || reopens || bye ? TO_BE_PLAYED : match.matchUpStatus,
     // No winner went on from the vacant seat. The two losses now decide the match together.
