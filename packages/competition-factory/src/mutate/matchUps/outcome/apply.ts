@@ -712,8 +712,9 @@ function releasedNotices(ops: OutcomeOp[]): Set<string> {
 }
 
 /**
- * A TEAM line's call returns its dual's tally as v1's `directParticipants` annotates it (`tieMatchUpResult`): the
- * dual's score and the winner it decides, if it decides one; no winner removed, no tieFormat removed
+ * A line returns its team's score and any winner. When a line is marked
+ * NOT_PLAYED the reply can include 0–0 and removal of the inherited
+ * format even though the unplayed team match stores neither.
  */
 function dualTallyResult(tally?: ResultOp, stored?: Map<string, MatchUp>) {
   if (!tally || tally.dualTally?.unreturned) return {};
@@ -722,9 +723,9 @@ function dualTallyResult(tally?: ResultOp, stored?: Map<string, MatchUp>) {
   return {
     tieMatchUpResult: {
       ...SUCCESS,
-      score: tally.score,
+      score: tally.dualTally?.unplayedReply?.score ?? tally.score,
       removeWinningSide: false,
-      tieFormatRemoved: undefined,
+      tieFormatRemoved: tally.dualTally?.unplayedReply?.tieFormatRemoved,
       winningSide: tally.winningSide,
     },
   };
