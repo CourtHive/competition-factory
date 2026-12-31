@@ -82,7 +82,7 @@ import {
 
 // constants and types
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
-import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
+import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { WorkingView } from '../overlay';
 import type { OutcomeOp } from '../ops';
@@ -1871,16 +1871,22 @@ export function priorExitArrivals(args: Pick<PlanArgs, 'view' | 'project'>, ops:
   return remainingExitArrival(args, ops, working) ?? strandedDoubleExit(args, ops, working);
 }
 
-function strandedDoubleExit(args: Pick<PlanArgs, 'view' | 'project'>, ops: OutcomeOp[], working: WorkingView) {
+export function strandedDoubleExit(
+  args: Pick<PlanArgs, 'view' | 'project'>,
+  ops: OutcomeOp[] = [],
+  working = args.project?.(ops),
+) {
   const { view } = args;
-  if (view.teamsAsPlayers) return;
+  if (!working || view.teamsAsPlayers) return;
   // Replacing a player with a BYE can bring two carried exits together
   // without sending the result to the next match. Both receipts must
   // still stand. Follow the same winner link as on their first arrival.
   for (const feeder of working.inContextDrawMatchUps) {
     const previous = feeder.matchUpStatus;
     if (previous !== DOUBLE_DEFAULT && previous !== DOUBLE_WALKOVER) continue;
-    if (feeder.matchUpType !== SINGLES && feeder.matchUpType !== DOUBLES) continue;
+    if (view.isTeam) {
+      if (feeder.matchUpType !== TEAM) continue;
+    } else if (feeder.matchUpType !== SINGLES && feeder.matchUpType !== DOUBLES) continue;
     if (indexed(view, feeder.matchUpId)?.matchUpStatus !== previous || !strandsItsExit({ ...working, matchUp: feeder }))
       continue;
     const match = working.inContextDrawMatchUps.find((m) => m.matchUpId === feeder.winnerMatchUpId);
