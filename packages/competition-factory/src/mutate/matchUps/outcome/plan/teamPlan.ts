@@ -1,7 +1,13 @@
+import { inheritsTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
 import { linesHoldResult } from '@Query/matchUp/tieMatchUpScore/linesHoldResult';
 import { findStructure } from '@Acquire/findStructure';
-import { heldByPlayedLine, linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import {
+  heldByPlayedLine,
+  linesInPlay,
+  onlyUnassignedCallOffs,
+  unplayedLine,
+} from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
@@ -39,7 +45,7 @@ import {
 
 // constants and types
 import { holdsPosition } from './placementClaims';
-import type { DrawDefinition, MatchUp, Score, Side } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Score, Side } from '@Types/tournamentTypes';
 import { LINEUPS } from '@Constants/extensionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { WorkingView } from '../overlay';
@@ -230,12 +236,9 @@ function manualLineReason(
   return route === LINE_SCORE || route === APPLY_VALUES || route === 'only-score' ? undefined : 'team';
 }
 
-/**
- * v1's `validToScore` (`attemptToModifyScore`) as it reads a line, which stores no drawPositions of its own: both of
- * its sides hold a participant; or the scoring policy does not require participants; or one side does and the line is
- * ad hoc, DEFAULTED, or a single exit.
- */
 export function lineValidToScore(view: OutcomeView, request: OutcomeRequest): boolean {
+  if (view.line?.teamsSeated && (unplayedLine(request) || (isClearOutcome(request) && unplayedLine(view.existing))))
+    return true;
   const { count, requireForScoring } = view.participants;
   if (count === 2 || !requireForScoring) return true;
   if (count !== 1) return false;
@@ -355,9 +358,40 @@ export function clearedLineOps({ request, view, outerDual }: PlanArgs, drawDefin
 }
 
 /** The lines of a dual that a team has left, or that is a BYE now, lose what they held: it was between two teams. */
-export function emptiedLineOps(before: DrawDefinition, working: WorkingView): OutcomeOp[] {
+export function emptiedLineOps(
+  before: DrawDefinition,
+  working: WorkingView,
+  calledOff?: HydratedMatchUp[],
+  event?: Event,
+): OutcomeOp[] {
   const { drawDefinition, inContextDrawMatchUps, matchUpsMap } = working;
-  const departed = departedTeamDuals({ teamsBefore: dualTeams(before), drawDefinition });
+  const teamsBefore = dualTeams(before);
+  const departed = departedTeamDuals({ teamsBefore, drawDefinition });
+  const tallies: OutcomeOp[] = [];
+  if (calledOff?.length) {
+    const after = dualTeams(drawDefinition);
+    for (const { matchUpId, structureId } of calledOff) {
+      const current = after.get(matchUpId);
+      if (!current || !teamsBefore.get(matchUpId)?.teams.some((team) => !current.teams.includes(team))) continue;
+      // A replacement fills the seat in the same call. No line belongs to the new team.
+      if (current.teams.length === 2) departed.push(current.dual);
+      if (current.dual.matchUpStatus !== IN_PROGRESS || current.dual.winningSide) continue;
+      const { structure } = findStructure({ structureId, drawDefinition });
+      const inherited = inheritsTieFormat({ drawDefinition, structure, event, matchUp: current.dual });
+      tallies.push(
+        {
+          op: 'setMatchUpResult',
+          matchUpId,
+          matchUpStatus: TO_BE_PLAYED,
+          initializesScore: true,
+          restoreDualSides: true,
+          ...(inherited && { clearsInheritedTieFormat: true as const }),
+          dualTally: { unreturned: true },
+        },
+        { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+      );
+    }
+  }
   // an older record can hold a result beside a BYE, a team's or a player's: the match is the BYE
   const beside = byeMatchUpsHoldingResults({ inContextDrawMatchUps, matchUpsMap });
   const duals = new Set([...departed, ...beside, ...byeDualsHoldingLineResults(matchUpsMap.drawMatchUps)]);
@@ -367,6 +401,7 @@ export function emptiedLineOps(before: DrawDefinition, working: WorkingView): Ou
       { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
     ]),
     ...[...duals].flatMap(lineClears),
+    ...tallies,
   ];
 }
 
@@ -1090,10 +1125,16 @@ export function strandedPlayedLine(
   view: OutcomeView,
   after: { matchUps: MatchUp[]; drawDefinition: DrawDefinition },
   own: (string | undefined)[],
+  request: OutcomeRequest,
 ): string | undefined {
   if (!view.isTeam && !view.line) return undefined;
   return view.inContextDrawMatchUps?.find((matchUp) => {
-    if (own.includes(matchUp.matchUpId) || !heldByPlayedLine(matchUp)) return false;
+    if (
+      own.includes(matchUp.matchUpId) ||
+      !heldByPlayedLine(matchUp) ||
+      (!isDoubleExit(request.matchUpStatus) && onlyUnassignedCallOffs(matchUp))
+    )
+      return false;
     const stored = after.matchUps.find((m) => m.matchUpId === matchUp.matchUpId);
     return !!stored?.drawPositions && !sameTeams(matchUp, stored, after.drawDefinition);
   })?.matchUpId;

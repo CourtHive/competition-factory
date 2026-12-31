@@ -2,7 +2,7 @@ import { getSideExitProvenance, isPropagatedExit, isRecordedHere } from '@Helper
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
-import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import { heldByPlayedLine, onlyUnassignedCallOffs } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 
 // constants and types
@@ -29,6 +29,7 @@ type Walk = {
   blockingMatchUpId?: string;
   carriedExitsAreInert?: boolean;
   clearing?: boolean;
+  releasesUnassignedLines?: boolean;
 };
 
 /**
@@ -53,6 +54,7 @@ export function getTargetsDownstream(params: {
   convergence?: boolean;
   /** A clear withdraws each exit the source produced, including its onward carries. */
   clearing?: boolean;
+  releasesUnassignedLines?: boolean;
   matchUpId: string;
 }): ResultType & {
   targetData?: ReturnType<typeof positionTargets>;
@@ -61,7 +63,12 @@ export function getTargetsDownstream(params: {
 } {
   const targetData = positionTargets(params);
   if (targetData.error) return decorateResult({ result: targetData, stack: 'isActiveDownstream' });
-  const walk: Walk = { seen: new Map(), carriedExitsAreInert: !!params.convergence, clearing: params.clearing };
+  const walk: Walk = {
+    seen: new Map(),
+    carriedExitsAreInert: !!params.convergence,
+    clearing: params.clearing,
+    releasesUnassignedLines: params.releasesUnassignedLines,
+  };
   const activeDownstream = activeBelow({ ...params, targetData }, walk);
   if (walk.refused) return walk.refused;
   const { blockingMatchUpId } = walk;
@@ -111,6 +118,10 @@ function visit({ matchUpId, relevantLink, targetData, inContextDrawMatchUps, dra
   );
   walk.seen.set(key, active);
   return active;
+}
+
+function holdsTeam(walk: Walk, match?: HydratedMatchUp) {
+  return heldByPlayedLine(match) && !(walk.releasesUnassignedLines && onlyUnassignedCallOffs(match));
 }
 
 function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
@@ -314,7 +325,7 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
   // if a winnerMatchUp contains a WALKOVER and its source matchUps have no winningSides it cannot be considered active
   // unless one of its downstream matchUps is active
   // a clear takes this match's teams out of the next ones, where a line they played holds them, exit or not
-  const held = walk.clearing && [loserMatchUp, winnerMatchUp].find(heldByPlayedLine);
+  const held = walk.clearing && [loserMatchUp, winnerMatchUp].find((match) => holdsTeam(walk, match));
   if (held) return blocksClear(walk, held);
   if (contestedDoubleExit(loserMatchUp)) return blocksClear(walk, loserMatchUp);
   if (contestedDoubleExit(winnerMatchUp)) return blocksClear(walk, winnerMatchUp);
@@ -327,12 +338,13 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
   // the old winner, already in the Backdraw final, as the new loser — after mutating. With the BYE policy on, the loser
   // target is a BYE and the same flip is refused up front.
   const loserSideActive =
-    (!!loserMatchUp?.winningSide && !loserMatchUpExit && !isLoserMatchUpWalkoverWithOnePlayer) || inPlay(loserMatchUp);
+    (!!loserMatchUp?.winningSide && !loserMatchUpExit && !isLoserMatchUpWalkoverWithOnePlayer) ||
+    inPlay(walk, loserMatchUp);
   const winnerSideActive =
     (!!winnerMatchUp?.winningSide &&
       winnerDrawPositionsCount === 2 &&
       (!isExit(winnerMatchUp?.matchUpStatus) || winnerSideResolved)) ||
-    inPlay(winnerMatchUp);
+    inPlay(walk, winnerMatchUp);
   if (loserSideActive) return blocksClear(walk, loserMatchUp);
   if (recordedWinnerExit || winnerSideActive) return blocksClear(walk, winnerMatchUp);
 
@@ -394,7 +406,8 @@ const IN_PLAY_STATUSES: MatchUpStatusUnion[] = [AWAITING_RESULT, IN_PROGRESS, IN
  * here (the result tests above own it), and neither is a BYE or an exit, whose activity is a matter of provenance
  * (`isPropagatedExit`, `contestedDoubleExit`) rather than of play.
  */
-function inPlay(candidate?: HydratedMatchUp): boolean {
+function inPlay(walk: Walk, candidate?: HydratedMatchUp): boolean {
+  if (walk.releasesUnassignedLines && onlyUnassignedCallOffs(candidate)) return false;
   if (!candidate || candidate.winningSide) return false;
   const matchUpStatus = candidate.matchUpStatus;
   if (matchUpStatus === BYE || isExit(matchUpStatus) || isDoubleExit(matchUpStatus)) return false;

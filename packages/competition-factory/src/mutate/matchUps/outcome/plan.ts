@@ -1,3 +1,4 @@
+import { unplayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
@@ -466,6 +467,9 @@ function shapeReason(
   shape: { sameWinner: boolean; reentered: boolean; changing: boolean; swapping: boolean },
 ): AbstainReason | undefined {
   const { request, view, write, direction } = args;
+  // Calling off the last line can decide a dual without awarding the line.
+  if (view.line?.teamsSeated && args.dual && args.route === 'winner' && !request.winningSide && unplayedLine(request))
+    return;
   if (shape.sameWinner) return applyValuesReason(args);
   if (shape.reentered) {
     const reason = reenteredReason(args);
