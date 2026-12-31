@@ -3,10 +3,11 @@ import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNoti
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
-import { snapshot, stored, clear } from './clearRecord';
+import { snapshot, stored, clear, draw } from './clearRecord';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -155,4 +156,79 @@ it.each([true, false])('a decided team match already releases the loser reservat
     return { result: call.result, ...state() };
   };
   expect(play(true)).toStrictEqual(play(false));
+});
+
+function startPlayers(drawSize: number) {
+  setSubscriptions({ subscriptions: {} });
+  engine.reset();
+  setClock('2026-10-25T00:01:00.000Z');
+  const profile = { drawId, drawType: ADAPTIVE, eventType: SINGLES, drawSize };
+  expect(mocks.generateTournamentRecord({ drawProfiles: [profile], nonRandom: 1, setState: true }).success).toBe(true);
+}
+
+for (const [drawSize, peer, receiver, other] of [
+  [6, 1, 1, DOUBLE_WALKOVER],
+  [10, 5, 2, DOUBLE_DEFAULT],
+] as const) {
+  it.each(['replace', 'clear'])(
+    'keeps the other double exit’s shared BYE in a draw of ' + drawSize + ' on %s',
+    (action) => {
+      function play(previous: boolean, reverse = false) {
+        startPlayers(drawSize);
+        const source = at('East', 1, 3);
+        const peerId = at('East', 1, peer).matchUpId;
+        const target = at('West', 1, receiver);
+        const seat = () =>
+          positionAssignmentsOf(draw().structures?.find((s) => s.structureId === target.structureId))?.find(
+            (p) => p.drawPosition === receiver * 2 - 1,
+          );
+        const won = { ...played(1, '6-1 6-2'), matchUpStatus: COMPLETED } as const;
+        const second = () => submit(peerId, { matchUpStatus: other });
+        if (previous) expect(submit(source.matchUpId, { matchUpStatus: DOUBLE_WALKOVER }).success).toBe(true);
+        if (!reverse) expect(second().success).toBe(true);
+        if (previous) {
+          expect(seat()).toMatchObject({ bye: true, byeFromPropagation: true });
+          expect(stored(target.matchUpId).matchUpStatus).toBe(BYE);
+        }
+        const result =
+          action === 'replace'
+            ? submit(source.matchUpId, won)
+            : previous
+              ? submit(source.matchUpId, { ...clear, matchUpStatus: TO_BE_PLAYED })
+              : undefined;
+        if (result) expect(result.success).toBe(true);
+        if (reverse) expect(second().success).toBe(true);
+        expect.soft(seat()).toMatchObject({ bye: true, byeFromPropagation: true });
+        expect.soft(stored(target.matchUpId).matchUpStatus).toBe(BYE);
+        expect(stored(peerId).matchUpStatus).toBe(other);
+        if (drawSize === 10) expect.soft(stored(at('South', 1).matchUpId).matchUpStatus).toBe(BYE);
+        return { ...state(), reply: action === 'replace' ? result : undefined };
+      }
+      const fresh = play(false);
+      if (action === 'replace') expect.soft(play(false, true)).toStrictEqual(fresh);
+      expect(play(true)).toStrictEqual(fresh);
+    },
+  );
+}
+
+it.each(['replace', 'clear'])('keeps a shared BYE one loser link further on when we %s the first exit', (action) => {
+  function play(previous: boolean) {
+    startPlayers(14);
+    const first = at('East', 1, 1).matchUpId;
+    const second = at('East', 1, 5).matchUpId;
+    const west = at('West', 1, 1).matchUpId;
+    const south = at('South', 1, 1).matchUpId;
+    if (previous) expect(submit(first, { matchUpStatus: DOUBLE_WALKOVER }).success).toBe(true);
+    expect(submit(second, { matchUpStatus: DOUBLE_DEFAULT }).success).toBe(true);
+    if (previous) expect(stored(west).matchUpStatus).toBe(BYE);
+    expect(stored(south).matchUpStatus).toBe(BYE);
+    if (action === 'replace') expect(submit(first, played(1, '6-1 6-2')).success).toBe(true);
+    else if (previous) expect(submit(first, { ...clear, matchUpStatus: TO_BE_PLAYED }).success).toBe(true);
+    expect.soft(stored(west).matchUpStatus).toBe(TO_BE_PLAYED);
+    expect.soft(stored(south).matchUpStatus).toBe(BYE);
+    expect(stored(second).matchUpStatus).toBe(DOUBLE_DEFAULT);
+    return state();
+  }
+  const fresh = play(false);
+  expect(play(true)).toStrictEqual(fresh);
 });

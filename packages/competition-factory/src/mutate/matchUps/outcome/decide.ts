@@ -120,12 +120,18 @@ const OWNED_SHAPES = new Set<PlanShape>(['local', 'direction']);
 
 /**
  * With no one sent on, a new winner enters as on an open match. A
- * propagated BYE still reserves the loser seat and needs withdrawal.
+ * propagated BYE needs withdrawal only if this result alone reserves the seat.
  */
 function afterNobodySentOn(view: OutcomeView): OutcomeView {
   const { existing, line, draw } = view;
   if (!draw.luckyBased || line || existing.winningSide || !isDoubleExit(existing.matchUpStatus)) return view;
-  if (!view.isTeam && view.targets.luckyPreFeed && view.targets.loserTargetSeat?.byeFromPropagation) return view;
+  if (
+    !view.isTeam &&
+    view.targets.luckyPreFeed &&
+    view.targets.loserTargetSeat?.byeFromPropagation &&
+    !view.targets.sharedLoserBye
+  )
+    return view;
   return { ...view, existing: { ...existing, matchUpStatus: TO_BE_PLAYED } };
 }
 

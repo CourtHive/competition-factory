@@ -1126,6 +1126,7 @@ function cascadedSeatOps(
   released: Set<number>,
 ): OutcomeOp[] | undefined {
   if (!beyond?.seat?.bye || !beyond.seat.byeFromPropagation || beyond.linkCondition) return undefined;
+  if (beyond.sharedBye) return [];
   if (indexed(view, beyond.matchUpId)?.roundNumber !== 1) return undefined;
   const ops = unwoundSeatOps(view, beyond, true, withdrawn, released, true);
   // the cascade announces the matchUps it writes there, which stamps their structure (`structureStamps` reads no quiet seat)

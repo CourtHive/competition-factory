@@ -270,6 +270,8 @@ export type OutcomeView = {
     directLoserSeat?: { matchUpId: string; sideNumber: 1 | 2; key: string };
     /** a lucky draw's pre-feed round: nobody advances from it */
     luckyPreFeed: boolean;
+    /** A standing double exit on another feeder reserves this same loser seat. */
+    sharedLoserBye?: boolean;
     sideParticipantIds: { 1?: string; 2?: string };
     sideDrawPositions: { 1?: number; 2?: number };
     /**
@@ -684,6 +686,8 @@ export type ByePassage = {
 
 /** the seat a matchUp's loser link feeds, as `positionTargets` gives it, and what holds it */
 export type WinnerLoserSeat = {
+  /** Another linked BYE still occupies this seat when its peer reopens. */
+  sharedBye?: boolean;
   matchUpId: string;
   structureId: string;
   drawPosition: number;
