@@ -23,7 +23,7 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import { DOUBLES, SINGLES } from '@Constants/eventConstants';
+import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 afterEach(() => {
@@ -175,4 +175,31 @@ it.each([true, false])('clears a line while the team result is not played, previ
     return answer;
   }
   expect(play(true)).toStrictEqual(play(false));
+});
+
+it('accepts the same walkover on an unnamed line after a team is marked not played', () => {
+  const singles = {
+    collectionName: 'Singles',
+    collectionId: 'singles',
+    matchUpType: SINGLES,
+    matchUpCount: 3,
+    setValue: 1,
+  };
+  const tieFormat = { collectionDefinitions: [singles], winCriteria: { aggregateValue: true } };
+  const play = (earlier: boolean) => {
+    start();
+    generate({ eventType: TEAM, tieFormat, drawSize: 4 });
+    const scoring = { requireParticipantsForScoring: true, propagateExitStatus: true };
+    expect(engine.attachPolicies({ policyDefinitions: { scoring }, allowReplacement: true }).success).toBe(true);
+    const match = at('Main', 1);
+    if (earlier) enter(match, { matchUpStatus: NOT_PLAYED });
+    const line = lines(match)[1];
+    expect(line.sides?.some((side) => side.participantId)).toBeFalsy();
+    const answer = finish(line.matchUpId, { matchUpStatus: WALKOVER, winningSide: 2 }, true);
+    expect(stored(line.matchUpId)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+    expect(stored(match.matchUpId).matchUpStatus).toBe(IN_PROGRESS);
+    return answer;
+  };
+  const fresh = play(false);
+  expect(play(true)).toStrictEqual(fresh);
 });
