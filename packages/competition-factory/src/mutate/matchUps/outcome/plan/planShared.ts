@@ -403,14 +403,14 @@ export function unstatusedTarget(target: NonNullable<OutcomeView['targets']['win
   return target.matchUpStatus === undefined && !target.holdsResult && !target.hasBye && !target.carriesExit;
 }
 
-/**
- * One team waits in the matchUp and holds points of its lines, kept when a walkover carried there was withdrawn. The
- * matchUp is in progress and still open to the team it waits for: an arrival takes its seat and changes nothing else.
- */
+// Filling the waiting team's other seat changes neither its played
+// lines nor the director's decision to call the match off.
 export const teamWaits = (matchUp?: HydratedMatchUp): boolean =>
   !!matchUp?.tieMatchUps &&
   !matchUp.winningSide &&
-  matchUp.matchUpStatus === IN_PROGRESS &&
+  (matchUp.matchUpStatus === IN_PROGRESS ||
+    matchUp.matchUpStatus === CANCELLED ||
+    matchUp.matchUpStatus === ABANDONED) &&
   !matchUp.sides?.some((side) => side.bye) &&
   matchUp.sides?.filter((side) => side.participantId).length === 1;
 
