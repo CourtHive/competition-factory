@@ -236,7 +236,10 @@ function refuseScore(request: OutcomeRequest, view: OutcomeView): Refusal | unde
     const projected = view.dualProjection?.projectedWinningSide;
     if (projected !== view.existing.winningSide)
       // v1 (`handleTeamAutoCalc`) names the stored dual beside the call's winningSide (`namesMatchUp`)
-      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, { context: { winningSide }, namesMatchUp: true });
+      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
+        context: { winningSide, blockingMatchUpId: view.blockingResult?.() },
+        namesMatchUp: true,
+      });
   }
 
   if (view.isTeam && matchUpStatus === AWAITING_RESULT)
@@ -436,10 +439,16 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
       !winningSide &&
       (nonDirecting || isDoubleExit(matchUpStatus)) &&
       !keepsEnteredResult(request, view)
-    )
+    ) {
+      const blockingMatchUpId = view.blockingResult?.();
       return (
-        blockedClear(view) ?? refuse(9, INCOMPATIBLE_MATCHUP_STATUS, { extra: { activeDownstream: true, winningSide } })
+        blockedClear(view) ??
+        refuse(9, INCOMPATIBLE_MATCHUP_STATUS, {
+          ...(blockingMatchUpId && { context: { blockingMatchUpId } }),
+          extra: { activeDownstream: true, winningSide },
+        })
       );
+    }
     const directing = isDirectingMatchUpStatus({ matchUpStatus });
     if (winningSide && winningSide === view.existing.winningSide && matchUpStatus && !directing)
       return refuse(9, INCOMPATIBLE_MATCHUP_STATUS, {
@@ -517,7 +526,7 @@ function refuseDispatch(request: OutcomeRequest, view: OutcomeView): Refusal | u
       blockedClear(view) ??
       refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
         info: "the line would take away its dual's winner, whose downstream has been played on",
-        context: { winningSide },
+        context: { winningSide, blockingMatchUpId: view.blockingResult?.() },
         namesMatchUp: true,
       })
     );
@@ -544,10 +553,13 @@ function refuseDispatch(request: OutcomeRequest, view: OutcomeView): Refusal | u
     if (blocked) return blocked;
     // rows 14 and 13, each written as its literal so `verify:outcome-spec` reads both. v1
     // (`winningSideWithDownstreamDependencies`) names the stored matchUp beside the winningSide (`namesMatchUp`)
-    const extra = { context: { winningSide: effectiveWinningSide }, namesMatchUp: true as const };
+    const context = { winningSide: effectiveWinningSide };
     return existing.winningSide
-      ? refuse(14, CANNOT_CHANGE_WINNING_SIDE, extra)
-      : refuse(13, CANNOT_CHANGE_OUTCOME, extra);
+      ? refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
+          context: { ...context, blockingMatchUpId: view.blockingResult?.() },
+          namesMatchUp: true,
+        })
+      : refuse(13, CANNOT_CHANGE_OUTCOME, { context, namesMatchUp: true });
   }
   if (isDirectingMatchUpStatus({ matchUpStatus }) || line?.autoCalcDisabled) return undefined;
   return blockedClear(view) ?? refuse(15, NO_VALID_ACTIONS);

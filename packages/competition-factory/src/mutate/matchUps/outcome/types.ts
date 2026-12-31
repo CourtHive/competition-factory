@@ -134,6 +134,8 @@ export type OutcomeView = {
   propagatedExitStands: boolean;
   /** The entered result the activity walk found for this clear. */
   clearBlockedBy?: string;
+  /** Identify the entered result for a refused change without turning the change into a clear. */
+  blockingResult?: () => string | undefined;
   /** something later depends on this result (§ 3) */
   activeDownstream: boolean;
   declaredWinnerPlayedOn?: boolean;
