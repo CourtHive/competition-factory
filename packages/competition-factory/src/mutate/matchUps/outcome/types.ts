@@ -97,6 +97,8 @@ export type OutcomeView = {
   drawType?: string;
   found: boolean;
   isTeam: boolean;
+  /** A team result being planned without its lines. */
+  teamAsPlayers?: true;
   /** The stored scoring source, including a format inherited from the event. */
   teamWinnerFromLines?: boolean;
   /** this matchUp is a line of a TEAM dual; the dual's id */
@@ -533,6 +535,7 @@ export type MatchUpWrite = {
 };
 
 export type BuildViewArgs = {
+  teamAsPlayers?: true;
   /** A line clear withdraws the dual's direction even when other lines leave a tally. */
   clearingDirection?: boolean;
   force?: boolean;

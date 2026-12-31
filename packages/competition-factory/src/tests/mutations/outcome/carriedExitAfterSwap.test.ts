@@ -1,3 +1,4 @@
+import { attachTeamLineUps } from '@Tests/testHarness/outcome/fixtureResult';
 import { drawId, enter, loserGoesTo, matches, played, standing, winnerGoesTo } from './ruleExamples/standingDraw';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { captureReturn } from '@Tests/testHarness/outcome/returnParity';
@@ -12,10 +13,18 @@ import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { BYE, DEFAULTED, DOUBLE_DEFAULT, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { MODIFY_MATCHUP, UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import { COMPASS, DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
-import { DOUBLES, SINGLES } from '@Constants/eventConstants';
+import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -31,12 +40,21 @@ afterEach(() => {
 
 function open(drawType: string, eventType: string) {
   engine.reset();
+  const tieFormat = {
+    collectionDefinitions: [
+      { collectionId: 'singles', collectionName: 'Singles', matchUpType: SINGLES, matchUpCount: 3, matchUpValue: 1 },
+    ],
+    winCriteria: { valueGoal: 2 },
+  };
   const generated = mocks.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 16, participantsCount: 13, drawType, drawId, eventType }],
+    drawProfiles: [
+      { drawSize: 16, participantsCount: 13, drawType, drawId, eventType, ...(eventType === TEAM && { tieFormat }) },
+    ],
     nonRandom: 15,
     setState: true,
   });
   expect(generated.success).toBe(true);
+  if (eventType === TEAM) attachTeamLineUps(drawId);
   const first = (position: number) =>
     defined(
       matches().find(
@@ -260,3 +278,47 @@ for (const eventType of [SINGLES, DOUBLES]) {
     expect(old).not.toHaveBeenCalled();
   });
 }
+
+// A team result can be planned first as a result between players.
+// The line-ups still belong to the teams on the match they played.
+function teamSwap(drawType: string, donor: string, first: boolean) {
+  const { match, swap, source, opposite } = open(drawType, TEAM);
+  if (first) swap();
+  const carry = { propagateExitStatus: true };
+  if (drawType === DOUBLE_ELIMINATION) enter(opposite, { matchUpStatus: DOUBLE_DEFAULT }, carry);
+  enter(source, { matchUpStatus: donor, winningSide: 2 }, carry);
+  if (!first) swap();
+  return match;
+}
+
+for (const drawType of [COMPASS, DOUBLE_ELIMINATION])
+  for (const donor of [WALKOVER, DEFAULTED])
+    for (const propagateExitStatus of [false, true])
+      it.each([WALKOVER, DEFAULTED, DOUBLE_WALKOVER] as const)(
+        `team line-ups after ${drawType} ${donor} and a swap, then %s with carry ${propagateExitStatus}`,
+        (matchUpStatus) => {
+          const run = (swapFirst: boolean) => {
+            const match = teamSwap(drawType, donor, swapFirst);
+            const receiver = winnerGoesTo(match);
+            const result = announced(match.matchUpId, () =>
+              enter(
+                match,
+                { matchUpStatus, ...(matchUpStatus === DOUBLE_WALKOVER ? {} : { winningSide: 1 }) },
+                { propagateExitStatus },
+              ),
+            );
+            return {
+              result,
+              teams: standing(),
+              played: structuredClone(stored(match.matchUpId)),
+              receiver: structuredClone(stored(receiver.matchUpId)),
+            };
+          };
+          const actual = run(false);
+          const fresh = run(true);
+          expect(fresh.played.sides).toMatchObject([{ drawPosition: 7 }, { drawPosition: 8 }]);
+          expect(fresh.played.sides?.map((s) => s.lineUp?.length)).toStrictEqual([3, 3]);
+          expect(fresh.receiver).not.toHaveProperty('sides');
+          expect(actual).toStrictEqual(fresh);
+        },
+      );

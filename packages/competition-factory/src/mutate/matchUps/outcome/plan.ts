@@ -3226,7 +3226,7 @@ function movedAsPlayers(args: PlanArgs): OutcomePlan | undefined {
   const { view, drawDefinition, route, write } = args;
   if (!view.isTeam || view.line || view.group || view.draw.tallied || !drawDefinition || !write) return;
   const { rebuild, landing } = args;
-  const individual = (after: OutcomeView): OutcomeView => ({ ...after, isTeam: false });
+  const individual = (after: OutcomeView): OutcomeView => ({ ...after, isTeam: false, teamAsPlayers: true });
   const next: PlanArgs = {
     ...args,
     view: individual(view),
