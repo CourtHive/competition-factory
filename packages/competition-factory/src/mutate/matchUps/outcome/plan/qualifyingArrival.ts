@@ -1,11 +1,20 @@
-import { SINGLE_EXITS } from './planShared';
+import { linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import { REMOVE_DIRECTED, SINGLE_EXITS } from './planShared';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isDoubleExit } from '@Validators/isExit';
 import { randomMember } from '@Tools/arrays';
 
 // constants and types
-import { COMPLETED, TO_BE_PLAYED, IN_PROGRESS, NOT_PLAYED, AWAITING_RESULT } from '@Constants/matchUpStatusConstants';
+import {
+  ABANDONED,
+  CANCELLED,
+  COMPLETED,
+  TO_BE_PLAYED,
+  IN_PROGRESS,
+  NOT_PLAYED,
+  AWAITING_RESULT,
+} from '@Constants/matchUpStatusConstants';
 import type { DrawDefinition, PositionAssignment } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
@@ -125,12 +134,13 @@ export function qualifyingArrival(args: PlanArgs): Place | undefined {
   };
 }
 
-/** The one reserved seat a participant holds, in a match still to be played that nobody has gone on from. */
+/** The one reserved seat a participant holds, in a match nobody has gone on from. */
 function qualifierSeat(
   { view, drawDefinition }: PlanArgs,
   round: HydratedMatchUp[],
   seats: PositionAssignment[],
   participantId: string,
+  clearing = false,
 ) {
   const { inContextDrawMatchUps } = view;
   const [assigned, ...others] = seats.filter((s) => s.participantId === participantId);
@@ -139,11 +149,24 @@ function qualifierSeat(
   const [match, ...rest] = round.filter((m) =>
     m.sides?.some((s) => s.participantId === participantId && s.drawPosition === drawPosition),
   );
-  if (!match || rest.length || match.matchUpStatus !== TO_BE_PLAYED || match.winningSide) return;
+  if (!match || rest.length || match.winningSide) return;
+  // Only a clear can take a qualifier out of a called-off match. It
+  // leaves the call-off in place. A team projection without its lines
+  // cannot tell whether the teams have already played.
+  const calledOff = match.matchUpStatus === ABANDONED || match.matchUpStatus === CANCELLED;
+  if (calledOff) {
+    if (!clearing) return;
+    if ((view.teamsAsPlayers && !match.tieMatchUps?.length) || linesInPlay(match.tieMatchUps)) return;
+  } else if (match.matchUpStatus !== TO_BE_PLAYED) return;
   const { structureId, matchUpId } = match;
+  // The unplayed lines of this same dual share the position. They are not another meeting.
   if (
     inContextDrawMatchUps.some(
-      (m) => m.structureId === structureId && m.matchUpId !== matchUpId && m.drawPositions?.includes(drawPosition),
+      (m) =>
+        m.structureId === structureId &&
+        m.matchUpId !== matchUpId &&
+        !(calledOff && m.matchUpTieId === matchUpId) &&
+        m.drawPositions?.includes(drawPosition),
     )
   )
     return;
@@ -183,7 +206,8 @@ function qualifyingDeparture(
   // Without automatic replacement the first winner can still hold the only place.
   // Release that seat like a manual placement. Only the current winner counts as removed.
   const auto = !doubled && view.draw.autoRemovesQualifiers && participantId === winner;
-  const seat = qualifierSeat(args, round, seats, participantId);
+  const clearingWinner = participantId === winner && args.route === REMOVE_DIRECTED;
+  const seat = qualifierSeat(args, round, seats, participantId, clearingWinner);
   if (!seat) return;
   const { structureId, matchUpId } = seat;
   const ops: OutcomeOp[] = [
