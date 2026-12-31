@@ -88,6 +88,7 @@ import {
   propagatesSingleExit,
   isSettleWrite,
   indexed,
+  teamWaits,
   loserByeArrival,
   heldByeLoser,
   reentersWinner,
@@ -1707,6 +1708,39 @@ export function planOutcome(args: PlanArgs): OutcomePlan {
   return plan;
 }
 
+// A call-off prepared the sides with one team missing. Seat the second
+// team after its placement and line-up writes, whether a line or a team
+// result sent it. The outer projection includes any preceding withdrawal.
+function seatCalledOffWinner(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
+  const { view, direction } = args.dual ?? args;
+  const winner = direction?.winner;
+  if (!view.isTeam || !winner || !plan.ops || plan.recordedResult) return plan;
+  const { matchUpId } = winner;
+  const waiting = indexed(view, matchUpId);
+  if (
+    !waiting?.structureId ||
+    waiting.structureId !== view.targets.source.structureId ||
+    (waiting.matchUpStatus !== CANCELLED && waiting.matchUpStatus !== ABANDONED) ||
+    !teamWaits(waiting)
+  )
+    return plan;
+  // Only its seat and line-up determine the receiver's sides. Folding
+  // a result here would also need a clock that a direct call has not read.
+  const seat = plan.ops.filter(
+    (op) => (op.op === 'setMatchUpDrawPositions' || op.op === 'setSideLineUp') && op.matchUpId === matchUpId,
+  );
+  if (!seat.some((op) => op.op === 'setMatchUpDrawPositions')) return plan;
+  const after = args.project?.(seat);
+  const arrived = after?.inContextDrawMatchUps.find((m) => m.matchUpId === matchUpId);
+  if (!after || !arrived) return { abstain: 'team' };
+  const sides = carriedByeDualSides(after.drawDefinition, arrived);
+  if (!sides) return plan;
+  return {
+    ...plan,
+    ops: [...plan.ops, { op: 'setSideLineUp', announcedAs: 'ensureSidLineUps', matchUpId, sides, quiet: true }],
+  };
+}
+
 /** A team keeps its line-up in each match it is still in, though its place there was taken back and given again. */
 function keepsLineUps(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const { drawDefinition } = args;
@@ -1822,7 +1856,7 @@ function planResult(args: PlanArgs): OutcomePlan {
   const ordered = plan.ops ? { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) } : plan;
   const done = wholeCarry(args, ordered);
   const resumed = done.ops && !done.recordedResult ? { ...done, ops: decidedAfterWithdrawal(args, done.ops) } : done;
-  const kept = keepsLineUps(args, resumed);
+  const kept = seatCalledOffWinner(args, keepsLineUps(args, resumed));
   return releasedTeamResult(args, kept) ?? withPlayedExits(args, kept);
 }
 
@@ -4065,24 +4099,6 @@ function decidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Draw
     });
   }
   ops.push(...settled);
-  // The call-off prepared the sides while one team was missing. Seat
-  // the arriving team as if the director had called it off afterwards.
-  const next = dual.direction?.winner?.matchUpId;
-  const waiting = indexed(dual.view, next);
-  if (placement >= 0 && waiting && (waiting.matchUpStatus === CANCELLED || waiting.matchUpStatus === ABANDONED)) {
-    const after = args.project?.(ops);
-    const arrived = after?.inContextDrawMatchUps.find((m) => m.matchUpId === next);
-    if (!after || !arrived) return { abstain: 'team' };
-    const sides = carriedByeDualSides(after.drawDefinition, arrived);
-    if (sides)
-      ops.push({
-        op: 'setSideLineUp',
-        announcedAs: 'ensureSidLineUps',
-        sides,
-        matchUpId: arrived.matchUpId,
-        quiet: true,
-      });
-  }
   const lineId = request.matchUpId as string;
   return {
     ops: [...scheduleOps(args, lineId), ...lineResultOps(request, write, lineId), ...ops],
