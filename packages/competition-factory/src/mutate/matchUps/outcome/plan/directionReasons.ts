@@ -96,10 +96,10 @@ export function localUnplayedSet({ view, request, route, write, step }: LocalCal
       (view.existing.matchUpStatus === TO_BE_PLAYED || view.existing.matchUpStatus === NOT_PLAYED)
     );
   }
-  // Removing a result beside an exit can rewrite the other match's
-  // receipts. A direct team result can also change the group tally.
-  if (view.targets.winner?.carriesExit || view.targets.loserMatchUpCarriesExit) return false;
-  return !((view.isTeam || view.teamsAsPlayers) && (view.existing.winningSide || view.draw.tallied));
+  // A direct dual can change the line receipts even without a winner.
+  // Removing a result beside an exit can rewrite the other match's receipts.
+  if (view.isTeam || view.teamsAsPlayers) return false;
+  return !view.targets.winner?.carriesExit && !view.targets.loserMatchUpCarriesExit;
 }
 
 export function localReason(args: LocalCall): AbstainReason | undefined {

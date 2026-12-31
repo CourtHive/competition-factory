@@ -24,7 +24,15 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { DOUBLE_WALKOVER, NOT_PLAYED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { EXIT_SCORE_LINES } from '@Query/matchUps/exitScoreLines';
+import {
+  ABANDONED,
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_WALKOVER,
+  NOT_PLAYED,
+  TO_BE_PLAYED,
+} from '@Constants/matchUpStatusConstants';
 import {
   MODIFY_POSITION_ASSIGNMENTS,
   MODIFY_DRAW_DEFINITION,
@@ -33,7 +41,7 @@ import {
 } from '@Constants/topicConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import { TALLY } from '@Constants/extensionConstants';
-import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
+import { FEED_IN_CHAMPIONSHIP, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 const clear: MatchUpOutcome = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] } };
@@ -46,14 +54,19 @@ afterEach(() => {
 });
 
 function apply(matchUpId: string, outcome: MatchUpOutcome) {
-  const prepared = structuredClone(storedRecord());
   const rec = vi.spyOn(recording, 'recordWholeCall').mockClear();
   const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+  const call = submit(matchUpId, outcome);
+  expect(rec).not.toHaveBeenCalled();
+  expect(old).not.toHaveBeenCalled();
+  return call;
+}
+
+function submit(matchUpId: string, outcome: MatchUpOutcome) {
+  const prepared = structuredClone(storedRecord());
   const call = playCall({ prepared, params: { drawId, matchUpId, outcome } });
   expect(call.result.success).toBe(true);
   assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
-  expect(rec).not.toHaveBeenCalled();
-  expect(old).not.toHaveBeenCalled();
   return call;
 }
 
@@ -110,7 +123,9 @@ it.each(['dual', 'line'])('sets NOT_PLAYED on a team %s and clears it again', (k
   const raw = snapshot();
   const { id, dualId } = start();
   const score = { sets: [{ setNumber: 1, side1Score: 3, side2Score: 1 }] };
-  const { result, notices } = apply(id, { matchUpStatus: NOT_PLAYED, score });
+  // Direct dual results can also change the line receipts.
+  const write = kind === 'line' ? apply : submit;
+  const { result, notices } = write(id, { matchUpStatus: NOT_PLAYED, score });
   expect(result).toStrictEqual({ success: true, connectedStructures: undefined });
   expect(notices.map((item) => item.split(' ')[0])).toStrictEqual([
     MODIFY_DRAW_DEFINITION,
@@ -178,10 +193,8 @@ const discarded: MatchUpOutcome = {
 };
 
 function submitDiscarded(matchUpId: string) {
-  const prepared = structuredClone(storedRecord());
-  const call = playCall({ prepared, params: { drawId, matchUpId, outcome: discarded } });
+  const call = submit(matchUpId, discarded);
   expect(call.result).toStrictEqual({ success: true, connectedStructures: undefined });
-  assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
   expect(stored(matchUpId).matchUpStatus).toBe(NOT_PLAYED);
   expect(stored(matchUpId).score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
   return call.notices;
@@ -258,4 +271,71 @@ it('announces the group tally after a direct team correction discards the games'
   const notices = submitDiscarded(dual.matchUpId);
   expect(games()).toStrictEqual([]);
   expect(notices.some((item) => item.startsWith(MODIFY_POSITION_ASSIGNMENTS + ' '))).toBe(true);
+});
+
+it('keeps the empty line receipt when score text replaces an abandoned dual', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  generateTeams({ drawSize: 4 });
+  const dual = at('Main', 1);
+  const { matchUpId } = dual;
+  enter(dual, {
+    matchUpStatus: ABANDONED,
+    score: { sets: [{ setNumber: 1, side1Score: 6, side2Score: 1, winningSide: 1 }] },
+  });
+  enter(defined(lines(dual)[0]), discarded);
+  const { result, notices } = submit(matchUpId, {
+    matchUpStatus: NOT_PLAYED,
+    score: { scoreStringSide1: '3-1', scoreStringSide2: '1-3' },
+  });
+  expect(result).toStrictEqual({ success: true, connectedStructures: undefined });
+  const receipt = { name: EXIT_SCORE_LINES, value: { lineIds: [] } };
+  expect(stored(matchUpId)).toMatchObject({ extensions: [receipt] });
+  expect(notices.map((item) => item.split(' ')[0])).toStrictEqual([
+    MODIFY_DRAW_DEFINITION,
+    MODIFY_MATCHUP,
+    UPDATE_INCONTEXT_MATCHUP,
+  ]);
+  const { matchUp } = JSON.parse(defined(notices[1]).slice(MODIFY_MATCHUP.length + 1));
+  const { inContextMatchUp } = JSON.parse(defined(notices[2]).slice(UPDATE_INCONTEXT_MATCHUP.length + 1));
+  expect(matchUp.matchUpId).toBe(matchUpId);
+  expect(matchUp.extensions).toContainEqual(receipt);
+  expect(inContextMatchUp).toMatchObject({ matchUpId, _exitScoreLines: receipt.value });
+});
+
+it('reopens the defaulted next match when NOT_PLAYED is entered again on a dual', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  const tieFormat = { collectionDefinitions: [{ ...singles, matchUpValue: 1 }], winCriteria: { valueGoal: 2 } };
+  const start = () => generate({ drawType: FEED_IN_CHAMPIONSHIP, drawSize: 4, eventType: TEAM, tieFormat });
+  start();
+  const dual = at('Main', 1);
+  const next = at('Main', 2).matchUpId;
+  const first = { setNumber: 1, side1Score: 6, side2Score: 1, winningSide: 1 };
+  enter(dual, { matchUpStatus: COMPLETED, winningSide: 2 }, { disableAutoCalc: true });
+  enter(at('Main', 2), { ...discarded, matchUpStatus: DEFAULTED }, { propagateExitStatus: true });
+  enter(dual, { matchUpStatus: NOT_PLAYED, score: { sets: [first] } });
+  expect(stored(next).matchUpStatus).toBe(DEFAULTED);
+  expect(Object.keys(defined(stored(next).sideExitProvenance))).toHaveLength(1);
+  expect(stored(next).schedule?.scoredTime).toBeDefined();
+  const again: MatchUpOutcome = {
+    matchUpStatus: NOT_PLAYED,
+    score: { sets: [first, { ...first, setNumber: 2, side2Score: 2 }] },
+  };
+  const { result, notices } = submit(dual.matchUpId, again);
+  expect(result).toStrictEqual({ success: true, connectedStructures: undefined });
+  expect(stored(next).matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(stored(next)).not.toHaveProperty('sideExitProvenance');
+  expect(stored(next)).not.toHaveProperty('schedule.scoredTime');
+  expect(notices.map((item) => item.split(' ')[0])).toStrictEqual([
+    MODIFY_DRAW_DEFINITION,
+    MODIFY_MATCHUP,
+    MODIFY_MATCHUP,
+    UPDATE_INCONTEXT_MATCHUP,
+  ]);
+  const corrected = standing();
+  submit(dual.matchUpId, clear);
+  const cleared = standing();
+  start();
+  expect(standing()).toStrictEqual(cleared);
+  enter(at('Main', 1), again, { disableAutoCalc: true });
+  expect(standing()).toStrictEqual(corrected);
 });
