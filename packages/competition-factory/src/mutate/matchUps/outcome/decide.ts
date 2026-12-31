@@ -253,7 +253,10 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   // the working view after the plan (§ 3.2), folded before anything is written to the stored objects it reads
   if (refusedBeforeRecording) return { refused: refusedBeforeRecording };
   const folded = allowed.ops ? finalizePlan({ args, view, ops: allowed.ops }) : undefined;
-  if (folded && 'stranded' in folded) return { refused: toResult(heldTeams(effective, view, folded.stranded), args) };
+  if (folded && 'stranded' in folded) {
+    const held = heldTeams(effective, view, folded.stranded);
+    return { refused: toResult(standingTeamRefusal(args, view, held), args) };
+  }
   if (folded && 'held' in folded) {
     const blocked = { ...view, correctionKindBlockedBy: folded.held };
     return { refused: toResult(blockedCorrection(effective, blocked), args) };
@@ -272,6 +275,15 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   // Keep an exact phase program when available. Other native plans can use one
   // captured instant, just as they do inside an engine call.
   return { outcome, phases: phases && replayableEffectScope(args, phases) ? phases : undefined, route, refusedOnCopy };
+}
+
+// A played line on the other path still holds the teams. A refused change
+// releases no called-off lines, so the original downstream refusal takes precedence.
+function standingTeamRefusal(args: BuildViewArgs, view: OutcomeView, held: Refusal) {
+  if (!view.isTeam || view.activeDownstream || !view.inContextDrawMatchUps?.some(onlyUnassignedCallOffs)) return held;
+  const standing = buildOutcomeView(args, { keepCalledOffLines: true });
+  const prior = standing.activeDownstream && refuseOutcome(args.request, standing);
+  return prior && prior.row === held.row ? prior : held;
 }
 
 function unresolvedFeed(args: BuildViewArgs, view: OutcomeView, route: Route | undefined, request: OutcomeRequest) {

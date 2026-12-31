@@ -375,9 +375,12 @@ export function emptiedLineOps(
       if (!current || !teamsBefore.get(matchUpId)?.teams.some((team) => !current.teams.includes(team))) continue;
       // A replacement fills the seat in the same call. No line belongs to the new team.
       if (current.teams.length === 2) departed.push(current.dual);
-      if (current.dual.matchUpStatus !== IN_PROGRESS || current.dual.winningSide) continue;
+      const { matchUpStatus, winningSide } = current.dual;
+      if (winningSide || (matchUpStatus !== IN_PROGRESS && matchUpStatus !== TO_BE_PLAYED)) continue;
       const { structure } = findStructure({ structureId, drawDefinition });
       const inherited = inheritsTieFormat({ drawDefinition, structure, event, matchUp: current.dual });
+      // A feeder can already have removed the tally but left the format copied from the event.
+      if (matchUpStatus === TO_BE_PLAYED && !inherited) continue;
       tallies.push(
         {
           op: 'setMatchUpResult',

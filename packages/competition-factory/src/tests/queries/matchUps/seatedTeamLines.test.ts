@@ -1,6 +1,6 @@
 import { expectRestored, frozenInstant, snapshot, stored } from '@Tests/mutations/outcome/clearRecord';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { aggregate, drawId, manualScoring, partial, start, teams, walkover } from './teamOfferWalk';
+import { aggregate, drawId, level, manualScoring, partial, start, teams, tieFormat, walkover } from './teamOfferWalk';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
@@ -10,16 +10,19 @@ import {
   ABANDONED,
   CANCELLED,
   DEFAULTED,
+  DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
+  RETIRED,
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
 import {
+  CANNOT_CHANGE_WINNING_SIDE,
   INCOMPATIBLE_MATCHUP_STATUS,
   MISSING_ASSIGNMENTS,
   RESULTS_DOWNSTREAM,
 } from '@Constants/errorConditionConstants';
-import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { COMPASS, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
@@ -198,3 +201,68 @@ for (const matchUpStatus of [CANCELLED, ABANDONED] as const) {
     },
   );
 }
+
+it.each([4, 3])('changes a feeder two rounds above an unassigned called-off line, opening match %i', (position) => {
+  const changed = { matchUpStatus: WALKOVER, winningSide: 2 } as const;
+  const both = { matchUpStatus: DOUBLE_WALKOVER } as const;
+  const finish = (replace: boolean) => {
+    start(SINGLE_ELIMINATION, { size: 8 });
+    const at = (round: number, place: number) =>
+      defined(teams().find((m) => m.roundNumber === round && m.roundPosition === place));
+    enter(at(1, 1), walkover);
+    enter(at(1, 2), walkover);
+    enter(at(2, 1), walkover);
+    enter(at(1, 3), !replace && position === 3 ? changed : walkover);
+    enter(at(1, 4), !replace && position === 4 ? changed : both);
+    const final = at(3, 1);
+    const line = defined(final.tieMatchUps?.[0]);
+    if (replace) {
+      enter(line, { matchUpStatus: ABANDONED });
+      expect(stored(line.matchUpId).matchUpStatus).toBe(ABANDONED);
+      enter(at(1, position), changed);
+    }
+    expect(stored(line.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(stored(final.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+    return snapshot().record;
+  };
+  expect(finish(true)).toStrictEqual(finish(false));
+});
+
+it('a called-off line on one path does not change the refusal held by a played line on the other', () => {
+  const format = {
+    ...tieFormat,
+    collectionDefinitions: [{ ...tieFormat.collectionDefinitions[0], matchUpCount: 2 }, level.collectionDefinitions[1]],
+  };
+  start(COMPASS, { size: 8, participantsCount: 7, seed: 93, carry: true, format });
+  const at = (name: string, round: number, position: number) =>
+    defined(teams().find((m) => m.structureName === name && m.roundNumber === round && m.roundPosition === position));
+  manualScoring(at('East', 1, 4));
+  manualScoring(at('East', 2, 2));
+  manualScoring(at('West', 1, 1));
+  enter(at('East', 1, 2), walkover);
+  const feeder = at('East', 1, 3);
+  enter(feeder, {
+    matchUpStatus: RETIRED,
+    winningSide: 2,
+    score: { sets: [{ setNumber: 1, side1Score: 1, side2Score: 0 }], scoreStringSide1: '1-0', scoreStringSide2: '0-1' },
+  });
+  enter(at('East', 1, 4), { matchUpStatus: DOUBLE_WALKOVER });
+  enter(at('East', 2, 1), { matchUpStatus: RETIRED, winningSide: 1 });
+  enter(defined(at('West', 2, 1).tieMatchUps?.[0]), { matchUpStatus: DOUBLE_DEFAULT });
+  enter(defined(at('East', 3, 1).tieMatchUps?.[1]), { matchUpStatus: ABANDONED });
+  const before = structuredClone(storedRecord());
+  const listener = vi.fn();
+  deleteNotices();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: listener } });
+  const result = engine.setMatchUpStatus({
+    drawId,
+    matchUpId: feeder.matchUpId,
+    outcome: { matchUpStatus: DEFAULTED, winningSide: 1 },
+    propagateExitStatus: false,
+  });
+  expect(listener).not.toHaveBeenCalled();
+  expect(storedRecord()).toStrictEqual(before);
+  expect(result.error).toStrictEqual(CANNOT_CHANGE_WINNING_SIDE);
+  expect(result.stack).toStrictEqual(['setMatchUpStatus']);
+  expect(result.context).toStrictEqual({ winningSide: 1, matchUp: stored(feeder.matchUpId) });
+});

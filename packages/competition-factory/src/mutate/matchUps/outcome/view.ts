@@ -1868,8 +1868,9 @@ function downstreamTargets(
   { request, clearingDirection }: BuildViewArgs,
   { matchUpStatus, winningSide, tieMatchUps }: MatchUp,
   walked: Parameters<typeof getTargetsDownstream>[0],
+  keepCalledOffLines: boolean,
 ) {
-  const call = { ...walked, releasesUnassignedLines: !isDoubleExit(request.matchUpStatus) };
+  const call = { ...walked, releasesUnassignedLines: !keepCalledOffLines && !isDoubleExit(request.matchUpStatus) };
   const asked = getTargetsDownstream({ ...call, clearing: clearingDirection || isClearOutcome(request) });
   const own = walked.matchUpId === request.matchUpId;
   const decided = own && !!winningSide && !!request.winningSide;
@@ -1889,7 +1890,10 @@ function positionRequirement(submitted: boolean, check: Parameters<typeof positi
   return submitted && !positionsReadyForResult(check) ? { positionsIncomplete: true } : undefined;
 }
 
-export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}): OutcomeView {
+export function buildOutcomeView(
+  args: BuildViewArgs,
+  { submitted = false, keepCalledOffLines = false } = {},
+): OutcomeView {
   const { tournamentRecord, drawDefinition, event, request, policyDefinitions } = args;
   const empty: OutcomeView = {
     hasDrawDefinition: !!drawDefinition,
@@ -1978,11 +1982,12 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
       : undefined;
 
   // a malformed round link, the matchUp's own or downstream, is an error in v1: § 2 row 21
-  const targets = downstreamTargets(args, matchUp, {
-    matchUpId: matchUpTieId || request.matchUpId,
-    inContextDrawMatchUps,
-    drawDefinition,
-  });
+  const targets = downstreamTargets(
+    args,
+    matchUp,
+    { matchUpId: matchUpTieId || request.matchUpId, inContextDrawMatchUps, drawDefinition },
+    keepCalledOffLines,
+  );
   const targetData = targets.targetData;
   const qualifying = qualifyingTarget(structure, inContextMatchUp, targetData?.targetLinks?.winnerTargetLink);
   const drawView = {
