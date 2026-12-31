@@ -127,18 +127,18 @@ function pendingKey(
   const matches = view.inContextDrawMatchUps;
   if (!matches) return;
   if (takeover) return view.retainedReceiptKey?.(match, side);
-  return view.isTeam || waitsForOtherLoser(view, request)
-    ? dualReceiptKey(matches, match.matchUpId, side, player)
+  return view.isTeam || view.participants.awaitsLoser || waitsForOtherLoser(view, request)
+    ? loserReceiptKey(matches, match.matchUpId, side, player)
     : recordedExitReceiptKey(matches, match.matchUpId, side);
 }
 
-// Two losers can feed the same dual. Only the team already there can own the exit.
+// Two losers can feed the same match. Only the one already there can own the exit.
 // The order of matches in the structural index does not identify its feeder.
-function dualReceiptKey(matches: HydratedMatchUp[], id: string, side: number, team: string) {
+function loserReceiptKey(matches: HydratedMatchUp[], id: string, side: number, player: string) {
   const feeders = matches.filter((m) => m.loserMatchUpId === id);
   if (feeders.length < 2) return recordedExitReceiptKey(matches, id, side);
   const delivered = feeders.filter(
-    (m) => m.winningSide && m.sides?.some((s) => s.sideNumber !== m.winningSide && s.participantId === team),
+    (m) => m.winningSide && m.sides?.some((s) => s.sideNumber !== m.winningSide && s.participantId === player),
   );
   const source = delivered.length === 1 ? delivered[0] : undefined;
   return source?.structureId ? feederReceiptKey('loser', source.structureId, source.matchUpId) : undefined;

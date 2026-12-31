@@ -1,3 +1,4 @@
+import { exitToAwaitedLoser } from '@Query/matchUp/exitToAwaitedLoser';
 import { tallyAfterTeamClear, winnerFromLines } from '@Query/matchUp/lineClearBlocked';
 import { teamDecisionStands } from '@Query/matchUps/exitScoreLines';
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
@@ -2132,11 +2133,11 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
     participants: {
       required: !!required,
       count,
-      exitAwardable: exitAwardable({
+      ...pendingAward(draw, request, count, {
+        matchUp,
+        inContextMatchUp,
         positionAssignments: allAssignments,
         winningSide: request.winningSide,
-        inContextMatchUp,
-        matchUp,
       }),
       requireForScoring,
       ...positionRequirement(submitted, {
@@ -2764,4 +2765,21 @@ function decisionIndex(drawDefinition: DrawDefinition, matchUpsMap: MatchUpsMap,
       }
     : matchUpsMap;
   return { inContextDrawMatchUps, storesEdges, storedView, derived, goesTo };
+}
+
+function pendingAward(
+  draw: DrawContext,
+  request: OutcomeRequest,
+  count: number,
+  seat: Parameters<typeof exitAwardable>[0],
+) {
+  if (exitAwardable(seat)) return { exitAwardable: true };
+  if (count !== 1 || (request.matchUpStatus !== WALKOVER && request.matchUpStatus !== DEFAULTED))
+    return { exitAwardable: false };
+  const awaitsLoser = exitToAwaitedLoser({
+    ...seat,
+    drawDefinition: draw.drawDefinition,
+    inContextDrawMatchUps: draw.inContextDrawMatchUps,
+  });
+  return awaitsLoser ? { exitAwardable: true, awaitsLoser } : { exitAwardable: false };
 }

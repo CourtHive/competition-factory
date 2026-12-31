@@ -146,6 +146,8 @@ export type OutcomeView = {
     count: number;
     /** an exit with one participant may be recorded against the empty side, pending its arrival (§ 2.1) */
     exitAwardable: boolean;
+    /** A live loser link feeds the numbered seat awarded this pending exit. */
+    awaitsLoser?: boolean;
     requireForScoring: boolean;
     positionsIncomplete?: boolean;
   };

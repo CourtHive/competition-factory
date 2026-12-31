@@ -597,6 +597,8 @@ match.
   `exitingParticipantId`, `exitingSideNumber` and the `matchUpStatuses` offered, and its
   `outcome.winningSide` already awards the EMPTY side; supply `outcome.matchUpStatus` (and optionally
   a reason in `sideStatusCodes`, keyed by the exiting side) and call `setMatchUpStatus`. Whoever later arrives takes the walkover and advances.
+  This includes a numbered position waiting for the loser of another match. For example, if one player
+  has reached the consolation and withdraws, the next player sent to that match takes the walkover.
 
 Offered exactly where the engine accepts it, and independent of `propagateExitStatus`, which decides only
 whether the exit is carried into the loser's next matchUp. Not offered on an AD_HOC matchUp (its sides

@@ -1,0 +1,171 @@
+import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
+import {
+  attempt,
+  at,
+  byId,
+  clear,
+  drawId,
+  enter,
+  generate,
+  loserGoesTo,
+  played,
+  players,
+  winnerGoesTo,
+} from './ruleExamples/standingDraw';
+import { frozenInstant, snapshot, stored } from './clearRecord';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { defined } from '@Tests/helpers/defined';
+import engine from '@Engines/syncEngine';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { SINGLES, DOUBLES } from '@Constants/eventConstants';
+import { EXIT } from '@Constants/matchUpActionConstants';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
+
+afterEach(() => {
+  setSubscriptions({ subscriptions: {} });
+  engine.reset();
+  vi.useRealTimers();
+});
+
+function offer(matchUpId: string) {
+  const result = engine.matchUpActions({ drawId, matchUpId });
+  expect(result.error).toBeUndefined();
+  return result.validActions?.find((action) => action.type === EXIT);
+}
+
+function announced(id: string, send: () => ReturnType<typeof attempt>) {
+  const listener = vi.fn();
+  deleteNotices();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: listener } });
+  const result = send();
+  setSubscriptions({ subscriptions: {} });
+  expect(result.error, JSON.stringify(result)).toBeUndefined();
+  expect(result).toMatchObject({ success: true, stack: ['setMatchUpStatus'] });
+  const ids = listener.mock.calls.flatMap(([batch]) => batch).map(({ matchUp }) => matchUp.matchUpId);
+  expect(ids).toContain(id);
+  return ids;
+}
+
+const profiles = [FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION].flatMap((drawType) =>
+  [SINGLES, DOUBLES].flatMap((eventType) => [1, 2].map((first) => ({ drawType, eventType, first }))),
+);
+for (const matchUpStatus of [WALKOVER, DEFAULTED] as const)
+  it.each(profiles)(
+    matchUpStatus + ' for an awaited loser, $drawType $eventType, feeder $first first',
+    ({ drawType, eventType, first }) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(frozenInstant));
+      generate({ drawType, eventType });
+      const source = at('Main', 1, first);
+      const other = at('Main', 1, 3 - first);
+      enter(source, played(1));
+      const target = loserGoesTo(source);
+      const { matchUpId } = target;
+      expect(loserGoesTo(other).matchUpId).toBe(matchUpId);
+      const positions = players(target);
+      const winningSide = 1 + positions.findIndex((id) => !id);
+      expect(positions.filter(Boolean)).toHaveLength(1);
+      const outcome = { matchUpStatus, winningSide };
+      const before = structuredClone(storedRecord());
+      const pending = offer(matchUpId);
+      announced(matchUpId, () => attempt(target, outcome));
+      expect(pending).toMatchObject({
+        payload: { outcome: { winningSide }, matchUpStatuses: expect.arrayContaining([matchUpStatus]) },
+      });
+      const receipt = {
+        [feederReceiptKey('loser', defined(source.structureId), source.matchUpId)]: {
+          matchUpStatus,
+          previousMatchUpStatus: matchUpStatus,
+          sourceMatchUpId: matchUpId,
+        },
+      };
+      expect(stored(matchUpId).sideExitProvenance).toStrictEqual(receipt);
+      expect(stored(matchUpId).matchUpStatus).toBe(matchUpStatus);
+      expect(stored(matchUpId)).not.toHaveProperty('winningSide');
+      expect(players(byId(matchUpId))).toStrictEqual(positions);
+      expect(players(winnerGoesTo(target)).filter(Boolean)).toHaveLength(0);
+      const waiting = structuredClone(storedRecord());
+      announced(matchUpId, () => attempt(target, clear));
+      expect(stored(matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+      expect(stored(matchUpId)).not.toHaveProperty('score');
+      expect(stored(matchUpId)).not.toHaveProperty('sideExitProvenance');
+      expect(offer(matchUpId)).toBeDefined();
+      expect(engine.setState(waiting).success).toBe(true);
+      const changes = announced(other.matchUpId, () => attempt(other, played(1)));
+      expect(changes).toContain(matchUpId);
+      const arrived = players(other)[1];
+      expect(players(winnerGoesTo(target))).toContain(arrived);
+      expect(stored(matchUpId)).toMatchObject({ matchUpStatus, winningSide });
+      const settled = snapshot();
+      expect(stored(matchUpId).sideExitProvenance).toStrictEqual(receipt);
+      generate({ drawType, eventType });
+      enter(at('Main', 1, first), played(1));
+      enter(loserGoesTo(at('Main', 1, first)), outcome);
+      enter(at('Main', 1, 3 - first), played(1));
+      expect(settled.record).toStrictEqual(snapshot().record);
+      expect(engine.setState(before).success).toBe(true);
+      enter(other, played(1));
+      enter(target, outcome);
+      // An award entered while waiting records its origin. The same award
+      // entered last needs no receipt. Everything else must agree.
+      expect(stored(matchUpId)).not.toHaveProperty('sideExitProvenance');
+      const early = defined(settled.entities.get('match ' + matchUpId)).content;
+      if ('sideExitProvenance' in early) delete early.sideExitProvenance;
+      expect(settled.record).toStrictEqual(snapshot().record);
+    },
+  );
+
+it('does not offer or award a walkover to a vacant position with no feeder', () => {
+  generate({ drawType: FIRST_MATCH_LOSER_CONSOLATION });
+  enter(at('Main', 1, 1), played(1));
+  const target = loserGoesTo(at('Main', 1, 1));
+  const record = structuredClone(storedRecord());
+  const draw = defined(record.events?.[0].drawDefinitions?.[0]);
+  draw.links = [];
+  expect(engine.setState(record).success).toBe(true);
+  const before = structuredClone(storedRecord());
+  expect(offer(target.matchUpId)).toBeUndefined();
+  const listener = vi.fn();
+  deleteNotices();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: listener } });
+  const result = attempt(target, { matchUpStatus: WALKOVER, winningSide: 2 });
+  expect(result.error).toStrictEqual(INVALID_MATCHUP_STATUS);
+  expect(storedRecord()).toStrictEqual(before);
+  expect(listener).not.toHaveBeenCalled();
+});
+
+it.each([WALKOVER, DEFAULTED] as const)(
+  'also keeps a pending %s receipt in a match fed by winners',
+  (matchUpStatus) => {
+    generate({ drawType: FIRST_ROUND_LOSER_CONSOLATION });
+    const source = at('Main', 1, 1);
+    enter(source, played(1));
+    const target = winnerGoesTo(source);
+    const id = target.matchUpId;
+    const before = structuredClone(storedRecord());
+    const other = at('Main', 1, 2);
+    const outcome = { matchUpStatus, winningSide: 2 };
+    enter(target, outcome);
+    const receipt = {
+      [feederReceiptKey('winner', defined(source.structureId), source.matchUpId)]: {
+        matchUpStatus,
+        previousMatchUpStatus: matchUpStatus,
+        sourceMatchUpId: id,
+      },
+    };
+    expect(stored(id).sideExitProvenance).toStrictEqual(receipt);
+    enter(other, played(1));
+    expect(stored(id)).toMatchObject(outcome);
+    expect(stored(id).sideExitProvenance).toStrictEqual(receipt);
+    expect(engine.setState(before).success).toBe(true);
+    enter(other, played(1));
+    enter(target, outcome);
+    expect(stored(id)).toMatchObject(outcome);
+    expect(stored(id)).not.toHaveProperty('sideExitProvenance');
+  },
+);
