@@ -1,3 +1,5 @@
+import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import {
   attempt,
@@ -28,7 +30,14 @@ import {
   FIRST_MATCH_LOSER_CONSOLATION,
   FIRST_ROUND_LOSER_CONSOLATION,
 } from '@Constants/drawDefinitionConstants';
-import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import {
   CANNOT_CHANGE_WINNING_SIDE,
   INCOMPATIBLE_MATCHUP_STATUS,
@@ -40,6 +49,7 @@ import { EXIT } from '@Constants/matchUpActionConstants';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
   engine.reset();
   vi.useRealTimers();
@@ -252,43 +262,65 @@ for (const awardTo of [winnerGoesTo, loserGoesTo]) {
   );
 }
 
-for (const drawType of [COMPASS, OLYMPIC, PLAYOFF])
-  for (const eventType of [SINGLES, DOUBLES])
-    it.each([WALKOVER, DEFAULTED] as const)(
-      drawType + ' ' + eventType + ' restores a pending %s when a feeder clear leaves a seat passing through BYEs',
-      (matchUpStatus) => {
-        vi.useFakeTimers({ toFake: ['Date'] });
-        vi.setSystemTime(new Date(frozenInstant));
-        const start = () => {
-          generate({ drawType, drawSize: 16, participantsCount: 13, eventType });
-          const first = defined(
-            matches().find((m) => m.roundNumber === 1 && m.roundPosition === 5 && players(m).every(Boolean)),
-          );
-          const feeder = at(defined(first.structureName), 1, 6);
-          enter(first, played(1));
-          const target = loserGoesTo(first);
-          expect(loserGoesTo(feeder).matchUpId).toBe(target.matchUpId);
-          const winningSide = 1 + players(target).findIndex((p) => !p);
-          enter(target, { matchUpStatus, winningSide });
-          return { id: target.matchUpId, feeder };
-        };
-        const { id, feeder } = start();
-        const receipt = structuredClone(stored(id).sideExitProvenance);
-        expect(receipt).toBeDefined();
-        enter(feeder, { matchUpStatus, winningSide: 1 }, { propagateExitStatus: true });
-        expect(stored(id).matchUpStatus).toBe(matchUpStatus === WALKOVER ? DOUBLE_WALKOVER : DOUBLE_DEFAULT);
-        const meeting = standing();
-        const both = snapshot().record;
-        announced(feeder.matchUpId, () => attempt(feeder, clear));
-        expect(stored(id).matchUpStatus).toBe(matchUpStatus);
-        expect(stored(id).sideExitProvenance).toStrictEqual(receipt);
-        const after = standing();
-        const raw = snapshot().record;
-        const fresh = start();
-        expect(after).toStrictEqual(standing());
-        expect(raw).toStrictEqual(snapshot().record);
-        enter(fresh.feeder, { matchUpStatus, winningSide: 1 }, { propagateExitStatus: true });
-        expect(meeting).toStrictEqual(standing());
-        expect(both).toStrictEqual(snapshot().record);
-      },
-    );
+// A seat can run to the end of the structure or stop at an open match
+// that has further winner and loser links.
+const passages = [
+  { drawSize: 16, participantsCount: 13, doubles: 5, singles: 5, byes: 2 },
+  { drawSize: 32, participantsCount: 27, doubles: 9, singles: 3, byes: 1 },
+  { drawSize: 32, participantsCount: 27, doubles: 7, singles: 13, byes: 2 },
+  { drawSize: 64, participantsCount: 51, doubles: 7, singles: 7, byes: 2 },
+  { drawSize: 64, participantsCount: 50, doubles: 15, singles: 29, byes: 3 },
+  { drawSize: 64, participantsCount: 49, doubles: 15, singles: 29, byes: 4 },
+];
+for (const { drawSize, participantsCount, singles, doubles, byes } of passages)
+  for (const drawType of [COMPASS, OLYMPIC, PLAYOFF])
+    for (const eventType of [SINGLES, DOUBLES])
+      it.each([WALKOVER, DEFAULTED] as const)(
+        `${drawType} ${drawSize}/${participantsCount} ${eventType} restores a pending %s through ${byes} ${byes === 1 ? 'BYE' : 'BYEs'}`,
+        (matchUpStatus) => {
+          vi.useFakeTimers({ toFake: ['Date'] });
+          vi.setSystemTime(new Date(frozenInstant));
+          const start = () => {
+            const position = eventType === DOUBLES ? doubles : singles;
+            generate({ drawType, drawSize, participantsCount, eventType });
+            const first = defined(
+              matches().find((m) => m.roundNumber === 1 && m.roundPosition === position && players(m).every(Boolean)),
+            );
+            const feeder = at(defined(first.structureName), 1, position + 1);
+            enter(first, played(1));
+            const target = loserGoesTo(first);
+            expect(loserGoesTo(feeder).matchUpId).toBe(target.matchUpId);
+            const winningSide = 1 + players(target).findIndex((p) => !p);
+            enter(target, { matchUpStatus, winningSide });
+            return { id: target.matchUpId, feeder };
+          };
+          const { id, feeder } = start();
+          let below = loserGoesTo(byId(id));
+          for (let i = 0; i < byes; i++) {
+            expect(below.matchUpStatus).toBe(BYE);
+            if (i + 1 < byes) below = winnerGoesTo(below);
+          }
+          if (below.winnerMatchUpId) expect(winnerGoesTo(below).matchUpStatus).toBe(TO_BE_PLAYED);
+          const receipt = structuredClone(stored(id).sideExitProvenance);
+          expect(receipt).toBeDefined();
+          enter(feeder, { matchUpStatus, winningSide: 1 }, { propagateExitStatus: true });
+          expect(stored(id).matchUpStatus).toBe(matchUpStatus === WALKOVER ? DOUBLE_WALKOVER : DOUBLE_DEFAULT);
+          const meeting = standing();
+          const both = snapshot().record;
+          const rec = vi.spyOn(recording, 'recordWholeCall');
+          const old = vi.spyOn(writer, 'setMatchUpState');
+          announced(feeder.matchUpId, () => attempt(feeder, clear));
+          expect(rec).not.toHaveBeenCalled();
+          expect(old).not.toHaveBeenCalled();
+          expect(stored(id).matchUpStatus).toBe(matchUpStatus);
+          expect(stored(id).sideExitProvenance).toStrictEqual(receipt);
+          const after = standing();
+          const raw = snapshot().record;
+          const fresh = start();
+          expect(after).toStrictEqual(standing());
+          expect(raw).toStrictEqual(snapshot().record);
+          enter(fresh.feeder, { matchUpStatus, winningSide: 1 }, { propagateExitStatus: true });
+          expect(meeting).toStrictEqual(standing());
+          expect(both).toStrictEqual(snapshot().record);
+        },
+      );
