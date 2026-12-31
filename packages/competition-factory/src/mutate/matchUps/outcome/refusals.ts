@@ -1,3 +1,4 @@
+import { unplayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { decidesLevelTeamMatch } from '@Query/matchUp/resultEligibility';
 import { isDecidedOutsideScore } from '@Scoring/analysis/decidedResult';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
@@ -385,7 +386,9 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
     EXITS.has(matchUpStatus) &&
     !isDoubleExit(matchUpStatus);
 
-  if (participants.requireForScoring && !lineExit) {
+  const unplayedAward = view.line?.teamsSeated && !!winningSide && unplayedLine(request);
+
+  if (participants.requireForScoring && !lineExit && !unplayedAward) {
     const exitWithOne =
       !!matchUpStatus &&
       EXITS.has(matchUpStatus) &&
