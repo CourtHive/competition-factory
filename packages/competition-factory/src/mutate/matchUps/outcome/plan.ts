@@ -1746,7 +1746,7 @@ function seatCalledOffWinner(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   if (!after || !arrived) return { abstain: 'team' };
   const sides =
     reopens && args.drawDefinition
-      ? reopenedWinnerSides(view, args.drawDefinition, waiting, arrived, !!args.dual)
+      ? reopenedWinnerSides(view, args.drawDefinition, waiting, arrived, args.dual ? 'line' : 'dual')
       : carriedByeDualSides(after.drawDefinition, arrived);
   if (sides === undefined) return plan;
   // The new array needs its own settle pass. An earlier change of result
@@ -4505,12 +4505,12 @@ function keptOutSeatOps(view: OutcomeView, seat: { structureId: string; drawPosi
   const { matchUpId } = seat;
   const waiting = indexed(view, matchUpId);
   if (!waiting || !calledOffTeamWaits(waiting)) return ops;
-  // A BYE replaces the call-off. Drop its reason and the sides it
-  // prepared, keeping the line-up chosen for the team that stays.
+  // The BYE replaces the call-off and its code. The waiting team
+  // keeps the line-up it brought or the one the director chose here.
   for (const op of ops) {
     if (op.op === 'setMatchUpBye' && op.matchUpId === matchUpId) op.restoresBye = true;
   }
-  const sides = view.drawDefinition && reopenedWinnerSides(view, view.drawDefinition, waiting, waiting, false);
+  const sides = view.drawDefinition && reopenedWinnerSides(view, view.drawDefinition, waiting, waiting, 'bye');
   if (sides !== undefined)
     ops.push({ op: 'setSideLineUp', announcedAs: 'ensureSidLineUps', matchUpId, sides, quiet: true });
   return ops;

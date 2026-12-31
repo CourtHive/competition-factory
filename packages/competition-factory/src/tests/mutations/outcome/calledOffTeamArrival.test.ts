@@ -310,6 +310,22 @@ it.each(
   },
 );
 
+function namePlayers(id: string, stays: number) {
+  const team = defined(byId(id).sides?.find((s) => s.sideNumber === stays)?.participant);
+  const chosen = defined(team.individualParticipantIds).slice(0, 3).reverse();
+  lines(byId(id)).forEach((line, index) => {
+    const existingParticipantId = defined(line.sides?.find((s) => s.sideNumber === stays)?.participantId);
+    const assigned = engine.replaceTieMatchUpParticipantId({
+      drawId,
+      tieMatchUpId: line.matchUpId,
+      existingParticipantId,
+      newParticipantId: chosen[index],
+    });
+    expect(assigned.success, JSON.stringify(assigned.error)).toBe(true);
+  });
+  expect(lines(byId(id)).map((l) => l.sides?.find((s) => s.sideNumber === stays)?.participantId)).toStrictEqual(chosen);
+}
+
 // Compare the reopened receiver on its own. Clearing a feeder keeps its
 // chosen line-up and manual scoring setting, even without a result.
 const departures = ['team', 'lines', 'manual'].flatMap((via) =>
@@ -333,30 +349,12 @@ it.each(departures)(
       if (via === 'manual') return manualWin(position, winningSide);
       return enter(source, { matchUpStatus: WALKOVER, winningSide });
     };
-    const namePlayers = (id: string) => {
-      if (!named) return;
-      const team = defined(byId(id).sides?.find((s) => s.sideNumber === stays)?.participant);
-      const chosen = defined(team.individualParticipantIds).slice(0, 3).reverse();
-      lines(byId(id)).forEach((line, index) => {
-        const existingParticipantId = defined(line.sides?.find((s) => s.sideNumber === stays)?.participantId);
-        const assigned = engine.replaceTieMatchUpParticipantId({
-          drawId,
-          tieMatchUpId: line.matchUpId,
-          existingParticipantId,
-          newParticipantId: chosen[index],
-        });
-        expect(assigned.success, JSON.stringify(assigned.error)).toBe(true);
-      });
-      expect(lines(byId(id)).map((l) => l.sides?.find((s) => s.sideNumber === stays)?.participantId)).toStrictEqual(
-        chosen,
-      );
-    };
     const id = start();
     send(1, 1);
     enter(byId(id), { matchUpStatus: CANCELLED, matchUpStatusCode: 'OA' });
     send(2, 1);
     expect(stored(id).matchUpStatus).toBe(CANCELLED);
-    namePlayers(id);
+    if (named) namePlayers(id, stays);
     const source = at('Main', 1, leaves);
     const target = via === 'lines' && replace ? defined(lines(source)[0]) : source;
     const answer = observedArrival(source.matchUpId, id, () => {
@@ -380,14 +378,14 @@ it.each(departures)(
         const [one, two] = lines(at('Main', 1, leaves));
         enter(defined(one), played(2));
         enter(defined(two), played(1));
-        namePlayers(id);
+        if (named) namePlayers(id, stays);
         expect(intermediate).toStrictEqual(defined(snapshot().entities.get('match ' + id)).content);
         enter(defined(two), played(2));
         return;
       }
       if (leaves !== 1 || replace) send(1, leaves === 1 ? 2 : 1);
       if (leaves !== 2 || replace) send(2, leaves === 2 ? 2 : 1);
-      namePlayers(id);
+      if (named) namePlayers(id, stays);
     });
     expect(receiver).toStrictEqual(defined(snapshot().entities.get('match ' + id)).content);
   },
@@ -505,5 +503,53 @@ it.each(linkedArrivals)(
     expect(captureReturn(send())).toStrictEqual(answer);
     enter(byId(id), decision);
     expect(snapshot().record).toStrictEqual(arrived);
+  },
+);
+
+const waitingTeams = [CANCELLED, ABANDONED].flatMap((matchUpStatus) =>
+  ['manual', 'lines'].flatMap((via) => [false, true].map((named) => ({ matchUpStatus, via, named }))),
+);
+
+it.each(waitingTeams)(
+  'the BYE replaces $matchUpStatus but keeps the waiting line-up ($via, named $named)',
+  ({ matchUpStatus, via, named }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(frozenInstant));
+    const run = (calledOff: boolean) => {
+      generateTeams({ drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, participantsCount: 6 });
+      win(at('Main', 1, 2), 1);
+      const source = at('Main', 2);
+      const target = loserGoesTo(source);
+      const id = target.matchUpId;
+      expect(players(target).filter(Boolean)).toHaveLength(1);
+      const side = defined(target.sides?.find((s) => s.participantId)?.sideNumber);
+      if (named) namePlayers(id, side);
+      const waiting = structuredClone(stored(id).sides);
+      expect(waiting?.find((s) => s.sideNumber === side)?.lineUp).toHaveLength(3);
+      if (calledOff) enter(target, { matchUpStatus, matchUpStatusCode: 'OB' });
+      const roster = lines(byId(id)).map((line) => line.sides?.find((s) => s.sideNumber === side)?.participantId);
+      const [one, two] = lines(source);
+      if (via === 'lines') enter(defined(one), played(1));
+      const send = () =>
+        via === 'lines'
+          ? enter(defined(two), played(1))
+          : enter(
+              source,
+              { matchUpStatus: COMPLETED, winningSide: 1, score: manualScore(1) },
+              { disableAutoCalc: true },
+            );
+      const result = calledOff ? observedArrival(source.matchUpId, id, send) : captureReturn(send());
+      const arrived = stored(id);
+      expect(arrived.matchUpStatus).toBe(BYE);
+      expect(arrived).not.toHaveProperty('matchUpStatusCode');
+      expect(arrived.sides).toStrictEqual(waiting);
+      expect(
+        lines(byId(id)).map((line) => line.sides?.find((s) => s.sideNumber === side)?.participantId),
+      ).toStrictEqual(roster);
+      return { result, record: snapshot().record };
+    };
+    const actual = run(true);
+    vi.restoreAllMocks();
+    expect(actual).toStrictEqual(run(false));
   },
 );
