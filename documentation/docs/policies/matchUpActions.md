@@ -88,9 +88,25 @@ submission. The engine remains authoritative when the outcome is submitted.
 `enabledActions` and `disabledActions` govern the scheduling-detail, staffing, penalty and team actions below. An empty
 `enabledActions` enables every governed action.
 
-**SCHEDULE, SCORE, STATUS, EXIT and CLEAR_SCORE are not governed:** they are offered whenever the matchUp's state allows,
-under any policy, so no `enabledActions` list removes them. To stop a matchUp being changed, use a
+The scheduling and scoring forms, the general `STATUS` form, the exit before an opponent arrives and
+`CLEAR_SCORE` remain available when the match state allows them. To stop changes, use a
 [mutation lock](/docs/concepts/mutation-locks).
+
+### Complete results for teams and lines
+
+When both teams are present, `matchUpActions` can return several `STATUS` and `EXIT` actions. Each has a
+complete payload for `setMatchUpStatus`. A line also needs a player on each side. Read every action of
+the requested type and inspect `payload.outcome` to distinguish these choices from a form.
+
+- `STATUS` offers `ABANDONED` and `CANCELLED`. A team match whose completed lines and stored tally agree
+  on a tie can also offer an official decision for either side.
+- `EXIT` offers a walkover or default for either side. A team match can also offer retirement.
+- A choice that repeats the standing status and winner is omitted. No double exit is offered.
+- These choices require untouched matches on both paths from the team match, including later structures
+  and the lines of those matches. A bye, a carried exit or a later result can remove the choices.
+- The action policy governs these complete calls. With `requireAllPositionsAssigned`, exits and decisions
+  wait for all positions in qualifying and the first main structure. Structures fed by those results can
+  take scores as players arrive. Calling off a match remains available while positions are being filled.
 
 ### Core MatchUp Actions
 
@@ -103,7 +119,7 @@ under any policy, so no `enabledActions` list removes them. To stop a matchUp be
 | **SCHEDULE_LOCK**  | `SCHEDULE_LOCK`  | `setMatchUpScheduleLock`        | Lock the placement, or unlock it (`scheduleLocked`) |
 | **STATUS**         | `STATUS`         | UI/Engine                       | Change matchUp status (COMPLETED, DEFAULTED, etc.)  |
 | **SCORE**          | `SCORE`          | `setMatchUpStatus`              | Enter or modify score                               |
-| **EXIT**           | `EXIT`           | `setMatchUpStatus`              | Walkover/default before the opponent arrives        |
+| **EXIT**           | `EXIT`           | `setMatchUpStatus`              | Early exit form or complete team or line exit       |
 | **START**          | `START`          | `addMatchUpScheduleItems`       | Record the start time, within `bounds`              |
 | **END**            | `END`            | `addMatchUpScheduleItems`       | Record the end time, within `bounds`                |
 | **REFEREE**        | `REFEREE`        | `addMatchUpOfficial`            | Assign an official to the matchUp                   |
@@ -288,7 +304,7 @@ tournamentEngine.attachPolicies({
 
 ```ts
 // Of the governed actions, offer only date and time scheduling: no referee, scorekeeper, check-in, start/end or
-// penalty. SCHEDULE, SCORE and STATUS are not governed and are still offered.
+// penalty. Scheduling, scoring and general status forms are still offered.
 const schedulingPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
     policyName: 'Scheduling',
@@ -413,7 +429,7 @@ const clubTeamPolicy = {
 
 ```ts
 // Live scoring: penalties and start/end times; no referee, scorekeeper or check-in.
-// SCORE and STATUS (and SCHEDULE) are not governed: they are offered whatever this list says.
+// Add EXIT to include complete exits on team matches and lines. The forms remain available.
 const liveScoringPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
     policyName: 'Live Scoring',
@@ -436,8 +452,8 @@ const liveScoringPolicy = {
 
 ### No "View Only" Policy
 
-A matchUp actions policy cannot make a matchUp read-only: `enabledActions: []` enables every governed action, and
-SCHEDULE, SCORE and STATUS are offered under any policy. To prevent changes, use a
+A matchUp actions policy cannot make a matchUp read-only: `enabledActions: []` enables every governed action.
+Scheduling, scoring and general status forms remain available under any policy. To prevent changes, use a
 [mutation lock](/docs/concepts/mutation-locks).
 
 ---

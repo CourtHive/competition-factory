@@ -1,4 +1,4 @@
-import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
+import { decidesLevelTeamMatch } from '@Query/matchUp/resultEligibility';
 import { isDecidedOutsideScore } from '@Scoring/analysis/decidedResult';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
@@ -64,7 +64,6 @@ import {
   BYE,
   CANCELLED,
   COMPLETED,
-  completedMatchUpStatuses,
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
@@ -713,31 +712,6 @@ function refuseAwaitedOpponent(request: OutcomeRequest, view: OutcomeView): Refu
   const awaited = awaitedSides(view, request.matchUpId, allowed);
   if (!awaited.length || allowed(awaited)) return undefined;
   return refuse(33, MISSING_ASSIGNMENTS, { info: 'an opponent still has to come from another matchUp' });
-}
-
-// A decision outside the score can break a tie, but cannot supply the
-// points or finish a line. Read the aggregate from the standing lines.
-function decidesLevelTeamMatch(
-  score: OutcomeRequest['score'],
-  context: Parameters<typeof generateTieMatchUpScore>[0],
-): boolean {
-  const lines = context.matchUp.tieMatchUps;
-  if (
-    !lines?.length ||
-    !lines.every(({ matchUpStatus }) => matchUpStatus && completedMatchUpStatuses.includes(matchUpStatus))
-  )
-    return false;
-  const { set, winningSide } = generateTieMatchUpScore(context);
-  if (winningSide || !set || set.side1Score !== set.side2Score) return false;
-  if (!score?.sets) return true;
-  const [submitted] = score.sets;
-  return (
-    score.sets.length === 1 &&
-    !submitted?.winningSide &&
-    (submitted?.setNumber ?? 1) === 1 &&
-    submitted?.side1Score === set.side1Score &&
-    submitted.side2Score === set.side2Score
-  );
 }
 
 // Check only the submitted winner. A line, an exit or a clear can also

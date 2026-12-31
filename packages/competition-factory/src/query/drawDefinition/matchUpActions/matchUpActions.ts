@@ -1,3 +1,4 @@
+import { resultActions } from './resultActions';
 import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { TEAM } from '@Constants/matchUpTypes';
@@ -480,6 +481,22 @@ function addStandardActions({
       },
     });
   }
+
+  validActions.push(
+    ...resultActions({
+      carriedExit,
+      matchUp,
+      inContextMatchUp,
+      inContextDrawMatchUps,
+      matchUpsMap,
+      drawId,
+      drawDefinition,
+      structure,
+      event,
+      scoringActive,
+      policyActions,
+    }),
+  );
 
   // CLEAR_SCORE — the affordance for REMOVING an outcome, which SCORE cannot express.
   //
