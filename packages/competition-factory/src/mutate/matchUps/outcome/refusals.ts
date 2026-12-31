@@ -15,6 +15,7 @@ import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { isBracketWinnerSwap } from '@Query/matchUp/isBracketWinnerSwap';
 import { unearnedLinkedSeats } from '@Query/matchUps/exitReceiptSides';
 import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
+import { awardAgainstLoser } from '@Query/drawDefinition/isActiveDownstream';
 import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { validateScore } from '@Scoring/analysis/validateScore';
 import { heldBeyondDoubleExit } from './plan/heldByEnteredResult';
@@ -213,18 +214,37 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
   return refuseClear(request, view);
 }
 
+// A clear on a line only withdraws its team's loser if the tally
+// loses its winner. The dual's links and receipts are already in view.
+function heldByLoserAward(request: OutcomeRequest, view: OutcomeView) {
+  const { line } = view;
+  if (!line?.dualLineDecided || line.projectedWinningSide || !isClearOutcome(request)) return;
+  const dual = indexed(view, line.dualMatchUpId);
+  const receiver = indexed(view, view.targets.loserMatchUpId);
+  if (!dual || !receiver || !awardAgainstLoser(dual, receiver)) return;
+  const pending = isExit(receiver.matchUpStatus);
+  return clearRefusal({
+    matchUp: dual,
+    activeDownstream: pending,
+    blockingMatchUpId: view.clearBlockedBy ?? (pending ? receiver.matchUpId : undefined),
+    propagatedExit: view.propagatedExitStands,
+  });
+}
+
 /** `matchUpActions` asks the same function whether to offer the clear. A dual that hands its scoring back to its lines
  * is a change of winner (`resultBlockingClear`), refused as one below. */
 function refuseClear(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
-  if (!isClearOutcome(request, view.matchUpTieId)) return undefined;
+  if (!view.line && !isClearOutcome(request, view.matchUpTieId)) return undefined;
   const resumesTally = view.isTeam && request.flags.enableAutoCalc;
-  const refusal = clearRefusal({
-    remainingWinner: view.releasedExit?.result.winningSide,
-    activeDownstream: view.activeDownstream && !resumesTally,
-    propagatedExit: view.propagatedExitStands,
-    blockingMatchUpId: view.clearBlockedBy,
-    matchUp: view.existing,
-  });
+  const refusal = view.line
+    ? heldByLoserAward(request, view)
+    : clearRefusal({
+        remainingWinner: view.releasedExit?.result.winningSide,
+        activeDownstream: view.activeDownstream && !resumesTally,
+        propagatedExit: view.propagatedExitStands,
+        blockingMatchUpId: view.clearBlockedBy,
+        matchUp: view.existing,
+      });
   return refusal && refuse(10, refusal.error, refusal.context && { context: refusal.context });
 }
 
