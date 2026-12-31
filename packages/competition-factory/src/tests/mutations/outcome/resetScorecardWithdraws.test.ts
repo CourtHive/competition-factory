@@ -72,6 +72,7 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP, COMPASS])('%
     const before = stored();
     const refused = engine.resetScorecard({ matchUpId: at(1, 1).matchUpId, drawId });
     expect(refused.error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
+    expect(refused.context).toStrictEqual({ blockingMatchUpId: at(2, 1).matchUpId });
     expect(stored()).toEqual(before);
   });
 });
