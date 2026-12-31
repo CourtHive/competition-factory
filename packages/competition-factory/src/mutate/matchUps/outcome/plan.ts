@@ -182,6 +182,7 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from './ops';
 import {
   ABANDONED,
+  AWAITING_RESULT,
   CANCELLED,
   BYE,
   COMPLETED,
@@ -3194,10 +3195,19 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
 function enteredOnUnfinished({ view, request, write, step, route, settles }: PlanArgs): OutcomePlan | undefined {
   const matchUpId = view.line ? view.line.dualMatchUpId : request.matchUpId;
   const matchUp = indexed(view, matchUpId);
-  if (!step || !write || !matchUp || matchUp.winningSide || !UNFINISHED.has(matchUp.matchUpStatus)) return;
-  if (UNFINISHED.has(write.matchUpStatus) || view.line?.autoCalcDisabled || route === 'noop') return;
-  // two players who both default leave no points behind
-  const drops = isDoubleExit(write.matchUpStatus) && !matchUp.tieMatchUps;
+  if (!step || !write || !matchUp || matchUp.winningSide || view.line?.autoCalcDisabled || route === 'noop') return;
+  const waiting = matchUp.matchUpStatus === NOT_PLAYED || matchUp.matchUpStatus === AWAITING_RESULT;
+  if (waiting) {
+    if (Object.keys(matchUp.sideExitProvenance ?? {}).length) return;
+    if (!view.line && !write.winningSide && !isDoubleExit(write.matchUpStatus)) return;
+  } else if (!UNFINISHED.has(matchUp.matchUpStatus) || UNFINISHED.has(write.matchUpStatus)) return;
+
+  // An awaiting score is still play. Defaults and retirements keep it unless the caller supplies a replacement.
+  const drops =
+    !matchUp.tieMatchUps &&
+    (waiting
+      ? write.matchUpStatus === WALKOVER || write.matchUpStatus === DOUBLE_WALKOVER || noScoreSubmitted(matchUp.score)
+      : isDoubleExit(write.matchUpStatus));
   const played = matchUp.score?.sets?.length || matchUp.tieMatchUps?.some((line) => line.winningSide);
   const open: OutcomeOp[] = [
     {
