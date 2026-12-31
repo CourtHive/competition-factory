@@ -1,3 +1,4 @@
+import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
 import { unplayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
@@ -90,6 +91,7 @@ import {
   isSettleWrite,
   indexed,
   teamWaits,
+  calledOffTeamWaits,
   loserByeArrival,
   heldByeLoser,
   reentersWinner,
@@ -148,6 +150,7 @@ import {
   changedWinnerReason,
   directionReason,
   localReason,
+  localUnplayedSet,
   reenteredReason,
   removalReason,
   swapReason,
@@ -166,6 +169,7 @@ import {
   planWinnerArrivals,
   repeatedLoserArrival,
   seatedDecider,
+  strandedDoubleExit,
   placedDirection,
   removalOps,
   removedOps,
@@ -1723,13 +1727,13 @@ function seatCalledOffWinner(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const matchUpId = direction?.winner?.matchUpId ?? view.targets.winnerMatchUpId;
   if (!matchUpId) return plan;
   const waiting = indexed(view, matchUpId);
-  if (
-    !waiting?.structureId ||
-    waiting.structureId !== view.targets.source.structureId ||
-    (waiting.matchUpStatus !== CANCELLED && waiting.matchUpStatus !== ABANDONED)
-  )
+  if (!waiting?.structureId || (waiting.matchUpStatus !== CANCELLED && waiting.matchUpStatus !== ABANDONED))
     return plan;
+  // Across a link, only a placement in this plan brings the team in.
+  const linked = waiting.structureId !== view.targets.source.structureId;
+  if (linked && !plan.ops.some((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === matchUpId)) return plan;
   const reopens =
+    !linked &&
     view.existing.winningSide &&
     plan.ops.some(
       (op) => op.op === 'setMatchUpResult' && op.matchUpId === matchUpId && op.matchUpStatus === TO_BE_PLAYED,
@@ -1746,7 +1750,7 @@ function seatCalledOffWinner(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   if (!after || !arrived) return { abstain: 'team' };
   const sides =
     reopens && args.drawDefinition
-      ? reopenedWinnerSides(view, args.drawDefinition, waiting, arrived, !!args.dual)
+      ? reopenedWinnerSides(view, args.drawDefinition, waiting, arrived, args.dual ? 'line' : 'dual')
       : carriedByeDualSides(after.drawDefinition, arrived);
   if (sides === undefined) return plan;
   // The new array needs its own settle pass. An earlier change of result
@@ -1975,6 +1979,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     (plan.abstain === 'route' ? unnamedWinner(args) : undefined) ??
     correctedResult(args, plan) ??
     movedAsPlayers(args) ??
+    afterEarlierTeamExit(args) ??
     correctedDual(args) ??
     enteredOnReopenedMatch(args);
   // Releasing the other finalist is a direct call on the dual. A
@@ -1999,6 +2004,29 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
   return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
+}
+
+// A removal can leave two exits together without sending their result on.
+// Settle that meeting first, before the new loser can join it at the receiver.
+function afterEarlierTeamExit(args: PlanArgs): OutcomePlan | undefined {
+  const { view, route, rebuild, project, settles } = args;
+  if (!view.isTeam || view.group || view.line || route !== 'winner' || !rebuild || !project || !settles) return;
+  if (!view.inContextDrawMatchUps?.some((m) => isDoubleExit(m.matchUpStatus) && m.sideExitProvenance)) return;
+  const prefix = strandedDoubleExit(args);
+  if (!prefix?.length) return;
+  const after = rebuild(prefix, route);
+  if (!after) return;
+  const result = enteredPlan({
+    ...args,
+    ...after,
+    drawDefinition: after.view.drawDefinition,
+    landing: (tail, id, status) => args.landing?.([...prefix, ...tail], id, status),
+    project: (ops) => project([...prefix, ...ops]),
+    settles: (ops) => settles([...prefix, ...ops]),
+  });
+  if (!result.ops) return;
+  const ops = [...prefix, ...result.ops];
+  return settles(ops) ? undefined : { ...result, ops };
 }
 
 // Once the new pairing is known, a separate exit held behind a BYE
@@ -4575,7 +4603,20 @@ function keptOutByeOps(args: PlanArgs, seatProgram: OutcomeOp[], loser?: Directi
 function keptOutSeatOps(view: OutcomeView, seat: { structureId: string; drawPosition: number; matchUpId: string }) {
   if (!view.targets.loserTargetSeat?.opponentHeld) return seatBye(seat);
   const chain = keptOutByeChain(view, seat);
-  return chain ? [...chain.assigns, ...chain.writes] : [];
+  if (!chain) return [];
+  const ops = [...chain.assigns, ...chain.writes];
+  const { matchUpId } = seat;
+  const waiting = indexed(view, matchUpId);
+  if (!waiting || !calledOffTeamWaits(waiting)) return ops;
+  // The BYE replaces the call-off and its code. The waiting team
+  // keeps the line-up it brought or the one the director chose here.
+  for (const op of ops) {
+    if (op.op === 'setMatchUpBye' && op.matchUpId === matchUpId) op.restoresBye = true;
+  }
+  const sides = view.drawDefinition && reopenedWinnerSides(view, view.drawDefinition, waiting, waiting, 'bye');
+  if (sides !== undefined)
+    ops.push({ op: 'setSideLineUp', announcedAs: 'ensureSidLineUps', matchUpId, sides, quiet: true });
+  return ops;
 }
 
 /**
@@ -4697,8 +4738,27 @@ function ownResultOps(
 }
 
 /** the dual tallied again with the line's result in it */
-const lineTallyOps = (args: PlanArgs) =>
-  args.view.line ? dualTallyOps(args.view.line, args.route, schedulesUnplayed(args)) : [];
+function lineTallyOps(args: PlanArgs) {
+  const {
+    view: { line },
+    request,
+    write,
+    route,
+  } = args;
+  if (!line) return [];
+  // A discarded set cannot start the dual. Count the other lines and
+  // the score this line actually stores, as the group tally does.
+  if (line.projectedStatus === IN_PROGRESS && write && request.matchUpId && localUnplayedSet(args)) {
+    const active = isActiveMatchUp({
+      tieMatchUps: writtenLine(line.projectedTieMatchUps, request.matchUpId, writtenScore(request, write)),
+      matchUpStatus: line.dualMatchUpStatus,
+      score: line.projectedScore as Score,
+      winningSide: line.dualWinningSide,
+    });
+    if (!active) return dualTallyOps({ ...line, projectedStatus: TO_BE_PLAYED }, route);
+  }
+  return dualTallyOps(line, route, schedulesUnplayed(args));
+}
 
 // For a player who already won, the reserved bye discharges the whole
 // loser claim. No exit should follow the player into that position.
