@@ -3219,7 +3219,8 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
  * A match called unfinished has no winner and has sent nobody on: a result on it, or on one of its lines, is planned as
  * on a match still to be played. The points and the lines it holds stay until that result replaces them.
  */
-function enteredOnUnfinished({ view, request, write, step, route, settles }: PlanArgs): OutcomePlan | undefined {
+function enteredOnUnfinished(args: PlanArgs): OutcomePlan | undefined {
+  const { view, request, write, step, route, settles, drawDefinition } = args;
   const matchUpId = view.line ? view.line.dualMatchUpId : request.matchUpId;
   const matchUp = indexed(view, matchUpId);
   if (!step || !write || !matchUp || matchUp.winningSide || view.line?.autoCalcDisabled || route === 'noop') return;
@@ -3235,11 +3236,14 @@ function enteredOnUnfinished({ view, request, write, step, route, settles }: Pla
     (waiting
       ? write.matchUpStatus === WALKOVER || write.matchUpStatus === DOUBLE_WALKOVER || noScoreSubmitted(matchUp.score)
       : isDoubleExit(write.matchUpStatus));
-  const played = matchUp.score?.sets?.length || matchUp.tieMatchUps?.some((line) => line.winningSide);
+  // A score entered with NOT_PLAYED can hide the tally. The standing lines still count.
+  const tally = waiting && !view.line && matchUp.tieMatchUps ? view.reopenedTally?.(matchUp) : undefined;
+  const played = tally || matchUp.score?.sets?.length || matchUp.tieMatchUps?.some((line) => line.winningSide);
   const open: OutcomeOp[] = [
     {
       op: 'setMatchUpResult',
       ...(drops ? { clearsResult: true } : { omitUndefinedResultKeys: 'keepScore' }),
+      ...(tally && { score: tally.score }),
       matchUpStatus: played && !drops ? IN_PROGRESS : TO_BE_PLAYED,
       matchUpId: matchUp.matchUpId,
     },
@@ -3247,6 +3251,14 @@ function enteredOnUnfinished({ view, request, write, step, route, settles }: Pla
   const entered = step(open, request);
   if (!entered?.ops) return;
   const ops = [...open, ...entered.ops];
+  // A winner already decided by the lines reaches the next match with its line-up.
+  // A first win entered directly on the dual has no deciding line to carry it.
+  const winner = tally?.winningSide;
+  if (drawDefinition && (winner === 1 || winner === 2) && winner === write.winningSide) {
+    const team = view.targets.sideParticipantIds[winner];
+    const arrivals = arrivedLineUpOps(args, drawDefinition, ops, team);
+    if (arrivals) ops.push(...arrivals);
+  }
   return settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
@@ -3387,7 +3399,11 @@ function withLinesAndLineUps(args: PlanArgs, moved?: OutcomePlan): OutcomePlan |
   const kept = withKeptLineUps(args, drawDefinition, [...lines, ...departing, ...changes]);
   if (!kept) return;
   const { winningSide } = write;
-  const winner = winningSide && view.targets.sideParticipantIds[winningSide as 1 | 2];
+  // A carried exit places the teams but carries no deciding line to a waiting award.
+  // A seat already assigned to that team still takes its line-up through arrivedLineUpOps.
+  const next = args.request.flags.propagatingExit && indexed(view, view.targets.winnerMatchUpId);
+  const waiting = next && !next.winningSide && next.matchUpStatus && SINGLE_EXITS.has(next.matchUpStatus);
+  const winner = !waiting && winningSide && view.targets.sideParticipantIds[winningSide as 1 | 2];
   const arrived = arrivedLineUpOps(args, drawDefinition, kept, winner || undefined);
   const ops = arrived && [...kept, ...arrived];
   return !ops || args.settles?.(ops) ? undefined : { ops, shape: moved.shape };

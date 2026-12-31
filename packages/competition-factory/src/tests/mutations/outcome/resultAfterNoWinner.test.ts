@@ -1,4 +1,14 @@
-import { at, drawId, enter, generate, generateTeams, lines, played, standing } from './ruleExamples/standingDraw';
+import {
+  at,
+  drawId,
+  enter,
+  generate,
+  generateTeams,
+  lines,
+  played,
+  standing,
+  winnerGoesTo,
+} from './ruleExamples/standingDraw';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -9,6 +19,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { snapshot, stored } from './clearRecord';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
+import { threeSingles } from './ruleExamples/teamFreshDraw';
+import { attachTeamLineUps } from '@Tests/testHarness/outcome/fixtureResult';
+import mocks from '@Assemblies/engines/mock';
+import { COMPASS } from '@Constants/drawDefinitionConstants';
 
 // constants and types
 import {
@@ -40,9 +54,9 @@ function start() {
   setClock('2026-10-25T00:01:00.000Z');
 }
 
-function finish(matchUpId: string, outcome: MatchUpOutcome, carry: boolean) {
+function finish(matchUpId: string, outcome: MatchUpOutcome, carry: boolean, manual = false) {
   const prepared = structuredClone(storedRecord());
-  const params = { drawId, matchUpId, outcome, propagateExitStatus: carry };
+  const params = { drawId, matchUpId, outcome, propagateExitStatus: carry, ...(manual && { disableAutoCalc: true }) };
   const rec = vi.spyOn(recording, 'recordWholeCall').mockClear();
   const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
   const call = playCall({ prepared, params });
@@ -200,6 +214,110 @@ it('accepts the same walkover on an unnamed line after a team is marked not play
     expect(stored(match.matchUpId).matchUpStatus).toBe(IN_PROGRESS);
     return answer;
   };
+  const fresh = play(false);
+  expect(play(true)).toStrictEqual(fresh);
+});
+
+const handWin: MatchUpOutcome = {
+  winningSide: 1,
+  score: { sets: [{ setNumber: 1, side1Score: 2, side2Score: 0, winningSide: 1 }] },
+};
+const standingLines: [number, MatchUpOutcome][] = [
+  [0, handWin],
+  [1, handWin],
+  [2, handWin],
+  [2, { matchUpStatus: WALKOVER, winningSide: 1 }],
+  [2, { matchUpStatus: DEFAULTED, winningSide: 1 }],
+  [2, { matchUpStatus: DOUBLE_DEFAULT }],
+  [1, { matchUpStatus: DOUBLE_DEFAULT }],
+  [1, { matchUpStatus: DEFAULTED, winningSide: 2 }],
+  [1, { matchUpStatus: RETIRED, winningSide: 2 }],
+  [1, { matchUpStatus: DOUBLE_WALKOVER }],
+];
+
+it.each(standingLines)('counts %i standing line wins when replacing NOT_PLAYED with %j', (count, outcome) => {
+  function play(previous?: MatchUpOutcome) {
+    start();
+    generateTeams({ drawSize: 8, participantsCount: 8 });
+    const first = at('Main', 1, 2);
+    const next = winnerGoesTo(first);
+    for (const line of lines(first).slice(0, count)) enter(line, played(1));
+    const held = structuredClone(stored(first.matchUpId).tieMatchUps);
+    const arrivingPlayers = () => stored(next.matchUpId).sides?.find((s) => s.sideNumber === 2)?.lineUp;
+    if (count === 2) expect(arrivingPlayers()).toHaveLength(3);
+    if (previous) {
+      enter(first, previous);
+      // Without a score, NOT_PLAYED leaves an undecided tally in progress.
+      const status = count === 1 && !previous.score ? IN_PROGRESS : NOT_PLAYED;
+      expect(stored(first.matchUpId).matchUpStatus).toBe(status);
+      expect(stored(first.matchUpId).winningSide).toBeUndefined();
+      expect(stored(first.matchUpId).tieMatchUps).toStrictEqual(held);
+      expect(arrivingPlayers()).toBeUndefined();
+    }
+    const manual = outcome === handWin;
+    const answer = finish(first.matchUpId, outcome, !manual && count === 1, manual);
+    const dual = stored(first.matchUpId);
+    if (manual) expect(dual.disableAutoCalc).toBe(true);
+    else if (outcome.matchUpStatus === WALKOVER || outcome.matchUpStatus === DOUBLE_WALKOVER)
+      expect.soft(dual).not.toHaveProperty('score');
+    else
+      expect.soft(dual.score).toStrictEqual({
+        sets: [{ side1Score: count, side2Score: 0, ...(count === 2 && { winningSide: 1 }) }],
+        scoreStringSide1: `${count}-0`,
+        scoreStringSide2: `0-${count}`,
+      });
+    if (count === 2 && outcome.winningSide === 1) expect.soft(arrivingPlayers()).toHaveLength(3);
+    else expect.soft(arrivingPlayers()).toBeUndefined();
+    return answer;
+  }
+  const fresh = play();
+  expect.soft(play({ matchUpStatus: NOT_PLAYED })).toStrictEqual(fresh);
+  expect(play({ matchUpStatus: NOT_PLAYED, score: partial })).toStrictEqual(fresh);
+});
+
+it('carries an exit through a consolation marked not played without adding a line-up at the next award', () => {
+  function play(waiting: boolean) {
+    start();
+    engine.reset();
+    const profile = {
+      drawId,
+      drawType: COMPASS,
+      drawSize: 8,
+      participantsCount: 7,
+      eventType: TEAM,
+      tieFormat: threeSingles,
+    };
+    mocks.generateTournamentRecord({ drawProfiles: [structuredClone(profile)], nonRandom: 31, setState: true });
+    attachTeamLineUps(drawId);
+    const carry = { propagateExitStatus: true };
+    enter(at('East', 1, 2), { matchUpStatus: WALKOVER, winningSide: 2 }, carry);
+    enter(at('East', 1, 3), { matchUpStatus: RETIRED, winningSide: 1 }, carry);
+    const receiver = at('West', 1, 2);
+    if (waiting) enter(receiver, { matchUpStatus: NOT_PLAYED });
+    const next = winnerGoesTo(receiver);
+    // Entering NOT_PLAYED also saves the two seat numbers. The carry must leave those keys as it found them.
+    const seats = () => stored(receiver.matchUpId).sides?.map(({ lineUp: _lineUp, ...seat }) => seat);
+    const before = seats();
+    expect(stored(next.matchUpId).matchUpStatus).toBe(WALKOVER);
+    if (waiting) expect(stored(receiver.matchUpId).matchUpStatus).toBe(NOT_PLAYED);
+    const prepared = structuredClone(storedRecord());
+    const params = {
+      drawId,
+      matchUpId: at('East', 1, 4).matchUpId,
+      outcome: { matchUpStatus: WALKOVER, winningSide: 1 },
+      ...carry,
+    };
+    const call = playCall({ prepared, params });
+    expect(call.result.success).toBe(true);
+    assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+    expect(stored(receiver.matchUpId)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
+    const after = stored(next.matchUpId);
+    expect(after).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2, drawPositions: [2, 3] });
+    expect(after.sides?.find((s) => s.sideNumber === 1)?.lineUp).toHaveLength(3);
+    expect.soft(after.sides?.find((s) => s.sideNumber === 2)?.lineUp).toBeUndefined();
+    expect(seats()).toStrictEqual(before);
+    return { reply: call.result, record: snapshot(true).record, display: standing(), award: after };
+  }
   const fresh = play(false);
   expect(play(true)).toStrictEqual(fresh);
 });
