@@ -2,6 +2,7 @@ import {
   at,
   drawId,
   enter,
+  generate,
   generateTeams,
   lines,
   played,
@@ -19,10 +20,12 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { snapshot, stored } from './clearRecord';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
-import { CLEAR as clear } from './ruleExamples/teamFreshDraw';
+import { CLEAR as clear, threeSingles } from './ruleExamples/teamFreshDraw';
 
 // constants and types
-import { COMPLETED, IN_PROGRESS, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
+import { TEAM } from '@Constants/eventConstants';
+import { COMPLETED, IN_PROGRESS, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 afterEach(() => {
@@ -102,3 +105,22 @@ it.each(calls)(
     expect(play(true)).toStrictEqual(fresh);
   },
 );
+
+it('retains the missing-assignment reply for a walkover on an unnamed manual line with the enable flag', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  generate({ eventType: TEAM, tieFormat: threeSingles, drawSize: 4 });
+  const scoring = { requireParticipantsForScoring: true };
+  expect(engine.attachPolicies({ policyDefinitions: { scoring }, allowReplacement: true }).success).toBe(true);
+  const dual = at('Main', 1);
+  expect(engine.disableTieAutoCalc({ drawId, matchUpId: dual.matchUpId }).success).toBe(true);
+  const line = lines(dual)[0];
+  expect(line.sides?.some((s) => s.participantId)).toBeFalsy();
+  const before = snapshot();
+  const prepared = structuredClone(storedRecord());
+  const outcome = { matchUpStatus: WALKOVER, winningSide: 1 };
+  const params = { drawId, matchUpId: line.matchUpId, outcome, enableAutoCalc: true };
+  const call = playCall({ prepared, params });
+  expect(call.result.error).toStrictEqual(MISSING_ASSIGNMENTS);
+  expect(call.notices).toStrictEqual([]);
+  expect(snapshot()).toStrictEqual(before);
+});

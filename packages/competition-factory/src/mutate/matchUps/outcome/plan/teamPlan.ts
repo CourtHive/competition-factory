@@ -233,7 +233,12 @@ function manualLineReason(
 ): AbstainReason | undefined {
   // Only a call on the dual switches scoring back on. An enable flag on a line leaves the hand result in place.
   if (request.flags.disableAutoCalc === false || dual) return 'team';
-  if (route === 'winner' || route === REMOVE_DIRECTED) return lineValidToScore(view, request) ? undefined : 'team';
+  if (route === 'winner' || route === REMOVE_DIRECTED) {
+    // Enabling on an unnamed line still checks its assignments, even if both teams are seated.
+    if (request.flags.enableAutoCalc && view.participants.requireForScoring && view.participants.count < 2)
+      return 'team';
+    return lineValidToScore(view, request) ? undefined : 'team';
+  }
   if (route === CLEAR_SCORE || (route === 'noop' && isDoubleExit(view.existing.matchUpStatus))) return undefined;
   return route === LINE_SCORE || route === APPLY_VALUES || route === 'only-score' ? undefined : 'team';
 }
