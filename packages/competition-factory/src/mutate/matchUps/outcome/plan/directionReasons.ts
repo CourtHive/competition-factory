@@ -75,7 +75,9 @@ type LocalCall = Pick<PlanArgs, 'view' | 'request' | 'write' | 'route'>;
 export function bareTeamNotPlayed({ request, view, route, write }: LocalCall): boolean {
   if (write?.matchUpStatus !== NOT_PLAYED || request.matchUpStatus !== NOT_PLAYED || request.score) return false;
   if (view.line) return route === 'only-score' && !view.line.autoCalcDisabled;
-  return route === 'clear' && !!view.isTeam;
+  // Re-enabling automatic scoring replaces the submitted score with
+  // the lines' projection. An empty projection need not be a bare call.
+  return route === 'clear' && !!view.isTeam && !request.flags.enableAutoCalc;
 }
 
 export function localReason(args: LocalCall): AbstainReason | undefined {

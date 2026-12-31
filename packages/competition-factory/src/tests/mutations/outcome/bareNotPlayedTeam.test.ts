@@ -13,7 +13,14 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { FIRST_ROUND_LOSER_CONSOLATION, ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { ABANDONED, CANCELLED, IN_PROGRESS, NOT_PLAYED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import {
+  ABANDONED,
+  CANCELLED,
+  COMPLETED,
+  IN_PROGRESS,
+  NOT_PLAYED,
+  TO_BE_PLAYED,
+} from '@Constants/matchUpStatusConstants';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
@@ -22,10 +29,10 @@ afterEach(() => {
   engine.reset();
 });
 
-function start(drawType: string) {
+function start(drawType: string, drawSize = 8) {
   setSubscriptions({ subscriptions: {} });
   setClock('2026-10-25T00:01:00.000Z');
-  generateTeams({ drawType, drawSize: 8, structureOptions: { groupSize: 4 } });
+  generateTeams({ drawType, drawSize, structureOptions: { groupSize: 4 } });
   const dual = defined(matches().find((m) => m.roundNumber === 1 && m.sides?.every((s) => s.participantId)));
   const [first, second] = lines(dual);
   return { dual, first, second };
@@ -129,4 +136,27 @@ it('keeps a team match in progress when its first line has already scored', () =
   expect(team.matchUpStatus).toBe(IN_PROGRESS);
   expect(team.score?.scoreStringSide1).toBe('0-1');
   expect(state()).toStrictEqual(initial);
+});
+
+it('keeps a manual decision available after NOT_PLAYED with a score and enableAutoCalc', () => {
+  const play = (prior: boolean) => {
+    const { dual } = start(SINGLE_ELIMINATION, 2);
+    const { matchUpId } = dual;
+    expect(engine.disableTieAutoCalc({ drawId, matchUpId }).success).toBe(true);
+    const call = (params: object) => {
+      const prepared = structuredClone(storedRecord());
+      const actual = playCall({ prepared, params: { drawId, matchUpId, ...params } });
+      assertResultNotices({ ...actual, recordBefore: JSON.stringify(prepared) });
+      expect(actual.result.success).toBe(true);
+      return actual.result;
+    };
+    if (prior) {
+      const score = { scoreStringSide1: '1-3', scoreStringSide2: '3-1' };
+      call({ outcome: { matchUpStatus: NOT_PLAYED, score }, enableAutoCalc: true, disableScoreValidation: true });
+      expect(stored(matchUpId).matchUpStatus).toBe(NOT_PLAYED);
+    }
+    const result = call({ outcome: { matchUpStatus: COMPLETED, winningSide: 1 }, disableScoreValidation: true });
+    return { result, ...state() };
+  };
+  expect(play(true)).toStrictEqual(play(false));
 });
