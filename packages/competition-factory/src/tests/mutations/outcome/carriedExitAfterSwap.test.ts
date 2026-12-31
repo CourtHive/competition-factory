@@ -55,7 +55,7 @@ function open(drawType: string, eventType: string) {
   return { match, source, bye, receiver, swap, send, opposite: first(2) };
 }
 
-function announced(receiverId: string, run: () => ReturnType<typeof enter>) {
+function announced(receiverId: string, run: () => ReturnType<typeof enter>, untouched: string[] = []) {
   const recordBefore = JSON.stringify(storedRecord());
   const notices: string[] = [];
   const changed: string[] = [];
@@ -71,6 +71,7 @@ function announced(receiverId: string, run: () => ReturnType<typeof enter>) {
   setSubscriptions({ subscriptions: {} });
   assertResultNotices({ recordBefore, record: JSON.stringify(storedRecord()), notices });
   expect(changed).toContain(receiverId);
+  for (const id of untouched) expect(changed).not.toContain(id);
   return result;
 }
 
@@ -160,6 +161,100 @@ for (const throughTwo of [false, true]) {
     fresh.swap();
     fresh.send();
     expect(result).toStrictEqual(captureReturn(enter(fresh.match, outcome)));
+    expect(actual).toStrictEqual(snapshot().record);
+    expect(rec).not.toHaveBeenCalled();
+    expect(old).not.toHaveBeenCalled();
+  });
+}
+
+// An exit can be withdrawn before or after the swap. The next unrelated
+// correction must leave those players alone, even with retirement propagation.
+function carryExample(two: boolean, eventType: string, status: string) {
+  const drawType = two ? DOUBLE_ELIMINATION : COMPASS;
+  const { match, source, opposite, bye, receiver, swap } = open(drawType, eventType);
+  if (two) enter(opposite, { matchUpStatus: DOUBLE_DEFAULT }, { propagateExitStatus: true });
+  const destination = two ? winnerGoesTo(receiver) : receiver;
+  const path = two ? [bye, receiver, destination] : [bye, destination];
+  const send = (propagateExitStatus: boolean) =>
+    enter(
+      source,
+      {
+        matchUpStatus: status,
+        winningSide: 2,
+        ...(status === RETIRED && { score: played(2, '0-1').score }),
+      },
+      { propagateExitStatus, propagateRetirementAsExit: true },
+    );
+  const correct = () => enter(match, { matchUpStatus: WALKOVER, winningSide: 1 }, { propagateExitStatus: false });
+  return { match, source, path, destination, swap, send, correct };
+}
+
+for (const eventType of [SINGLES, DOUBLES]) {
+  for (const two of [false, true]) {
+    for (const status of [WALKOVER, DEFAULTED, RETIRED]) {
+      for (const when of ['from the start', 'before', 'after', 'both']) {
+        it(`${two ? 'two BYEs' : 'one BYE'} ${eventType} leaves ${status} withdrawn with carry off ${when}`, () => {
+          const setup = () => carryExample(two, eventType, status);
+          const { match, path, send, swap, correct } = setup();
+          enter(match, played(1));
+          send(when !== 'from the start');
+          if (when !== 'from the start') {
+            for (const m of path) expect(stored(m.matchUpId).sideExitProvenance).toBeDefined();
+          }
+          if (when === 'before' || when === 'both') send(false);
+          swap();
+          if (when === 'after' || when === 'both') send(false);
+          for (const m of path) expect(Object.hasOwn(stored(m.matchUpId), 'sideExitProvenance')).toBe(false);
+
+          const rec = vi.spyOn(recording, 'recordWholeCall');
+          const old = vi.spyOn(writer, 'setMatchUpState');
+          const result = announced(
+            match.matchUpId,
+            correct,
+            path.map((m) => m.matchUpId),
+          );
+          const actual = snapshot().record;
+          const standings = standing();
+          const fresh = setup();
+          fresh.swap();
+          fresh.send(false);
+          expect(result).toStrictEqual(captureReturn(fresh.correct()));
+          expect(standings).toStrictEqual(standing());
+          expect(actual).toStrictEqual(snapshot().record);
+          expect(rec).not.toHaveBeenCalled();
+          expect(old).not.toHaveBeenCalled();
+        });
+      }
+    }
+  }
+
+  it(`${eventType} keeps the original retirement on both BYEs and the next match`, () => {
+    const setup = () => carryExample(true, eventType, RETIRED);
+    const { match, source, path, destination, send, swap, correct } = setup();
+    enter(match, played(1));
+    send(true);
+    swap();
+    expect(stored(source.matchUpId).matchUpStatus).toBe(RETIRED);
+    for (const m of path.slice(0, 2)) expect(stored(m.matchUpId).matchUpStatus).toBe(BYE);
+    expect(stored(destination.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(Object.hasOwn(stored(destination.matchUpId), 'sideExitProvenance')).toBe(false);
+
+    const rec = vi.spyOn(recording, 'recordWholeCall');
+    const old = vi.spyOn(writer, 'setMatchUpState');
+    const result = announced(destination.matchUpId, correct);
+    const actual = snapshot().record;
+    const standings = standing();
+    const fresh = setup();
+    fresh.swap();
+    fresh.send(true);
+    expect(result).toStrictEqual(captureReturn(fresh.correct()));
+    for (const m of fresh.path) {
+      expect(Object.values(stored(m.matchUpId).sideExitProvenance ?? {})).toMatchObject([
+        { sourceMatchUpId: fresh.source.matchUpId, previousMatchUpStatus: RETIRED, matchUpStatus: WALKOVER },
+      ]);
+    }
+    expect(Object.hasOwn(stored(fresh.match.matchUpId), 'score')).toBe(false);
+    expect(standings).toStrictEqual(standing());
     expect(actual).toStrictEqual(snapshot().record);
     expect(rec).not.toHaveBeenCalled();
     expect(old).not.toHaveBeenCalled();
