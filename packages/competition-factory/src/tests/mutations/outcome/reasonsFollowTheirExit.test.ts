@@ -206,7 +206,7 @@ describe('the points already played', () => {
     },
   );
 
-  it.each(statuses)('stay with a team match marked %s', (status) => {
+  it.each(statuses)('give the automatic team tally for %s', (status) => {
     const { outcome } = mocks.generateOutcomeFromScoreString({
       matchUpFormat: FORMAT_STANDARD,
       scoreString: '6-2 6-2',
@@ -241,7 +241,7 @@ describe('the points already played', () => {
     expect([dual().matchUpStatus, dual().winningSide, dual().score?.scoreStringSide1]).toEqual([
       status,
       undefined,
-      '2-0',
+      status === CANCELLED ? undefined : '2-0',
     ]);
   });
 });

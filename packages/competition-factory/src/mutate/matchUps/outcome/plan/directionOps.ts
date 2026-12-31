@@ -1920,7 +1920,7 @@ function remainingExitArrival(args: Pick<PlanArgs, 'view' | 'project'>, ops: Out
     if (!carrier?.participantId || !holdsPosition(match, carrier.participantId, carrier.drawPosition)) continue;
     // A plan made without the team's lines cannot restore their line-ups
     // when a swap left the receiver without its receipt.
-    if (!match.sideExitProvenance && view.teamAsPlayers) continue;
+    if (!match.sideExitProvenance && view.teamsAsPlayers) continue;
     const receipt = standingReceiptPlan(working, feeder, match, mark, carrier.participantId);
     if (!receipt) continue;
     if (receipt === 'replay') return view.isTeam ? undefined : carriedByeReplay(view, working);
@@ -2794,6 +2794,7 @@ function arrivalPolicy(view: OutcomeView, propagateExitStatus?: boolean, previou
     propagateExitStatus,
     doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit,
     carryReasonPastBye: !view.isTeam && !view.line,
+    teamsAsPlayers: view.teamsAsPlayers,
     firstArrival: !previous && !view.existing.winningSide,
   };
 }
