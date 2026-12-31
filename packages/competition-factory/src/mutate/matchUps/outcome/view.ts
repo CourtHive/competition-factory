@@ -684,9 +684,16 @@ export function loserSeatOf(draw: DrawContext, matchUpId: string, depth = 0): Wi
       : undefined;
   const seat = loserTargetSeat(draw.drawDefinition, matchUp.structureId, drawPosition, matchUp.drawPositions);
   const standingBye = inactiveStandingBye(draw, matchUp, drawPosition, seat);
+  // Two BYEs can also make the next match a BYE. Read its own loser
+  // link so a clear can take back just the reservation that it made.
+  const advancedLoser =
+    seat?.opponentBye && seat.byeFromPropagation && !depth && matchUp.winnerMatchUpId
+      ? loserSeatOf(draw, matchUp.winnerMatchUpId, depth + 1)
+      : undefined;
   return {
+    ...(advancedLoser && { advancedLoser }),
     ...(beyond ? { beyond } : {}),
-    ...(depth && seat?.byeFromPropagation && sharedLoserBye(draw, targets.matchUp, targets) ? { sharedBye: true } : {}),
+    ...(depth && seat?.bye && sharedLoserBye(draw, targets.matchUp, targets) ? { sharedBye: true } : {}),
     seat: seat && { ...seat, ...(standingBye ? { standingBye } : {}) },
     foreignProducedSeat: foreignProducedSeat(draw, matchUp),
     drawPositions: (matchUp.drawPositions ?? []).filter((position): position is number => !!position),

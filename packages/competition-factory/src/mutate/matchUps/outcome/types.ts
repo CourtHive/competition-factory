@@ -686,6 +686,8 @@ export type ByePassage = {
 
 /** the seat a matchUp's loser link feeds, as `positionTargets` gives it, and what holds it */
 export type WinnerLoserSeat = {
+  /** Loser seat of the next match when two BYEs sent a BYE on. */
+  advancedLoser?: WinnerLoserSeat;
   /** Another linked BYE still occupies this seat when its peer reopens. */
   sharedBye?: boolean;
   matchUpId: string;
