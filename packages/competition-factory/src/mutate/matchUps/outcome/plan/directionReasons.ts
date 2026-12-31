@@ -110,9 +110,9 @@ export function bareTeamNotPlayed({ request, view, route, write, step }: LocalCa
   if (!step) return false;
   if (write?.matchUpStatus !== NOT_PLAYED || request.matchUpStatus !== NOT_PLAYED || request.score) return false;
   if (view.line) return route === 'only-score' && !view.line.autoCalcDisabled;
-  // Re-enabling automatic scoring replaces the submitted score with
-  // the lines' projection. An empty projection need not be a bare call.
-  return route === 'clear' && !!view.isTeam && !request.flags.enableAutoCalc;
+  // A projected score can hide the submitted score on enable. A bare
+  // NOT_PLAYED on a dual must not switch scoring off on disable.
+  return route === 'clear' && !!view.isTeam && !request.flags.enableAutoCalc && !request.flags.disableAutoCalc;
 }
 
 export function localReason(args: LocalCall): AbstainReason | undefined {

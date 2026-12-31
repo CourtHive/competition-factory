@@ -12,6 +12,7 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
+import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { FIRST_ROUND_LOSER_CONSOLATION, ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import {
   ABANDONED,
@@ -192,3 +193,49 @@ it('keeps the standing line tally when a retirement is replaced with NOT_PLAYED'
   };
   expect(play(true)).toStrictEqual(play(false));
 });
+
+it.each([false, true])(
+  'NOT_PLAYED with disableAutoCalc leaves automatic scoring on, prior cancellation %s',
+  (cancelled) => {
+    function play(follow: 'dual' | 'line', disable: boolean) {
+      const { dual, first } = start(SINGLE_ELIMINATION);
+      if (cancelled) enter(dual, { matchUpStatus: CANCELLED });
+      const send = (matchUpId: string, params: object) => {
+        const prepared = structuredClone(storedRecord());
+        const call = playCall({ prepared, params: { drawId, matchUpId, ...params } });
+        assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+        return call;
+      };
+      const opening = send(dual.matchUpId, {
+        outcome: { matchUpStatus: NOT_PLAYED },
+        ...(disable && { disableAutoCalc: true }),
+      });
+      expect(opening.result.success).toBe(true);
+      const waiting = state();
+      expect(stored(dual.matchUpId).matchUpStatus).toBe(NOT_PLAYED);
+      expect.soft(stored(dual.matchUpId)).not.toHaveProperty('disableAutoCalc');
+      // The flag keeps this call on the recorded path, including the blank score after cancellation.
+      if (cancelled && disable)
+        expect.soft(stored(dual.matchUpId).score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
+      else expect.soft(stored(dual.matchUpId)).not.toHaveProperty('score');
+      if (follow === 'dual') {
+        const call = send(dual.matchUpId, { outcome: { matchUpStatus: COMPLETED, winningSide: 1 } });
+        expect.soft(call.result.error).toStrictEqual(INVALID_MATCHUP_STATUS);
+        expect.soft(call.notices).toStrictEqual([]);
+        expect.soft(state()).toStrictEqual(waiting);
+        return { waiting: waiting.teams, first: opening.result, reply: call.result };
+      }
+      const call = send(first.matchUpId, { outcome: played(1) });
+      expect.soft(call.result).toMatchObject({ success: true, tieMatchUpResult: { success: true } });
+      expect.soft(stored(dual.matchUpId)).toMatchObject({
+        matchUpStatus: IN_PROGRESS,
+        score: { scoreStringSide1: '1-0', scoreStringSide2: '0-1', sets: [{ side1Score: 1, side2Score: 0 }] },
+      });
+      return { waiting: waiting.teams, first: opening.result, reply: call.result, ...state() };
+    }
+    for (const follow of ['line', 'dual'] as const) {
+      const fresh = play(follow, false);
+      expect.soft(play(follow, true)).toStrictEqual(fresh);
+    }
+  },
+);
