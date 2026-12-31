@@ -149,6 +149,7 @@ import {
   relabelledExit,
   changedWinnerReason,
   directionReason,
+  bareTeamNotPlayed,
   localReason,
   localUnplayedSet,
   reenteredReason,
@@ -4752,6 +4753,8 @@ function ownResultOps(
   reportStandingsLinks(args, result);
   lineResult(result, view.line);
   if (view.line) dropsLineScore(result);
+  else if (result.op === 'setMatchUpResult' && bareTeamNotPlayed(args) && noScoreSubmitted(view.existing.score))
+    result.initializesScore = true;
   if (result.op === 'setMatchUpResult' && view.clearsInheritedTieFormat) result.clearsInheritedTieFormat = true;
   if (
     result.op === 'setMatchUpResult' &&
@@ -4786,7 +4789,10 @@ function lineTallyOps(args: PlanArgs) {
     });
     if (!active) return dualTallyOps({ ...line, projectedStatus: TO_BE_PLAYED }, route);
   }
-  return dualTallyOps(line, route, schedulesUnplayed(args));
+  return dualTallyOps(line, route, {
+    schedulesOnly: schedulesUnplayed(args),
+    returnUnplayed: bareTeamNotPlayed(args),
+  });
 }
 
 // For a player who already won, the reserved bye discharges the whole

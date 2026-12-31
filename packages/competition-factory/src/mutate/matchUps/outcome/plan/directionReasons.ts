@@ -102,6 +102,19 @@ export function localUnplayedSet({ view, request, route, write, step }: LocalCal
   return !view.targets.winner?.carriesExit && !view.targets.loserMatchUpCarriesExit;
 }
 
+// Without a score, NOT_PLAYED leaves the other lines in place. A
+// line uses the tally already projected for its team.
+export function bareTeamNotPlayed({ request, view, route, write, step }: LocalCall): boolean {
+  // A withdrawal can re-enter this status on a temporarily empty match.
+  // Only the caller's own view has the standing score and decision.
+  if (!step) return false;
+  if (write?.matchUpStatus !== NOT_PLAYED || request.matchUpStatus !== NOT_PLAYED || request.score) return false;
+  if (view.line) return route === 'only-score' && !view.line.autoCalcDisabled;
+  // A projected score can hide the submitted score on enable. A bare
+  // NOT_PLAYED on a dual must not switch scoring off on disable.
+  return route === 'clear' && !!view.isTeam && !request.flags.enableAutoCalc && !request.flags.disableAutoCalc;
+}
+
 export function localReason(args: LocalCall): AbstainReason | undefined {
   const { route, write, view } = args;
   if (entersDrawnResult(view, route, write)) return undefined;
@@ -110,7 +123,7 @@ export function localReason(args: LocalCall): AbstainReason | undefined {
   if (!route || !write || !local) return 'route';
   // A submitted set routes NOT_PLAYED through removal. The planned
   // reset already supplies the empty score, and removal owns the reply.
-  if (localUnplayedSet(args)) return;
+  if (localUnplayedSet(args) || bareTeamNotPlayed(args)) return;
   // These statuses belong to the match itself. Only a decider can be
   // marked unnecessary outside a dual.
   if (
