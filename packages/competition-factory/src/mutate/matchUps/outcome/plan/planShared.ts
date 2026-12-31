@@ -414,6 +414,9 @@ export const teamWaits = (matchUp?: HydratedMatchUp): boolean =>
   !matchUp.sides?.some((side) => side.bye) &&
   matchUp.sides?.filter((side) => side.participantId).length === 1;
 
+export const calledOffTeamWaits = (matchUp?: HydratedMatchUp) =>
+  (matchUp?.matchUpStatus === CANCELLED || matchUp?.matchUpStatus === ABANDONED) && teamWaits(matchUp);
+
 /** the waiting exit is the feeder's own, or one the feeder's BYE sent on, which records the same source */
 const sentByFeeder = (feeder: HydratedMatchUp, sourceMatchUpId?: string): boolean =>
   !!sourceMatchUpId &&
@@ -827,7 +830,11 @@ export function linkedWinnerPosition(view: OutcomeView, write: MatchUpWrite): nu
   const target = view.targets.winner;
   const position = view.targets.winnerLinkPositions?.[write.winningSide as 1 | 2];
   if (!target || !position) return undefined;
-  if (target.matchUpStatus !== TO_BE_PLAYED || target.hasBye || target.holdsResult) return undefined;
+  if (target.hasBye || target.holdsResult) return undefined;
+  // A called-off dual with one team can receive the other team's
+  // existing position across a link just as it can within a structure.
+  if (target.matchUpStatus !== TO_BE_PLAYED && !calledOffTeamWaits(indexed(view, view.targets.winnerMatchUpId)))
+    return undefined;
   if (target.carriesExit || target.carriedStatuses.length) return undefined;
   return position;
 }
