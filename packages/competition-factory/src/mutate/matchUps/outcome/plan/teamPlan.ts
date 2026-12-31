@@ -996,12 +996,32 @@ export function departedLineUpOps(
     const released = (view.inContextDrawMatchUps ?? []).flatMap((entry): OutcomeOp[] => {
       if (entry.structureId !== structureId || entry.matchUpType !== TEAM) return [];
       const sideNumber = sideOf(entry, drawPosition);
-      return stored(entry.matchUpId, sideNumber)?.lineUp
-        ? [
-            clearedLineUpOp(entry.matchUpId, sideNumber as number),
-            { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
-          ]
-        : [];
+      if (!sideNumber || !stored(entry.matchUpId, sideNumber)?.lineUp) return [];
+      const { matchUpId } = entry;
+      // Only this team's line-up and the seats prepared for its award
+      // leave with it. Keep any other information on the stored sides.
+      const bye = indexed(view, view.targets.loserMatchUpId);
+      const empty =
+        view.participants.requireForScoring &&
+        bye?.matchUpStatus === BYE &&
+        entry.sideExitProvenance?.[sideNumber]?.sourceMatchUpId === bye.matchUpId &&
+        removed.some(
+          (step) => step.op === 'setSideExitProvenance' && step.matchUpId === bye.matchUpId && !step.provenance,
+        ) &&
+        !entry.sides?.some((side) => side.participantId && side.sideNumber !== sideNumber) &&
+        storedDual(drawDefinition, matchUpId)?.sides?.every((side) =>
+          Object.keys(side).every(
+            (key) =>
+              ['sideNumber', 'drawPosition', 'displaySideNumber'].includes(key) ||
+              (key === 'lineUp' && side.sideNumber === sideNumber),
+          ),
+        );
+      return [
+        empty
+          ? { op: 'setSideLineUp', announcedAs: 'ensureSidLineUps', matchUpId, sides: null }
+          : clearedLineUpOp(matchUpId, sideNumber),
+        { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+      ];
     });
     return released.length ? [...released, { op: 'stampUpdatedAt', entity: 'structure', id: structureId }] : [];
   });
