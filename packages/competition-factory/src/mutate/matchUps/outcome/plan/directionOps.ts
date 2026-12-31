@@ -2763,6 +2763,7 @@ function arrivalPolicy(view: OutcomeView, propagateExitStatus?: boolean, previou
     doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit,
     carryReasonPastBye: !view.isTeam && !view.line,
     pendingBye: !view.isTeam && !view.teamsAsPlayers && !view.line && view.participants.requireForScoring,
+    teamsAsPlayers: view.teamsAsPlayers,
     firstArrival: !previous && !view.existing.winningSide,
   };
 }

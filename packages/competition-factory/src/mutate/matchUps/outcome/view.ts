@@ -55,6 +55,7 @@ import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
 import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
+import { teamsSeated, unplayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isLucky } from '@Query/drawDefinition/isLucky';
@@ -1868,8 +1869,10 @@ function downstreamTargets(
   { request, clearingDirection }: BuildViewArgs,
   { matchUpStatus, winningSide, tieMatchUps }: MatchUp,
   walked: Parameters<typeof getTargetsDownstream>[0],
+  keepCalledOffLines: boolean,
 ) {
-  const asked = getTargetsDownstream({ ...walked, clearing: clearingDirection || isClearOutcome(request) });
+  const call = { ...walked, releasesUnassignedLines: !keepCalledOffLines && !isDoubleExit(request.matchUpStatus) };
+  const asked = getTargetsDownstream({ ...call, clearing: clearingDirection || isClearOutcome(request) });
   const own = walked.matchUpId === request.matchUpId;
   const decided = own && !!winningSide && !!request.winningSide;
   // a team's exit entered again, saying whether it is carried
@@ -1880,7 +1883,7 @@ function downstreamTargets(
     typeof request.flags.propagateExitStatus === 'boolean';
   const replaces = decided && (winningSide !== request.winningSide || repeats);
   if (!replaces || !asked.activeDownstream) return asked;
-  return { ...asked, activeDownstream: getTargetsDownstream({ ...walked, clearing: true }).activeDownstream };
+  return { ...asked, activeDownstream: getTargetsDownstream({ ...call, clearing: true }).activeDownstream };
 }
 
 // Only the submitted match checks positions. A carry may arrive in a structure still being filled.
@@ -1888,7 +1891,10 @@ function positionRequirement(submitted: boolean, check: Parameters<typeof positi
   return submitted && !positionsReadyForResult(check) ? { positionsIncomplete: true } : undefined;
 }
 
-export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}): OutcomeView {
+export function buildOutcomeView(
+  args: BuildViewArgs,
+  { submitted = false, keepCalledOffLines = false } = {},
+): OutcomeView {
   const { tournamentRecord, drawDefinition, event, request, policyDefinitions } = args;
   const empty: OutcomeView = {
     hasDrawDefinition: !!drawDefinition,
@@ -1987,12 +1993,12 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
   if (isObject(policyDefinitions)) Object.assign(appliedPolicies, policyDefinitions);
   const requireForScoring = appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring !== false;
 
-  const targets = downstreamTargets(args, matchUp, {
-    requireForScoring,
-    matchUpId: matchUpTieId || request.matchUpId,
-    inContextDrawMatchUps,
-    drawDefinition,
-  });
+  const targets = downstreamTargets(
+    args,
+    matchUp,
+    { requireForScoring, matchUpId: matchUpTieId || request.matchUpId, inContextDrawMatchUps, drawDefinition },
+    keepCalledOffLines,
+  );
   const targetData = targets.targetData;
   const qualifying = qualifyingTarget(structure, inContextMatchUp, targetData?.targetLinks?.winnerTargetLink);
   const drawView = {
@@ -2459,6 +2465,7 @@ function lineViewOf({
         projectsByeWinner: !autoCalcDisabled && projectsByeWinner,
         winnerSeatEmpty: lineWinnerSeatEmpty({ dualMatchUp, winningSide: request.winningSide }),
         missesTeam: lineMissesTeam(dualMatchUp),
+        teamsSeated: teamsSeated(dualMatchUp),
         withoutTeams: [1, 2].every((winningSide) => lineWinnerSeatEmpty({ dualMatchUp, winningSide })),
         projectedWinningSide: exitStands || keepsDualDecision ? dualMatchUp.winningSide : projectedWinningSide,
         dualMatchUpId: matchUpTieId,
@@ -2739,7 +2746,13 @@ function lineDualRewrite(
   projectedWinningSide?: number,
 ): NonNullable<OutcomeView['line']>['dualRewrite'] {
   const rewrite = dualRewrite(args);
-  if (isClearOutcome(request)) delete rewrite.sides;
+  // An unplayed line with no line-ups should not pin the teams' current positions to the dual.
+  const bareCallOff =
+    teamsSeated(args.dualMatchUp) &&
+    !request.winningSide &&
+    unplayedLine(request) &&
+    !rewrite.sides?.some((side) => (side as { lineUp?: unknown }).lineUp);
+  if (isClearOutcome(request) || bareCallOff) delete rewrite.sides;
   return {
     ...rewrite,
     ...initialEmptyDualTally({ ...args, request, projectedWinningSide }),

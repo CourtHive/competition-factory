@@ -186,7 +186,12 @@ export function planWrite(request: OutcomeRequest, view: OutcomeView, route: Rou
       );
     case 'existing-winner-removed':
       return applyScoreAndStatus(
-        { ...asIs, matchUpStatus: matchUpStatus ?? TO_BE_PLAYED, removeWinningSide: true },
+        {
+          ...asIs,
+          matchUpStatus: matchUpStatus ?? TO_BE_PLAYED,
+          removeWinningSide: true,
+          removeScore: !!view.teamWinnerFromLines && matchUpStatus === CANCELLED,
+        },
         request,
         view,
       );

@@ -3,7 +3,7 @@ import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventTyp
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
-import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import { heldByPlayedLine, onlyUnassignedCallOffs } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 
 // constants and types
@@ -32,6 +32,7 @@ type Walk = {
   carriedExitsAreInert?: boolean;
   clearing?: boolean;
   requireForScoring?: boolean;
+  releasesUnassignedLines?: boolean;
 };
 
 /**
@@ -57,6 +58,7 @@ export function getTargetsDownstream(params: {
   /** A clear withdraws each exit the source produced, including its onward carries. */
   clearing?: boolean;
   requireForScoring?: boolean;
+  releasesUnassignedLines?: boolean;
   matchUpId: string;
 }): ResultType & {
   targetData?: ReturnType<typeof positionTargets>;
@@ -70,6 +72,7 @@ export function getTargetsDownstream(params: {
     carriedExitsAreInert: !!params.convergence,
     clearing: params.clearing,
     requireForScoring: params.requireForScoring,
+    releasesUnassignedLines: params.releasesUnassignedLines,
   };
   const activeDownstream = activeBelow({ ...params, targetData }, walk);
   if (walk.refused) return walk.refused;
@@ -138,6 +141,10 @@ function lostToPendingAward(walk: Walk, source?: HydratedMatchUp, receiver?: Hyd
     return false;
   const loser = source.sides?.find((side) => side.sideNumber !== source.winningSide)?.participantId;
   return !!loser && receiver.sides?.some((side) => side.participantId === loser);
+}
+
+function holdsTeam(walk: Walk, match?: HydratedMatchUp) {
+  return heldByPlayedLine(match) && !(walk.releasesUnassignedLines && onlyUnassignedCallOffs(match));
 }
 
 function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
@@ -341,7 +348,7 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
   // if a winnerMatchUp contains a WALKOVER and its source matchUps have no winningSides it cannot be considered active
   // unless one of its downstream matchUps is active
   // a clear takes this match's teams out of the next ones, where a line they played holds them, exit or not
-  const held = walk.clearing && [loserMatchUp, winnerMatchUp].find(heldByPlayedLine);
+  const held = walk.clearing && [loserMatchUp, winnerMatchUp].find((match) => holdsTeam(walk, match));
   if (held) return blocksClear(walk, held);
   if (contestedDoubleExit(loserMatchUp)) return blocksClear(walk, loserMatchUp);
   if (contestedDoubleExit(winnerMatchUp)) return blocksClear(walk, winnerMatchUp);
@@ -356,12 +363,12 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
   const loserSideActive =
     lostToPendingAward(walk, targetData?.matchUp, loserMatchUp) ||
     (!!loserMatchUp?.winningSide && !loserMatchUpExit && !isLoserMatchUpWalkoverWithOnePlayer) ||
-    inPlay(loserMatchUp);
+    inPlay(walk, loserMatchUp);
   const winnerSideActive =
     (!!winnerMatchUp?.winningSide &&
       winnerDrawPositionsCount === 2 &&
       (!isExit(winnerMatchUp?.matchUpStatus) || winnerSideResolved)) ||
-    inPlay(winnerMatchUp);
+    inPlay(walk, winnerMatchUp);
   if (loserSideActive) return blocksClear(walk, loserMatchUp);
   if (recordedWinnerExit || winnerSideActive) return blocksClear(walk, winnerMatchUp);
 
@@ -423,7 +430,8 @@ const IN_PLAY_STATUSES: MatchUpStatusUnion[] = [AWAITING_RESULT, IN_PROGRESS, IN
  * here (the result tests above own it), and neither is a BYE or an exit, whose activity is a matter of provenance
  * (`isPropagatedExit`, `contestedDoubleExit`) rather than of play.
  */
-function inPlay(candidate?: HydratedMatchUp): boolean {
+function inPlay(walk: Walk, candidate?: HydratedMatchUp): boolean {
+  if (walk.releasesUnassignedLines && onlyUnassignedCallOffs(candidate)) return false;
   if (!candidate || candidate.winningSide) return false;
   const matchUpStatus = candidate.matchUpStatus;
   if (matchUpStatus === BYE || isExit(matchUpStatus) || isDoubleExit(matchUpStatus)) return false;
