@@ -5,7 +5,15 @@ import { noScoreSubmitted, omitExitScore } from '../noScoreSubmitted';
 import { bareResultRequest, CLEAR_SCORE, indexed } from './planShared';
 
 // constants and types
-import { TO_BE_PLAYED, WALKOVER, DEFAULTED, INCOMPLETE, CANCELLED, ABANDONED } from '@Constants/matchUpStatusConstants';
+import {
+  TO_BE_PLAYED,
+  WALKOVER,
+  DEFAULTED,
+  INCOMPLETE,
+  CANCELLED,
+  ABANDONED,
+  NOT_PLAYED,
+} from '@Constants/matchUpStatusConstants';
 import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
@@ -84,6 +92,11 @@ export function unawardedExit({ request, route, view, write, direction }: PlanAr
   const { existing, participants } = view;
   if (view.isTeam || view.line || participants.count !== 1) return false;
   if (route === CLEAR_SCORE || route === 'clear') {
+    const unplayed =
+      write?.matchUpStatus === NOT_PLAYED &&
+      participants.requireForScoring &&
+      !view.teamsAsPlayers &&
+      !!view.inContextDrawMatchUps?.some((m) => m.loserMatchUpId === request.matchUpId);
     // With no award, a locally entered exit has sent nobody along either link.
     // A receipt from another match still needs its feeder.
     return (
@@ -96,7 +109,8 @@ export function unawardedExit({ request, route, view, write, direction }: PlanAr
         (route === 'clear' &&
           (write.matchUpStatus === CANCELLED ||
             write.matchUpStatus === ABANDONED ||
-            write.matchUpStatus === INCOMPLETE))) &&
+            write.matchUpStatus === INCOMPLETE ||
+            unplayed))) &&
       !write.winningSide &&
       noScoreSubmitted(existing.score) &&
       noScoreSubmitted(request.score) &&

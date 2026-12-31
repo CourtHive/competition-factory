@@ -1423,6 +1423,7 @@ function releaseLoser(
   // Keep the seat advanced, but withdraw its receipt here and onward.
   if (
     state.clearWinner &&
+    !view.teamsAsPlayers &&
     view.participants.requireForScoring &&
     match.matchUpStatus === BYE &&
     leavesWithPlayer(match, new Set([feed.position]))

@@ -2090,6 +2090,7 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
     ),
     found: true,
     isTeam,
+    ...(args.teamsAsPlayers && { teamsAsPlayers: true as const }),
     ...dualCallFields({
       request,
       matchUp,
