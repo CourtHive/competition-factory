@@ -81,6 +81,11 @@ export function localUnplayedSet({ view, request, route, write, step }: LocalCal
   )
     return false;
   if (view.line) {
+    // Without line-ups the removal also prepares the sides. Replacing
+    // an existing dual score announces the dual before the line.
+    const dual = indexed(view, view.line.dualMatchUpId);
+    const sides = view.line.dualRewrite.sides;
+    if (!dual || dual.score || !sides?.every((side) => (side as { lineUp?: unknown }).lineUp)) return false;
     // A line projected inside a correction sees the reopened dual.
     // Only its own call can check whether the dual was already decided.
     return (
@@ -91,7 +96,10 @@ export function localUnplayedSet({ view, request, route, write, step }: LocalCal
       (view.existing.matchUpStatus === TO_BE_PLAYED || view.existing.matchUpStatus === NOT_PLAYED)
     );
   }
-  return !((view.isTeam || view.teamsAsPlayers) && view.existing.winningSide);
+  // Removing a result beside an exit can rewrite the other match's
+  // receipts. A direct team result can also change the group tally.
+  if (view.targets.winner?.carriesExit || view.targets.loserMatchUpCarriesExit) return false;
+  return !((view.isTeam || view.teamsAsPlayers) && (view.existing.winningSide || view.draw.tallied));
 }
 
 export function localReason(args: LocalCall): AbstainReason | undefined {
