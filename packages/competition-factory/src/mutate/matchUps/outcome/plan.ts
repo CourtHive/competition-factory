@@ -90,6 +90,7 @@ import {
   propagatesSingleExit,
   isSettleWrite,
   indexed,
+  teamWaits,
   loserByeArrival,
   heldByeLoser,
   reentersWinner,
@@ -119,7 +120,9 @@ import {
   clearedTallyLines,
   departedLineUpOps,
   reopenTeamAward,
+  reopenedWinnerSides,
   decidedAfterWithdrawal,
+  carriedByeDualSides,
   confirmedWinnerLineUp,
   arrivedLineUpOps,
   calledOffPointsOps,
@@ -1712,6 +1715,50 @@ export function planOutcome(args: PlanArgs): OutcomePlan {
   return plan;
 }
 
+// A call-off prepared the sides with one team missing. Seat the second
+// team after its placement and line-up writes, whether a line or a team
+// result sent it. The outer projection includes any preceding withdrawal.
+function seatCalledOffWinner(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
+  const { view, direction } = args.dual ?? args;
+  if (!view.isTeam || !plan.ops || plan.recordedResult) return plan;
+  const matchUpId = direction?.winner?.matchUpId ?? view.targets.winnerMatchUpId;
+  if (!matchUpId) return plan;
+  const waiting = indexed(view, matchUpId);
+  if (
+    !waiting?.structureId ||
+    waiting.structureId !== view.targets.source.structureId ||
+    (waiting.matchUpStatus !== CANCELLED && waiting.matchUpStatus !== ABANDONED)
+  )
+    return plan;
+  const reopens =
+    view.existing.winningSide &&
+    plan.ops.some(
+      (op) => op.op === 'setMatchUpResult' && op.matchUpId === matchUpId && op.matchUpStatus === TO_BE_PLAYED,
+    );
+  if (!reopens && (direction?.winner?.matchUpId !== matchUpId || !teamWaits(waiting))) return plan;
+  // Only its seat and line-up determine the receiver's sides. Folding
+  // a result here would also need a clock that a direct call has not read.
+  const seat = plan.ops.filter(
+    (op) => (op.op === 'setMatchUpDrawPositions' || op.op === 'setSideLineUp') && op.matchUpId === matchUpId,
+  );
+  if (!seat.some((op) => op.op === 'setMatchUpDrawPositions')) return plan;
+  const after = args.project?.(seat);
+  const arrived = after?.inContextDrawMatchUps.find((m) => m.matchUpId === matchUpId);
+  if (!after || !arrived) return { abstain: 'team' };
+  const sides =
+    reopens && args.drawDefinition
+      ? reopenedWinnerSides(view, args.drawDefinition, waiting, arrived, !!args.dual)
+      : carriedByeDualSides(after.drawDefinition, arrived);
+  if (sides === undefined) return plan;
+  // The new array needs its own settle pass. An earlier change of result
+  // can still owe line or BYE updates on the other link.
+  const ops: OutcomeOp[] = [
+    ...plan.ops,
+    { op: 'setSideLineUp', announcedAs: 'ensureSidLineUps', matchUpId, sides, quiet: true },
+  ];
+  return args.settles?.(ops) ? { abstain: 'settle' } : { ...plan, ops };
+}
+
 /** A team keeps its line-up in each match it is still in, though its place there was taken back and given again. */
 function keepsLineUps(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const { drawDefinition } = args;
@@ -1827,7 +1874,7 @@ function planResult(args: PlanArgs): OutcomePlan {
   const ordered = plan.ops ? { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) } : plan;
   const done = wholeCarry(args, ordered);
   const resumed = done.ops && !done.recordedResult ? { ...done, ops: decidedAfterWithdrawal(args, done.ops) } : done;
-  const kept = keepsLineUps(args, resumed);
+  const kept = seatCalledOffWinner(args, keepsLineUps(args, resumed));
   return releasedTeamResult(args, kept) ?? withPlayedExits(args, kept);
 }
 
