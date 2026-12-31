@@ -150,6 +150,7 @@ import {
   changedWinnerReason,
   directionReason,
   bareTeamNotPlayed,
+  scoredTeamNotPlayed,
   localReason,
   localUnplayedSet,
   reenteredReason,
@@ -4729,6 +4730,11 @@ function ownResultOps(
   if (view.line) dropsLineScore(result);
   else if (result.op === 'setMatchUpResult' && bareTeamNotPlayed(args) && noScoreSubmitted(view.existing.score))
     result.initializesScore = true;
+  if (result.op === 'setMatchUpResult' && view.isTeam && scoredTeamNotPlayed(args)) {
+    const dual = indexed(view, matchUpId);
+    const ids = dual && exitScoreLines(dual);
+    if (ids) result.exitScoreLines = ids;
+  }
   if (result.op === 'setMatchUpResult' && view.clearsInheritedTieFormat) result.clearsInheritedTieFormat = true;
   if (
     result.op === 'setMatchUpResult' &&
@@ -4754,14 +4760,21 @@ function lineTallyOps(args: PlanArgs) {
   if (!line) return [];
   // A discarded set cannot start the dual. Count the other lines and
   // the score this line actually stores, as the group tally does.
-  if (line.projectedStatus === IN_PROGRESS && write && request.matchUpId && localUnplayedSet(args)) {
+  const scored = scoredTeamNotPlayed(args);
+  if (write && request.matchUpId && (localUnplayedSet(args) || scored)) {
+    const projectedTieMatchUps = writtenLine(
+      line.projectedTieMatchUps,
+      request.matchUpId,
+      writtenScore(request, write),
+    );
     const active = isActiveMatchUp({
-      tieMatchUps: writtenLine(line.projectedTieMatchUps, request.matchUpId, writtenScore(request, write)),
+      tieMatchUps: projectedTieMatchUps,
       matchUpStatus: line.dualMatchUpStatus,
       score: line.projectedScore as Score,
       winningSide: line.dualWinningSide,
     });
-    if (!active) return dualTallyOps({ ...line, projectedStatus: TO_BE_PLAYED }, route);
+    const projectedStatus = !active && line.projectedStatus === IN_PROGRESS ? TO_BE_PLAYED : line.projectedStatus;
+    return dualTallyOps({ ...line, projectedTieMatchUps, projectedStatus }, route, { scored, returnUnplayed: scored });
   }
   return dualTallyOps(line, route, {
     schedulesOnly: schedulesUnplayed(args),
