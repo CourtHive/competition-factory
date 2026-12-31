@@ -2434,8 +2434,9 @@ function projectReceiver(projection: Projection, feed: Feed, policy: Parameters<
   const { arrivals, visited } = projection;
   const id = feed.match.matchUpId;
   const revisit = visited.has(id);
+  const first = revisit ? arrivals.get(id) : undefined;
   if (revisit) {
-    if (!joinArrivals(projection, arrivals.get(id), feed)) return undefined;
+    if (!joinArrivals(projection, first, feed)) return undefined;
     arrivals.delete(id);
   }
   if (!projectAssignment(projection, feed)) return undefined;
@@ -2444,10 +2445,18 @@ function projectReceiver(projection: Projection, feed: Feed, policy: Parameters<
   // this call. Its claim still has to be resolved against the first arrival.
   const placed =
     revisit && !feed.linked && feed.position && projection.assignments.get(feed.match.structureId)?.has(feed.position);
+  // Both paths can pass through BYEs. The first brought the player.
+  // The second fills the reserved position beside that same player.
+  const opposite = first?.feed;
+  const throughByes =
+    feed.previous === BYE &&
+    opposite?.previous === BYE &&
+    opposite.claim.kind === 'entrant' &&
+    holdsPosition(feed.match, opposite.claim.participantId, opposite.position);
+  let projected = !!placed && (feed.claim.kind !== 'bye' || throughByes);
   // A paired BYE entering the final takes a position from the receiving
   // structure. Within a structure the earlier BYE must retain its own position.
-  let projected = !!placed && feed.claim.kind !== 'bye';
-  if (placed && feed.claim.kind === 'bye' && !projection.view.isTeam && !projection.view.line) {
+  if (placed && !projected && !projection.view.isTeam && !projection.view.line) {
     const target = indexed(projection.view, feed.match.winnerMatchUpId);
     // A provisional reservation can meet the second BYE one round
     // before the crossing. Both arrivals belong to this same projection.
