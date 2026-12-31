@@ -361,3 +361,59 @@ for (const drawType of [COMPASS, DOUBLE_ELIMINATION])
           expect(actual).toStrictEqual(fresh);
         },
       );
+
+it.each([WALKOVER, DEFAULTED] as const)(
+  'keeps the carried team line-up when a later result completes a %s',
+  (donor) => {
+    const run = (swapFirst: boolean) => {
+      const { opposite: source, match } = open(COMPASS, TEAM);
+      const swap = () =>
+        expect(
+          engine.swapDrawPositionAssignments({ drawId, structureId: source.structureId, drawPositions: [1, 2] })
+            .success,
+        ).toBe(true);
+      if (swapFirst) swap();
+      enter(source, { matchUpStatus: donor, winningSide: 2 }, { propagateExitStatus: true });
+      if (!swapFirst) swap();
+      const held = winnerGoesTo(loserGoesTo(source));
+      const receiver = loserGoesTo(held);
+      const onward = winnerGoesTo(held);
+      const prior = structuredClone(stored(held.matchUpId).sides?.[0]);
+      const state = (entered: boolean) => {
+        const { record, entities } = snapshot();
+        const meeting = defined(entities.get('match ' + held.matchUpId)).content;
+        // The swap already dropped this line-up. Neither call changes that side.
+        if ('sides' in meeting) {
+          expect(meeting.sides?.[0]).toStrictEqual(prior);
+          if (meeting.sides?.[0]) delete meeting.sides[0].lineUp;
+        }
+        // The advancing opponent's next line-up is a separate, open case.
+        const next = defined(entities.get('match ' + onward.matchUpId)).content;
+        if (entered && 'sides' in next) delete next.sides;
+        return { record, teams: standing() };
+      };
+      const id = receiver.matchUpId;
+      expect(receiver).toMatchObject({ structureName: 'Southwest', roundNumber: 1, roundPosition: 1 });
+      expect(stored(id)).not.toHaveProperty('sides');
+      const copy = vi.spyOn(recording, 'recordWholeCall').mockClear();
+      const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+      const result = announced(id, () =>
+        enter(match, { matchUpStatus: WALKOVER, winningSide: 1 }, { propagateExitStatus: false }),
+      );
+      expect(copy).not.toHaveBeenCalled();
+      expect(old).not.toHaveBeenCalled();
+      const after = { result, ...state(true), receiver: structuredClone(stored(id)) };
+      const cleared = announced(match.matchUpId, () => enter(match, clear));
+      return { after, cleared, ...state(false) };
+    };
+    const actual = run(false);
+    const fresh = run(true);
+    expect(fresh.after.receiver).toMatchObject({
+      matchUpStatus: donor,
+      sides: [{ sideNumber: 1, lineUp: expect.any(Array) }, { sideNumber: 2 }],
+    });
+    expect(fresh.after.receiver.sides?.[0].lineUp).toHaveLength(3);
+    expect(actual.after.receiver).toStrictEqual(fresh.after.receiver);
+    expect(actual).toStrictEqual(fresh);
+  },
+);

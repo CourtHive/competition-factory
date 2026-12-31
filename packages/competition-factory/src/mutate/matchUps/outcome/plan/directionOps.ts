@@ -30,6 +30,7 @@ import { projectedByeCrossing } from './projectedByeCrossing';
 import { notesReason, scheduleReason } from './schedulePlan';
 import { plannedWinnerReceipt } from './producedTarget';
 import { carriedByeReplay } from './carriedByeSeat';
+import { arrivedLineUpOps } from './teamPlan';
 import { scheduleArrivals } from './scheduleArrivals';
 import { isDoubleExit } from '@Validators/isExit';
 import { doubleExitKeepsFirstMatchBye, firstMatchBye, reservedFirstMatchBye } from './firstMatchBye';
@@ -1962,7 +1963,8 @@ export function remainingExitArrival(
     if (receipt === 'replay') return view.isTeam ? undefined : carriedByeReplay(view, working);
     const status = carriedExitStatus(mark);
     if ((status !== WALKOVER && status !== DEFAULTED) || !mark.previousMatchUpStatus) continue;
-    return projectArrivals({ view, project: (more) => args.project?.([...ops, ...more]) }, working, [
+    const project = (more: OutcomeOp[]) => args.project?.([...ops, ...more]);
+    const arrival = projectArrivals({ view, project }, working, [
       {
         match,
         feeder,
@@ -1972,6 +1974,18 @@ export function remainingExitArrival(
         claim: { kind: 'exit', status, participantId: carrier.participantId },
       },
     ]);
+    if (!view.isTeam || !arrival || !match.loserMatchUpId) return arrival;
+    // The held exit can now send its team down the loser link. Include
+    // that team's line-up only where this arrival newly seats it.
+    const lineUps = arrivedLineUpOps({ view: { ...view, ...working }, project }, working.drawDefinition, arrival);
+    const carried = lineUps?.filter(
+      (op) =>
+        op.op === 'setSideLineUp' &&
+        op.matchUpId === match.loserMatchUpId &&
+        'participantId' in op &&
+        op.participantId === carrier.participantId,
+    );
+    return carried && [...arrival, ...carried];
   }
   return undefined;
 }
