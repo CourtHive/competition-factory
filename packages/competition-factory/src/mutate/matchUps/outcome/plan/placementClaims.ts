@@ -1,3 +1,4 @@
+import { isDoubleExit } from '@Validators/isExit';
 import { teamWaits } from './planShared';
 import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
 import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
@@ -669,6 +670,20 @@ function acceptsSeat({ match, position, claim, feeder, linked, released }: Feed,
   );
 }
 
+// A double exit leaves the losing position empty. Against another open
+// position that makes a BYE even when the receiver was called off.
+function linkedBye({ linked, claim, previous, match }: Feed, peer: Claim) {
+  return (
+    linked &&
+    claim.kind === 'bye' &&
+    isDoubleExit(previous) &&
+    peer.kind === 'open' &&
+    !match.tieMatchUps &&
+    !match.collectionId &&
+    !match.sideExitProvenance
+  );
+}
+
 /** Project the new positions before deriving sides. The other side is an independent claim,
  * including when it is the only player entitled to continue. */
 export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected = false): Receiver | undefined {
@@ -684,7 +699,8 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
   const status = match.matchUpStatus;
   // A called-off match takes the seat and the receipt. Neither side has
   // to resolve against the other until the interruption is cleared.
-  if ((status === ABANDONED || status === CANCELLED) && !match.winningSide && claim.kind !== 'bye') {
+  const calledOff = (status === ABANDONED || status === CANCELLED) && !match.winningSide;
+  if (calledOff && claim.kind !== 'bye') {
     return { feed, positions, side, peer: occupant(draw, match, other), result: { status } };
   }
   const peer = opposite(draw, feed, side === 1 ? 2 : 1, other);
@@ -706,8 +722,9 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
     policy.carryReasonPastBye &&
     (claim.kind === 'exit' || ((claim.kind === 'entrant' || claim.kind === 'bye') && policy.firstArrival)) &&
     status === INCOMPLETE;
+  const bye = calledOff && linkedBye(feed, peer);
   const stored = {
-    matchUpStatus: waits || reopens ? TO_BE_PLAYED : match.matchUpStatus,
+    matchUpStatus: waits || reopens || bye ? TO_BE_PLAYED : match.matchUpStatus,
     // No winner went on from the vacant seat. The two losses now decide the match together.
     winningSide:
       feed.awardWithdrawal && claim.kind === 'exit' && match.winningSide === side ? undefined : match.winningSide,
