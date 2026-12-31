@@ -1,3 +1,4 @@
+import { exitToAwaitedLoser } from '@Query/matchUp/exitToAwaitedLoser';
 import { resultActions } from './resultActions';
 import { positionsReadyForResult } from '@Query/matchUp/positionsReadyForResult';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
@@ -38,7 +39,11 @@ import {
 } from '@Query/drawDefinition/positionActions/actionPolicyUtils';
 
 // constants, fixtures and types
-import { POLICY_TYPE_MATCHUP_ACTIONS, POLICY_TYPE_POSITION_ACTIONS } from '@Constants/policyConstants';
+import {
+  POLICY_TYPE_MATCHUP_ACTIONS,
+  POLICY_TYPE_POSITION_ACTIONS,
+  POLICY_TYPE_SCORING,
+} from '@Constants/policyConstants';
 import { MatchUpsMap, PolicyDefinitions, TournamentRecords, ResultType } from '@Types/factoryTypes';
 import POLICY_MATCHUP_ACTIONS_DEFAULT from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
 import { ADD_PENALTY, ADD_PENALTY_METHOD } from '@Constants/positionActionConstants';
@@ -422,7 +427,13 @@ function addStandardActions({
   const hasParticipants = matchUp.sides?.filter((s) => s?.participantId).length === 2;
 
   // a malformed round link is an error: the matchUp's actions are not offered over it
-  const targets = getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId });
+  const requireForScoring = appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring !== false;
+  const targets = getTargetsDownstream({
+    inContextDrawMatchUps,
+    drawDefinition,
+    matchUpId,
+    requireForScoring,
+  });
   if (targets.error) return decorateResult({ result: targets, stack: 'matchUpActions' });
   const { targetData, activeDownstream } = targets;
 
@@ -520,7 +531,13 @@ function addStandardActions({
     winningSide: undefined,
   } as const;
   const dualId = isCollectionMatchUp && hasOutcomeToRemove && inContextMatchUp?.matchUpTieId;
-  const clearTargets = targetsForClear(targets, drawDefinition, inContextDrawMatchUps, dualId || matchUpId);
+  const clearTargets = targetsForClear(
+    targets,
+    drawDefinition,
+    inContextDrawMatchUps,
+    dualId || matchUpId,
+    requireForScoring,
+  );
   if (clearTargets.error) return decorateResult({ result: clearTargets, stack: 'matchUpActions' });
   const held = heldClear({
     isLine: !!dualId,
@@ -551,14 +568,21 @@ function addStandardActions({
   // EXIT — a WALKOVER or DEFAULTED recorded before the second opponent arrives. The
   // participant already here is ill, injured, or defaulted for conduct between matches; the EMPTY side is
   // awarded the matchUp and whoever arrives there takes the walkover. SCORE cannot express it, as it needs
-  // two participants. Offered exactly where `setMatchUpState` accepts it: an undecided matchUp holding one
-  // participant whose empty side `exitAwardable` allows (never a BYE, never a seat claimed by nobody).
+  // two participants. Offered where result entry accepts it: an undecided matchUp holding one
+  // participant, with an open feed, a qualifier or a loser still on the way to the empty side.
   // Offered again while one it recorded is still pending: until the opponent arrives the director may
   // change WALKOVER <-> DEFAULTED and its reason, or clear it (CLEAR_SCORE); once they arrive it is a decided
   // walkover like any other. `recorded` names what stands, so a form can start from it.
   const loneExit =
     scoringActive && !isCollectionMatchUp && !carriedExit
-      ? exitBeforeTheOpponentArrives({ inContextMatchUp, structure, drawDefinition, hasOutcomeToRemove })
+      ? exitBeforeTheOpponentArrives({
+          requireForScoring,
+          inContextDrawMatchUps,
+          inContextMatchUp,
+          structure,
+          drawDefinition,
+          hasOutcomeToRemove,
+        })
       : undefined;
   if (loneExit) {
     validActions.push({
@@ -652,11 +676,12 @@ function targetsForClear(
   drawDefinition: DrawDefinition,
   inContextDrawMatchUps: HydratedMatchUp[] | undefined,
   matchUpId: string,
+  requireForScoring: boolean,
 ) {
   const source = targets.targetData?.matchUp;
   // a line played further on holds a team match's clear while its score can still change
   if (!targets.activeDownstream && source?.matchUpId === matchUpId && !source.tieMatchUps) return targets;
-  return getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId, clearing: true });
+  return getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId, clearing: true, requireForScoring });
 }
 
 type LoneExit = {
@@ -667,14 +692,18 @@ type LoneExit = {
 };
 
 function exitBeforeTheOpponentArrives({
+  requireForScoring,
+  inContextDrawMatchUps,
   hasOutcomeToRemove,
   inContextMatchUp,
   drawDefinition,
   structure,
 }: {
+  requireForScoring: boolean;
   inContextMatchUp?: HydratedMatchUp;
   drawDefinition: DrawDefinition;
   hasOutcomeToRemove: boolean;
+  inContextDrawMatchUps?: HydratedMatchUp[];
   structure?: Structure;
 }): LoneExit | undefined {
   // AD_HOC sides are assigned, never arrived at: there is no opponent on the way to take a walkover
@@ -688,7 +717,18 @@ function exitBeforeTheOpponentArrives({
   if (exitingSideNumber === undefined || ![1, 2].includes(exitingSideNumber)) return undefined;
   const winningSide = 3 - exitingSideNumber;
   const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId: structure?.structureId });
-  if (!exitAwardable({ positionAssignments, inContextMatchUp, winningSide })) return undefined;
+  if (
+    !exitAwardable({ positionAssignments, inContextMatchUp, winningSide }) &&
+    (!requireForScoring ||
+      !exitToAwaitedLoser({
+        drawDefinition,
+        inContextDrawMatchUps,
+        inContextMatchUp,
+        winningSide,
+        positionAssignments,
+      }))
+  )
+    return undefined;
   const exiting = { exitingParticipantId, exitingSideNumber, winningSide };
   if (!hasOutcomeToRemove) return exiting;
 
