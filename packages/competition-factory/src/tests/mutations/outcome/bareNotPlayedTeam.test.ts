@@ -1,0 +1,132 @@
+import { drawId, enter, generateTeams, lines, matches, played, standing } from './ruleExamples/standingDraw';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
+import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { setSubscriptions } from '@Global/state/globalState';
+import { afterEach, expect, it, vi } from 'vitest';
+import { snapshot, stored } from './clearRecord';
+import { defined } from '@Tests/helpers/defined';
+import engine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
+
+// constants and types
+import { FIRST_ROUND_LOSER_CONSOLATION, ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { ABANDONED, CANCELLED, IN_PROGRESS, NOT_PLAYED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+
+afterEach(() => {
+  setSubscriptions({ subscriptions: {} });
+  vi.restoreAllMocks();
+  setClock();
+  engine.reset();
+});
+
+function start(drawType: string) {
+  setSubscriptions({ subscriptions: {} });
+  setClock('2026-10-25T00:01:00.000Z');
+  generateTeams({ drawType, drawSize: 8, structureOptions: { groupSize: 4 } });
+  const dual = defined(matches().find((m) => m.roundNumber === 1 && m.sides?.every((s) => s.participantId)));
+  const [first, second] = lines(dual);
+  return { dual, first, second };
+}
+
+function unplayed(matchUpId: string, propagateExitStatus: boolean) {
+  const prepared = structuredClone(storedRecord());
+  const params = { matchUpId, drawId, outcome: { matchUpStatus: NOT_PLAYED }, propagateExitStatus };
+  const rec = vi.spyOn(recording, 'recordWholeCall').mockClear();
+  const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+  const call = playCall({ prepared, params });
+  expect(call.result.success).toBe(true);
+  assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+  expect.soft(rec).not.toHaveBeenCalled();
+  expect.soft(old).not.toHaveBeenCalled();
+  return call.result;
+}
+
+const state = () => ({ record: snapshot().record, teams: standing() });
+
+for (const drawType of [SINGLE_ELIMINATION, FIRST_ROUND_LOSER_CONSOLATION, ROUND_ROBIN]) {
+  it.each(['team', 'line'] as const)(`${drawType} marks a %s not played without a score and repeats it`, (kind) => {
+    const { dual, first } = start(drawType);
+    const { matchUpId } = kind === 'team' ? dual : first;
+    const result = unplayed(matchUpId, true);
+    const initial = state();
+    if (kind === 'line') {
+      expect(result).toStrictEqual({
+        success: true,
+        tieMatchUpResult: {
+          success: true,
+          score: { scoreStringSide1: '0-0', scoreStringSide2: '0-0', sets: [{ side1Score: 0, side2Score: 0 }] },
+          winningSide: undefined,
+          removeWinningSide: false,
+          tieFormatRemoved: true,
+        },
+      });
+      expect(stored(dual.matchUpId)).not.toHaveProperty('score');
+    } else expect(result).toStrictEqual({ success: true });
+    const raw = stored(matchUpId);
+    expect(raw.matchUpStatus).toBe(NOT_PLAYED);
+    expect(raw).not.toHaveProperty('winningSide');
+    expect(raw).not.toHaveProperty('sideExitProvenance');
+    if (kind === 'line') expect(stored(dual.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(unplayed(matchUpId, false)).toStrictEqual(result);
+    expect(state()).toStrictEqual(initial);
+    const fresh = start(drawType);
+    expect(unplayed((kind === 'team' ? fresh.dual : fresh.first).matchUpId, false)).toStrictEqual(result);
+    expect(state()).toStrictEqual(initial);
+  });
+
+  it(`${drawType} keeps the other line's points when a line is not played`, () => {
+    const run = (wonFirst: boolean) => {
+      const { dual, first, second } = start(drawType);
+      if (wonFirst) enter(first, played(2));
+      const result = unplayed(second.matchUpId, false);
+      if (!wonFirst) enter(first, played(2));
+      expect(stored(dual.matchUpId).matchUpStatus).toBe(IN_PROGRESS);
+      expect(stored(first.matchUpId).winningSide).toBe(2);
+      expect(stored(second.matchUpId).matchUpStatus).toBe(NOT_PLAYED);
+      expect(result).toMatchObject({
+        tieMatchUpResult: { success: true, score: { scoreStringSide1: wonFirst ? '0-1' : '0-0' } },
+      });
+      return state();
+    };
+    expect(run(true)).toStrictEqual(run(false));
+  });
+}
+
+it.each([CANCELLED, ABANDONED] as const)('replaces a team %s without leaving its score behind', (matchUpStatus) => {
+  const play = (previous: boolean) => {
+    const { dual } = start(SINGLE_ELIMINATION);
+    if (previous) enter(dual, { matchUpStatus });
+    const result = unplayed(dual.matchUpId, false);
+    expect.soft(stored(dual.matchUpId)).not.toHaveProperty('score');
+    return { result, ...state() };
+  };
+  expect(play(true)).toStrictEqual(play(false));
+});
+
+it('does not switch a manual team match back to automatic scoring', () => {
+  const { dual } = start(SINGLE_ELIMINATION);
+  const { matchUpId } = dual;
+  expect(engine.disableTieAutoCalc({ drawId, matchUpId }).success).toBe(true);
+  const result = unplayed(matchUpId, false);
+  const raw = stored(matchUpId);
+  expect(raw.matchUpStatus).toBe(NOT_PLAYED);
+  expect(raw.disableAutoCalc).toBe(true);
+  const initial = state();
+  expect(unplayed(matchUpId, false)).toStrictEqual(result);
+  expect(state()).toStrictEqual(initial);
+});
+
+it('keeps a team match in progress when its first line has already scored', () => {
+  const { dual, first } = start(SINGLE_ELIMINATION);
+  enter(first, played(2));
+  const initial = state();
+  const result = unplayed(dual.matchUpId, false);
+  expect(result).toStrictEqual({ success: true });
+  const team = stored(dual.matchUpId);
+  expect(team.matchUpStatus).toBe(IN_PROGRESS);
+  expect(team.score?.scoreStringSide1).toBe('0-1');
+  expect(state()).toStrictEqual(initial);
+});

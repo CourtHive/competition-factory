@@ -147,6 +147,7 @@ import {
   relabelledExit,
   changedWinnerReason,
   directionReason,
+  bareTeamNotPlayed,
   localReason,
   reenteredReason,
   removalReason,
@@ -4682,6 +4683,8 @@ function ownResultOps(
   reportStandingsLinks(args, result);
   lineResult(result, view.line);
   if (view.line) dropsLineScore(result);
+  else if (result.op === 'setMatchUpResult' && bareTeamNotPlayed(args) && noScoreSubmitted(view.existing.score))
+    result.initializesScore = true;
   if (result.op === 'setMatchUpResult' && view.clearsInheritedTieFormat) result.clearsInheritedTieFormat = true;
   if (
     result.op === 'setMatchUpResult' &&
@@ -4698,7 +4701,12 @@ function ownResultOps(
 
 /** the dual tallied again with the line's result in it */
 const lineTallyOps = (args: PlanArgs) =>
-  args.view.line ? dualTallyOps(args.view.line, args.route, schedulesUnplayed(args)) : [];
+  args.view.line
+    ? dualTallyOps(args.view.line, args.route, {
+        schedulesOnly: schedulesUnplayed(args),
+        returnUnplayed: bareTeamNotPlayed(args),
+      })
+    : [];
 
 // For a player who already won, the reserved bye discharges the whole
 // loser claim. No exit should follow the player into that position.

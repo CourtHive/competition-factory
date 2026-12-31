@@ -58,6 +58,7 @@ import type {
   MatchUpWrite,
   OutcomeRequest,
   OutcomeView,
+  PlanArgs,
   Route,
 } from '../types';
 
@@ -67,19 +68,23 @@ import type {
  * beneath an active downstream.
  */
 
-export function localReason({
-  route,
-  write,
-  view,
-}: {
-  write?: MatchUpWrite;
-  view: OutcomeView;
-  route?: Route;
-}): AbstainReason | undefined {
+type LocalCall = Pick<PlanArgs, 'view' | 'request' | 'write' | 'route'>;
+
+// Without a score, NOT_PLAYED leaves the other lines in place. A
+// line uses the tally already projected for its team.
+export function bareTeamNotPlayed({ request, view, route, write }: LocalCall): boolean {
+  if (write?.matchUpStatus !== NOT_PLAYED || request.matchUpStatus !== NOT_PLAYED || request.score) return false;
+  if (view.line) return route === 'only-score' && !view.line.autoCalcDisabled;
+  return route === 'clear' && !!view.isTeam;
+}
+
+export function localReason(args: LocalCall): AbstainReason | undefined {
+  const { route, write, view } = args;
   if (entersDrawnResult(view, route, write)) return undefined;
   // a line sends nobody on: its values are applied where it stands, whatever its dual has directed
   const local = LOCAL_ROUTES.has(route!) || (!!view.line && route === APPLY_VALUES);
   if (!route || !write || !local) return 'route';
+  if (bareTeamNotPlayed(args)) return;
   // These statuses belong to the match itself. Only a decider can be
   // marked unnecessary outside a dual.
   if (
