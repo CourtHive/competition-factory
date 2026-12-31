@@ -93,7 +93,15 @@ export function resetScorecard(params: ResetScoreCardArgs): ResultType {
 
   // with propagating winningSide changes, activeDownstream only applies to eventType: TEAM
   if (activeDownstream) {
-    const { blockingMatchUpId } = getTargetsDownstream({ ...source, clearing: true, releasesUnassignedLines: true });
+    // Keep the reset's original refusal. To name the same match as a clear,
+    // the walk needs both participants to recognise an entered double exit.
+    const { matchUps } = getAllDrawMatchUps({ tournamentRecord, drawDefinition, matchUpsMap, event, inContext: true });
+    const { blockingMatchUpId } = getTargetsDownstream({
+      ...source,
+      inContextDrawMatchUps: matchUps ?? inContextDrawMatchUps,
+      clearing: true,
+      releasesUnassignedLines: true,
+    });
     return { error: CANNOT_CHANGE_WINNING_SIDE, ...(blockingMatchUpId && { context: { blockingMatchUpId } }) };
   }
 

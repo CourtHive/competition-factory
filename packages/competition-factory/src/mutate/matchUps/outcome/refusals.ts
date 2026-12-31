@@ -372,6 +372,14 @@ function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal
 const clearsUndirectedLine = (request: OutcomeRequest, { line }: OutcomeView) =>
   !!line && !line.dualWinningSide && isClearOutcome(request);
 
+function incompatibleStatus(view: OutcomeView, winningSide: OutcomeRequest['winningSide']): Refusal {
+  const blockingMatchUpId = view.blockingResult?.();
+  return refuse(9, INCOMPATIBLE_MATCHUP_STATUS, {
+    ...(blockingMatchUpId && { context: { blockingMatchUpId } }),
+    extra: { activeDownstream: true, winningSide },
+  });
+}
+
 /** § 2.1 (row 6's second clause), row 12, and row 9's two downstream conditions */
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
@@ -439,16 +447,8 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
       !winningSide &&
       (nonDirecting || isDoubleExit(matchUpStatus)) &&
       !keepsEnteredResult(request, view)
-    ) {
-      const blockingMatchUpId = view.blockingResult?.();
-      return (
-        blockedClear(view) ??
-        refuse(9, INCOMPATIBLE_MATCHUP_STATUS, {
-          ...(blockingMatchUpId && { context: { blockingMatchUpId } }),
-          extra: { activeDownstream: true, winningSide },
-        })
-      );
-    }
+    )
+      return blockedClear(view) ?? incompatibleStatus(view, winningSide);
     const directing = isDirectingMatchUpStatus({ matchUpStatus });
     if (winningSide && winningSide === view.existing.winningSide && matchUpStatus && !directing)
       return refuse(9, INCOMPATIBLE_MATCHUP_STATUS, {

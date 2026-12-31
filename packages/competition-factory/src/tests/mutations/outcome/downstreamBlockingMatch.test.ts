@@ -7,6 +7,7 @@ import {
   generateTeams,
   lines,
   loserGoesTo,
+  matches,
   played,
   players,
   win,
@@ -14,7 +15,8 @@ import {
 } from './ruleExamples/standingDraw';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { setSubscriptions } from '@Global/state/globalState';
+import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -27,7 +29,7 @@ import {
   RESULTS_DOWNSTREAM,
 } from '@Constants/errorConditionConstants';
 import { COMPLETED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { COMPASS, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
 
 afterEach(() => {
@@ -107,3 +109,43 @@ it.each(['line', 'manual'])('names the downstream dual when a %s decision would 
     expect(result.info).toContain("the line would take away its dual's winner");
   } else expect(result.context).not.toHaveProperty('winningSide');
 });
+
+it.each([FIRST_MATCH_LOSER_CONSOLATION, COMPASS])(
+  '%s reset and clear name the entered double walkover before the result on the loser path',
+  (drawType) => {
+    setClock('2026-10-25T00:01:00.000Z');
+    generateTeams({ drawSize: 8, drawType });
+    const first = defined(
+      matches().find(
+        (m) =>
+          m.roundNumber === 1 && m.roundPosition === 1 && m.loserMatchUpId && players(m).filter(Boolean).length === 2,
+      ),
+    );
+    const second = defined(
+      matches().find(
+        (m) =>
+          m.matchUpId !== first.matchUpId &&
+          m.winnerMatchUpId === first.winnerMatchUpId &&
+          m.loserMatchUpId === first.loserMatchUpId,
+      ),
+    );
+    win(first, 1);
+    win(second, 1);
+    const winner = winnerGoesTo(first);
+    enter(winner, { matchUpStatus: DOUBLE_WALKOVER });
+    enter(loserGoesTo(first), byHand(1), { disableAutoCalc: true });
+
+    const matchUpId = first.matchUpId;
+    const context = { blockingMatchUpId: winner.matchUpId };
+    expect(rejected(matchUpId, { outcome: clear })).toStrictEqual({ error: RESULTS_DOWNSTREAM, context });
+    const before = structuredClone(storedRecord());
+    const notices: string[] = [];
+    deleteNotices();
+    setSubscriptions({ subscriptions: Object.fromEntries(TOPICS.map((topic) => [topic, () => notices.push(topic)])) });
+    const reset = engine.resetScorecard({ drawId, matchUpId });
+    expect(reset.error).toStrictEqual(CANNOT_CHANGE_WINNING_SIDE);
+    expect(reset.context).toStrictEqual(context);
+    expect(storedRecord()).toStrictEqual(before);
+    expect(notices).toStrictEqual([]);
+  },
+);
