@@ -459,7 +459,8 @@ export type OutcomeOp =
       /** Refresh both sides from the line-ups without writing a dual result. */
       matchUpId: string;
       announcedAs: 'ensureSidLineUps';
-      sides: unknown[];
+      /** A reopened receiver with no saved line-ups returns to having no stored sides. */
+      sides: unknown[] | null;
       quiet?: true;
     }
   | {
@@ -1090,7 +1091,8 @@ function foldSideLineUp(
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `setSideLineUp: no matchUp ${op.matchUpId}` };
   if (op.announcedAs === 'ensureSidLineUps') {
-    matchUp.sides = structuredClone(op.sides) as MatchUp['sides'];
+    if (op.sides === null) delete matchUp.sides;
+    else matchUp.sides = structuredClone(op.sides) as MatchUp['sides'];
     return {};
   }
   if (op.clearsLineUp) {
