@@ -118,6 +118,7 @@ import {
   departedLineUpOps,
   reopenTeamAward,
   decidedAfterWithdrawal,
+  carriedByeDualSides,
   confirmedWinnerLineUp,
   arrivedLineUpOps,
   calledOffPointsOps,
@@ -4064,6 +4065,24 @@ function decidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Draw
     });
   }
   ops.push(...settled);
+  // The call-off prepared the sides while one team was missing. Seat
+  // the arriving team as if the director had called it off afterwards.
+  const next = dual.direction?.winner?.matchUpId;
+  const waiting = indexed(dual.view, next);
+  if (placement >= 0 && waiting && (waiting.matchUpStatus === CANCELLED || waiting.matchUpStatus === ABANDONED)) {
+    const after = args.project?.(ops);
+    const arrived = after?.inContextDrawMatchUps.find((m) => m.matchUpId === next);
+    if (!after || !arrived) return { abstain: 'team' };
+    const sides = carriedByeDualSides(after.drawDefinition, arrived);
+    if (sides)
+      ops.push({
+        op: 'setSideLineUp',
+        announcedAs: 'ensureSidLineUps',
+        sides,
+        matchUpId: arrived.matchUpId,
+        quiet: true,
+      });
+  }
   const lineId = request.matchUpId as string;
   return {
     ops: [...scheduleOps(args, lineId), ...lineResultOps(request, write, lineId), ...ops],
