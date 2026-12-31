@@ -149,6 +149,7 @@ import {
   relabelledExit,
   changedWinnerReason,
   directionReason,
+  bareTeamNotPlayed,
   localReason,
   localUnplayedSet,
   reenteredReason,
@@ -167,6 +168,7 @@ import {
   planDoubleExitArrivals,
   priorExitArrivals,
   planWinnerArrivals,
+  remainingExitArrival,
   repeatedLoserArrival,
   seatedDecider,
   strandedDoubleExit,
@@ -2034,7 +2036,7 @@ function afterEarlierTeamExit(args: PlanArgs): OutcomePlan | undefined {
 function finishHeldExit(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undefined {
   const { view } = args;
   if (
-    view.isTeam ||
+    (view.isTeam && !plan.ops) ||
     view.line ||
     view.group ||
     !args.settles ||
@@ -2045,7 +2047,9 @@ function finishHeldExit(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undefi
   const open = { ...args, settles: undefined };
   const candidate = plan.ops ? plan : (correctedResult(open, plan) ?? enteredPlan(open));
   if (!candidate?.ops) return;
-  const tail = priorExitArrivals(args, candidate.ops);
+  // Keep the original team plan, including the line-ups on the match played.
+  // A swap can leave a separate exit owed beyond a BYE.
+  const tail = view.isTeam ? remainingExitArrival(args, candidate.ops) : priorExitArrivals(args, candidate.ops);
   if (!tail?.length) return;
   const ops = [...candidate.ops, ...tail];
   return args.settles(ops) ? undefined : { ...candidate, ops };
@@ -4723,6 +4727,8 @@ function ownResultOps(
   reportStandingsLinks(args, result);
   lineResult(result, view.line);
   if (view.line) dropsLineScore(result);
+  else if (result.op === 'setMatchUpResult' && bareTeamNotPlayed(args) && noScoreSubmitted(view.existing.score))
+    result.initializesScore = true;
   if (result.op === 'setMatchUpResult' && view.clearsInheritedTieFormat) result.clearsInheritedTieFormat = true;
   if (
     result.op === 'setMatchUpResult' &&
@@ -4757,7 +4763,10 @@ function lineTallyOps(args: PlanArgs) {
     });
     if (!active) return dualTallyOps({ ...line, projectedStatus: TO_BE_PLAYED }, route);
   }
-  return dualTallyOps(line, route, schedulesUnplayed(args));
+  return dualTallyOps(line, route, {
+    schedulesOnly: schedulesUnplayed(args),
+    returnUnplayed: bareTeamNotPlayed(args),
+  });
 }
 
 // For a player who already won, the reserved bye discharges the whole
