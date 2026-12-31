@@ -101,7 +101,6 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
   const pending =
     !view.isTeam &&
     !view.line &&
-    !view.teamsAsPlayers &&
     view.participants.requireForScoring &&
     view.existing.winningSide &&
     indexed(after.view, view.targets.loserMatchUpId);

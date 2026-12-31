@@ -996,12 +996,32 @@ export function departedLineUpOps(
     const released = (view.inContextDrawMatchUps ?? []).flatMap((entry): OutcomeOp[] => {
       if (entry.structureId !== structureId || entry.matchUpType !== TEAM) return [];
       const sideNumber = sideOf(entry, drawPosition);
-      return stored(entry.matchUpId, sideNumber)?.lineUp
-        ? [
-            clearedLineUpOp(entry.matchUpId, sideNumber as number),
-            { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
-          ]
-        : [];
+      if (!sideNumber || !stored(entry.matchUpId, sideNumber)?.lineUp) return [];
+      const { matchUpId } = entry;
+      // Only this team's line-up and the seats prepared for its award
+      // leave with it. Keep any other information on the stored sides.
+      const bye = indexed(view, view.targets.loserMatchUpId);
+      const empty =
+        view.participants.requireForScoring &&
+        bye?.matchUpStatus === BYE &&
+        entry.sideExitProvenance?.[sideNumber]?.sourceMatchUpId === bye.matchUpId &&
+        removed.some(
+          (step) => step.op === 'setSideExitProvenance' && step.matchUpId === bye.matchUpId && !step.provenance,
+        ) &&
+        !entry.sides?.some((side) => side.participantId && side.sideNumber !== sideNumber) &&
+        storedDual(drawDefinition, matchUpId)?.sides?.every((side) =>
+          Object.keys(side).every(
+            (key) =>
+              ['sideNumber', 'drawPosition', 'displaySideNumber'].includes(key) ||
+              (key === 'lineUp' && side.sideNumber === sideNumber),
+          ),
+        );
+      return [
+        empty
+          ? { op: 'setSideLineUp', announcedAs: 'ensureSidLineUps', matchUpId, sides: null }
+          : clearedLineUpOp(matchUpId, sideNumber),
+        { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+      ];
     });
     return released.length ? [...released, { op: 'stampUpdatedAt', entity: 'structure', id: structureId }] : [];
   });
@@ -1164,12 +1184,14 @@ export function reopenedWinnerSides(
   draw: DrawDefinition,
   before: HydratedMatchUp,
   after: HydratedMatchUp,
-  fromLine: boolean,
+  arrival: 'line' | 'dual' | 'bye',
 ) {
   const raw = storedSides(draw, before.matchUpId);
   if (!raw?.length) return;
   const lineUps = firstClassOrExtension({ element: draw, attribute: 'lineUps', name: LINEUPS }) ?? {};
-  const feeders = view.inContextDrawMatchUps?.filter((m) => m.winnerMatchUpId === before.matchUpId);
+  const feeders = view.inContextDrawMatchUps?.filter(
+    (m) => m.winnerMatchUpId === before.matchUpId || (arrival === 'bye' && m.loserMatchUpId === before.matchUpId),
+  );
   let prepared = false;
   const sides = raw.map((seat) => {
     const { sideNumber, lineUp, ...rest } = seat;
@@ -1185,15 +1207,21 @@ export function reopenedWinnerSides(
     const named = same && lineUp && canonicalJson(lineUp) !== canonicalJson(supplied ?? lineUps[participantId] ?? []);
     if (named) prepared = true;
     const byLines =
-      from && (same ? linesInPlay(from.tieMatchUps) && !from.disableAutoCalc && !from._disableAutoCalc : fromLine);
+      from &&
+      (same ? linesInPlay(from.tieMatchUps) && !from.disableAutoCalc && !from._disableAutoCalc : arrival === 'line');
     const arrivingLineUp = byLines && participantId ? lineUps[participantId] : undefined;
-    const keep = named || (same && byLines) ? lineUp : arrivingLineUp;
+    // A team placed across a loser link or advanced through a BYE
+    // already brought its line-up, even without a deciding line here.
+    const carried = arrival === 'bye' && (from?.loserMatchUpId === before.matchUpId || from?.matchUpStatus === BYE);
+    const keep = named || (same && (byLines || carried)) ? lineUp : arrivingLineUp;
     if ('drawPosition' in rest) delete rest.drawPosition;
     if ('displaySideNumber' in rest && rest.displaySideNumber === sideNumber) delete rest.displaySideNumber;
     return { sideNumber, ...rest, ...(keep && { lineUp: keep }) };
   });
   // Naming a player prepares both present sides, as direct assignment does.
   if (prepared) {
+    // No team changes seat when a BYE takes the vacant place.
+    if (arrival === 'bye') return raw;
     const contextSides = after.sides?.map((s) => (s.participantId ? s : { sideNumber: s.sideNumber }));
     return ensuredDualSides({ contextSides, rawSides: sides, lineUps });
   }
