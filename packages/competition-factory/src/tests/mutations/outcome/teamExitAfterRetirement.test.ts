@@ -1,5 +1,7 @@
 import {
   at,
+  attempt,
+  clear,
   byId,
   drawId,
   enter,
@@ -18,7 +20,7 @@ import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { threeSingles } from './ruleExamples/teamFreshDraw';
-import { frozenInstant, snapshot, stored } from './clearRecord';
+import { expectBlockedClear, frozenInstant, snapshot, stored } from './clearRecord';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -58,7 +60,7 @@ const profiles = [
   { eventType: TEAM, completed: false, level: true },
 ];
 
-function start(eventType: string, level: boolean, completed: boolean) {
+function start(eventType: string, level: boolean, completed: boolean, sourceFirst?: string) {
   engine.reset();
   const profile = { drawId, drawType: FEED_IN_CHAMPIONSHIP, drawSize: 8, participantsCount: 6, eventType };
   const made = mocks.generateTournamentRecord({
@@ -70,6 +72,7 @@ function start(eventType: string, level: boolean, completed: boolean) {
   if (eventType === TEAM) attachTeamLineUps(drawId);
   const source = at('Main', 1, 2);
   const first = at('Main', 1, 3);
+  if (sourceFirst) finish(source, sourceFirst, true);
   if (level)
     enter(defined(lines(source).find((m) => m.collectionPosition === 3)), { matchUpStatus: WALKOVER, winningSide: 2 });
   enter(first, completed ? played(1) : { matchUpStatus: RETIRED, winningSide: 1 }, carry);
@@ -79,10 +82,14 @@ function start(eventType: string, level: boolean, completed: boolean) {
   const meeting = winnerGoesTo(loserGoesTo(semi));
   expect(winnerGoesTo(other).matchUpId).toBe(final.matchUpId);
   expect(winnerGoesTo(winnerGoesTo(loserGoesTo(source))).matchUpId).toBe(meeting.matchUpId);
-  return { source, other, semi, final, meeting };
+  return { source, first, other, semi, final, meeting };
 }
 
 function finish(source: ReturnType<typeof at>, matchUpStatus: string, propagateExitStatus: boolean) {
+  return observe(source, { matchUpStatus }, propagateExitStatus);
+}
+
+function observe(source: ReturnType<typeof at>, outcome: object, propagateExitStatus: boolean, blockedBy?: string) {
   const rec = vi.spyOn(recording, 'recordWholeCall');
   const old = vi.spyOn(writer, 'setMatchUpState');
   rec.mockClear();
@@ -98,11 +105,19 @@ function finish(source: ReturnType<typeof at>, matchUpStatus: string, propagateE
         batch.forEach((item) => notices.push(UPDATE_INCONTEXT_MATCHUP + ' ' + JSON.stringify(item))),
     },
   });
-  const answer = enter(source, { matchUpStatus }, { propagateExitStatus });
+  const answer = attempt(source, outcome, { propagateExitStatus });
   setSubscriptions({ subscriptions: {} });
   expect(rec).not.toHaveBeenCalled();
   expect(old).not.toHaveBeenCalled();
-  expect(changed).toContain(source.matchUpId);
+  if (blockedBy) {
+    expectBlockedClear(answer, blockedBy);
+    expect(changed).toStrictEqual([]);
+    expect(notices).toStrictEqual([]);
+    expect(JSON.stringify(storedRecord())).toBe(recordBefore);
+  } else {
+    expect(answer.success, JSON.stringify(answer.error)).toBe(true);
+    expect(changed).toContain(source.matchUpId);
+  }
   assertResultNotices({ recordBefore, record: JSON.stringify(storedRecord()), notices });
   return captureReturn(answer);
 }
@@ -152,3 +167,63 @@ for (const matchUpStatus of [DOUBLE_WALKOVER, DOUBLE_DEFAULT])
         expect(run(true)).toStrictEqual(run(false));
       },
     );
+
+// The other first-round match can end before the retirement. Only
+// that order keeps a copy of the surviving team's line-up at the BYE.
+for (const matchUpStatus of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
+  it.each([SINGLES, DOUBLES, TEAM])(
+    '%s enters the first-round ' + matchUpStatus + ' before the retirement',
+    (eventType) => {
+      const early = start(eventType, false, false, matchUpStatus);
+      finish(early.other, matchUpStatus, true);
+      const actual = snapshot();
+      const positions = standing();
+      const held = defined(actual.entities.get('match ' + early.meeting.matchUpId)).content as MatchUp;
+      if (eventType === TEAM) {
+        const lineUp = defined(stored(early.first.matchUpId).sides?.[1]?.lineUp);
+        expect(lineUp).toHaveLength(3);
+        expect(held.sides).toStrictEqual([{ sideNumber: 1 }, { sideNumber: 2, lineUp }]);
+        delete held.sides;
+      }
+      const later = start(eventType, false, false);
+      finish(later.source, matchUpStatus, true);
+      finish(later.other, matchUpStatus, true);
+      expect(stored(later.meeting.matchUpId)).not.toHaveProperty('sides');
+      expect(positions).toStrictEqual(standing());
+      expect(actual.record).toStrictEqual(snapshot().record);
+    },
+  );
+  for (const which of ['source', 'other'] as const) {
+    it.each([SINGLES, DOUBLES, TEAM])(
+      '%s clears the ' + which + ' ' + matchUpStatus + ' and leaves only the standing calls',
+      (eventType) => {
+        const full = start(eventType, false, false);
+        enter(full.other, { matchUpStatus }, carry);
+        finish(full.source, matchUpStatus, true);
+        observe(full.first, clear, true, full.other.matchUpId);
+        const target = full[which];
+        const before = structuredClone(stored(target.matchUpId).sides);
+        observe(target, clear, true);
+        const actual = snapshot();
+        const positions = standing();
+        const fresh = start(eventType, false, false);
+        enter(which === 'source' ? fresh.other : fresh.source, { matchUpStatus }, carry);
+        if (eventType === TEAM) {
+          // Clearing retains the two stored line-ups on the cleared dual.
+          const cleared = defined(actual.entities.get('match ' + target.matchUpId)).content as MatchUp;
+          expect(cleared.sides).toStrictEqual(before);
+          const initial = stored(target.matchUpId);
+          if (which === 'source') {
+            expect(initial.sides).toStrictEqual([{ sideNumber: 1 }, { sideNumber: 2 }]);
+            cleared.sides = initial.sides;
+          } else {
+            expect(initial).not.toHaveProperty('sides');
+            delete cleared.sides;
+          }
+        }
+        expect(positions).toStrictEqual(standing());
+        expect(actual.record).toStrictEqual(snapshot().record);
+      },
+    );
+  }
+}
