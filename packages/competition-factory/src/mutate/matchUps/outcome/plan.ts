@@ -3289,6 +3289,9 @@ function withoutCarries({ view, step, request }: PlanArgs, matchUpId?: string): 
 function movedAsPlayers(args: PlanArgs): OutcomePlan | undefined {
   const { view, drawDefinition, route, write } = args;
   if (!view.isTeam || view.line || view.group || view.draw.tallied || !drawDefinition || !write) return;
+  // Plan a scored win before dropping the dual sides and manual scoring flag.
+  const unnamed = unnamedWinner(args);
+  if (unnamed) return unnamed;
   const { rebuild, landing } = args;
   const individual = (after: OutcomeView): OutcomeView => ({ ...after, isTeam: false, teamsAsPlayers: true });
   const next: PlanArgs = {
@@ -3471,17 +3474,19 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
 
 // An unnamed first-round place can still win. Its position advances
 // within this structure without a participant assignment.
-function unnamedWinner(args: PlanArgs) {
-  const { view, write, route } = args;
+function unnamedPosition(args: PlanArgs, replacing = false) {
+  const { view, write, route, request } = args;
+  const scored = !!request.score && !view.participants.requireForScoring;
   const { source, winner, winnerMatchUpId } = view.targets;
   if (
-    view.isTeam ||
+    (view.isTeam && !scored) ||
+    (view.teamsAsPlayers && scored) ||
     view.line ||
     view.group ||
     route !== 'winner' ||
     !write?.winningSide ||
     write.matchUpStatus !== COMPLETED ||
-    view.existing.matchUpStatus !== TO_BE_PLAYED ||
+    (!replacing && view.existing.matchUpStatus !== TO_BE_PLAYED) ||
     source.roundNumber !== 1 ||
     view.targets.sideParticipantIds[write.winningSide as 1 | 2] ||
     !sideDrawPosition(view, write.winningSide as 1 | 2) ||
@@ -3492,12 +3497,28 @@ function unnamedWinner(args: PlanArgs) {
     winner.hasBye ||
     winner.carriesExit ||
     winner.matchUpStatus !== TO_BE_PLAYED ||
-    winner.drawPositions.length > 1 ||
+    winner.drawPositions.length > (replacing ? 2 : 1) ||
     view.targets.loserMatchUpId ||
-    !bareResultRequest(args.request)
+    !bareResultRequest(scored ? { ...request, score: undefined } : request)
   )
     return;
-  return firstResultProgram(args, winnerPlacementOps(view, route, write, { matchUpId: winnerMatchUpId }), 'direction');
+  return { winnerMatchUpId, write };
+}
+
+function unnamedWinner(args: PlanArgs) {
+  const position = unnamedPosition(args);
+  if (!position) return;
+  const { winnerMatchUpId, write } = position;
+  const { view, route, request } = args;
+  // The caller can have supplied only the two score strings. They
+  // belong on the source even though there are no sets to count.
+  const keepScoreText =
+    !request.score?.sets?.length && !!(request.score?.scoreStringSide1 || request.score?.scoreStringSide2);
+  return firstResultProgram(
+    { ...args, keepScoreText },
+    winnerPlacementOps(view, route, write, { matchUpId: winnerMatchUpId }),
+    'direction',
+  );
 }
 
 // With both places unassigned no participant can travel along either edge.
@@ -3769,6 +3790,18 @@ function bothBroughtExits({ existing, targets }: OutcomeView) {
 
 // Take back what an earlier decision sent on, then read the draw as if
 // the match were open. The interim reset stays private to that reading.
+// An empty position has no participant claim. Only take the previous
+// winner's position back from the same, still unplayed, receiver.
+function withdrawUnnamedPosition(args: PlanArgs) {
+  const { view, request } = args;
+  const side = view.existing.winningSide as 1 | 2;
+  if (!side || !request.score || !unnamedPosition(args, true)) return;
+  const position = sideDrawPosition(view, side);
+  if (!position || view.targets.sideParticipantIds[side] || !view.targets.winner?.drawPositions.includes(position))
+    return;
+  return removalOps(view, request.matchUpId);
+}
+
 function releasedResult(args: PlanArgs, next: NonNullable<PlanArgs['route']> = 'winner') {
   const { drawDefinition, request, view } = args;
   const { winnerMatchUpId, loserMatchUpId, winnerLink, loserLink } = view.targets;
@@ -3780,7 +3813,9 @@ function releasedResult(args: PlanArgs, next: NonNullable<PlanArgs['route']> = '
   const brought = bothBroughtExits(view) || replacesOwnAward(args);
   const own = brought ? { ...view, existing: { ...view.existing, hasSideExitProvenance: false } } : view;
   const claims = directed
-    ? (withdrawnClaims({ ...args, view: own, route: REMOVE_DIRECTED, write }, LINKED_CLEAR) ?? clearedDouble(args))
+    ? (withdrawnClaims({ ...args, view: own, route: REMOVE_DIRECTED, write }, LINKED_CLEAR) ??
+      clearedDouble(args) ??
+      withdrawUnnamedPosition(args))
     : [];
   if (!claims) return;
   const removal: OutcomeOp[] = brought
@@ -3992,6 +4027,18 @@ function canReplaceDouble(view: OutcomeView, localAward: boolean, relabel: boole
   );
 }
 
+// An exit waiting in the next match is settled by this result, and its own loser link with it.
+function enterReplacement(next: PlanArgs) {
+  const waiting = indexed(next.view, next.view.targets.winnerMatchUpId)?.sideExitProvenance;
+  const settled = waiting && Object.keys(waiting).length ? enteredArrivals(next) : undefined;
+  if (settled?.ops) return settled;
+  const entered = enteredPlan(next);
+  // Project the withdrawal, but publish the replacement directly so
+  // the match keeps its original scored time.
+  if (entered.abstain === 'route' && next.request.score) return unnamedWinner(next) ?? entered;
+  return entered;
+}
+
 // Withdraw both placements before replacing the decision. An independent result still blocks it.
 function replacedResult(args: PlanArgs, linked?: OutcomeOp[]): OutcomePlan | undefined {
   const { view, route, request, drawDefinition } = args;
@@ -4029,10 +4076,7 @@ function replacedResult(args: PlanArgs, linked?: OutcomeOp[]): OutcomePlan | und
     // Only the original view can tell us whether the double exit must discard a played score.
     entered = localAward ? planOps(next) : firstDoubleExit(next, view);
   } else {
-    // An exit waiting in the next match is settled by this result, and its own loser link with it.
-    const waiting = indexed(after.view, after.view.targets.winnerMatchUpId)?.sideExitProvenance;
-    const settled = waiting && Object.keys(waiting).length ? enteredArrivals(next) : undefined;
-    entered = settled?.ops ? settled : enteredPlan(next);
+    entered = enterReplacement(next);
   }
   if (!entered?.ops || (double && closesRematch(view, entered.ops))) return;
   // an exit that waits as it did before is not written again, and keeps its time
@@ -4261,7 +4305,7 @@ function firstWrite(view: OutcomeView, write: MatchUpWrite) {
 }
 
 function firstResultProgram(
-  args: PlanArgs & { keepsLoserClaim?: true; linkedExit?: boolean },
+  args: PlanArgs & { keepsLoserClaim?: true; linkedExit?: boolean; keepScoreText?: boolean },
   arrivals: OutcomeOp[],
   shape: 'direction' | 'local',
   before?: OutcomeView,
@@ -4273,7 +4317,7 @@ function firstResultProgram(
   const structureId = view.targets.source.structureId!;
   const { resetsScore } = args.write;
   const result = firstWrite(view, args.write);
-  const blank = !!request.score && !checkScoreHasValue({ score: request.score });
+  const blank = !!request.score && !args.keepScoreText && !checkScoreHasValue({ score: request.score });
   if (request.score && omitsSubmittedScore(args, blank, resetsScore)) {
     const { score: _score, ...unscored } = request;
     args = { ...args, request: unscored };
