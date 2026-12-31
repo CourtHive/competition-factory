@@ -1,5 +1,15 @@
 import { attachTeamLineUps } from '@Tests/testHarness/outcome/fixtureResult';
-import { at, attempt, drawId, enter, loserGoesTo, played, standing, winnerGoesTo } from './ruleExamples/standingDraw';
+import {
+  at,
+  attempt,
+  clear,
+  drawId,
+  enter,
+  loserGoesTo,
+  played,
+  standing,
+  winnerGoesTo,
+} from './ruleExamples/standingDraw';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { captureReturn } from '@Tests/testHarness/outcome/returnParity';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -88,7 +98,7 @@ function followMeeting() {
   return { meeting, receiver };
 }
 
-function finish(propagateExitStatus: boolean, receiverId?: string) {
+function finish(propagateExitStatus: boolean, receiverId?: string, outcome: object = played(1)) {
   const source = main(2, 2);
   const rec = vi.spyOn(recording, 'recordWholeCall');
   const old = vi.spyOn(writer, 'setMatchUpState');
@@ -105,14 +115,14 @@ function finish(propagateExitStatus: boolean, receiverId?: string) {
         batch.forEach((item) => notices.push(UPDATE_INCONTEXT_MATCHUP + ' ' + JSON.stringify(item))),
     },
   });
-  const answer = attempt(source, played(1), { propagateExitStatus });
+  const answer = attempt(source, outcome, { propagateExitStatus });
   setSubscriptions({ subscriptions: {} });
   expect(answer.success).toBe(true);
   expect(changed).toContain(source.matchUpId);
   if (receiverId) expect(changed).toContain(receiverId);
   assertResultNotices({ recordBefore, record: JSON.stringify(storedRecord()), notices });
-  expect(rec).not.toHaveBeenCalled();
-  expect(old).not.toHaveBeenCalled();
+  expect(rec.mock.calls.length).toBe(0);
+  expect(old.mock.calls.length).toBe(0);
   return { answer: captureReturn(answer), record: snapshot().record, positions: standing() };
 }
 
@@ -188,13 +198,26 @@ for (const propagateExitStatus of [false, true])
         enter(main(2, 1), walkover, carry);
         if (!removeFirst) remove(6);
         const match = main(2, 2);
-        const result = enter(match, { matchUpStatus: WALKOVER, winningSide: 1 }, { propagateExitStatus });
         const { meeting, receiver } = followMeeting();
+        expect(meeting.matchUpStatus).toBe(DOUBLE_WALKOVER);
+        expect(Object.keys(stored(meeting.matchUpId).sideExitProvenance ?? {})).toHaveLength(2);
+        if (!removeFirst) {
+          expect(receiver.matchUpStatus).toBe(TO_BE_PLAYED);
+          expect(stored(receiver.matchUpId)).not.toHaveProperty('sideExitProvenance');
+        }
+        const result = finish(propagateExitStatus, removeFirst ? undefined : receiver.matchUpId, {
+          matchUpStatus: WALKOVER,
+          winningSide: 1,
+        });
+        expect(Object.values(stored(receiver.matchUpId).sideExitProvenance ?? {})).toContainEqual(
+          expect.objectContaining({ sourceMatchUpId: meeting.matchUpId, matchUpStatus: WALKOVER }),
+        );
         const seats = [match, winnerGoesTo(match), meeting, receiver].map(({ matchUpId }) => {
           const raw = stored(matchUpId);
           return Object.hasOwn(raw, 'sides') ? { sides: structuredClone(raw.sides) } : {};
         });
-        return { answer: captureReturn(result), positions: standing(), seats };
+        const cleared = captureReturn(enter(match, clear));
+        return { ...result, seats, cleared, afterClear: snapshot().record, positionsAfterClear: standing() };
       };
       const actual = run(false);
       expect(actual.seats[0].sides?.map((s) => s.lineUp?.length)).toStrictEqual([3, 3]);

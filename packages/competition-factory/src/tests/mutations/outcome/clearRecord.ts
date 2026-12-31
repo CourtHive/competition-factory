@@ -128,7 +128,9 @@ export function retainEnteredLineUps(before: ReturnType<typeof snapshot>, count:
   const original = defined(before.record.events?.[0].drawDefinitions?.[0].structures?.[0]);
   const duals = defined(matchUpsOf(original)).filter((m) => m.roundNumber === 1 && m.tieMatchUps?.length);
   expect(duals).toHaveLength(count);
-  const inContext: HydratedMatchUp[] = defined(engine.allDrawMatchUps({ drawId, inContext: true }).matchUps);
+  const inContext: HydratedMatchUp[] = defined(
+    engine.allDrawMatchUps({ drawId: draw().drawId, inContext: true }).matchUps,
+  );
   for (const dual of duals) {
     const match = defined(inContext.find((m) => m.matchUpId === dual.matchUpId));
     const expected = defined(match.sides).map(({ participantId, sideNumber, displaySideNumber, drawPosition }) => {
