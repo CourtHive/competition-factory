@@ -1,3 +1,4 @@
+import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
 import { unplayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
@@ -145,6 +146,7 @@ import {
   changedWinnerReason,
   directionReason,
   localReason,
+  localUnplayedSet,
   reenteredReason,
   removalReason,
   swapReason,
@@ -4574,8 +4576,27 @@ function ownResultOps(
 }
 
 /** the dual tallied again with the line's result in it */
-const lineTallyOps = (args: PlanArgs) =>
-  args.view.line ? dualTallyOps(args.view.line, args.route, schedulesUnplayed(args)) : [];
+function lineTallyOps(args: PlanArgs) {
+  const {
+    view: { line },
+    request,
+    write,
+    route,
+  } = args;
+  if (!line) return [];
+  // A discarded set cannot start the dual. Count the other lines and
+  // the score this line actually stores, as the group tally does.
+  if (line.projectedStatus === IN_PROGRESS && write && request.matchUpId && localUnplayedSet(args)) {
+    const active = isActiveMatchUp({
+      tieMatchUps: writtenLine(line.projectedTieMatchUps, request.matchUpId, writtenScore(request, write)),
+      matchUpStatus: line.dualMatchUpStatus,
+      score: line.projectedScore as Score,
+      winningSide: line.dualWinningSide,
+    });
+    if (!active) return dualTallyOps({ ...line, projectedStatus: TO_BE_PLAYED }, route);
+  }
+  return dualTallyOps(line, route, schedulesUnplayed(args));
+}
 
 // For a player who already won, the reserved bye discharges the whole
 // loser claim. No exit should follow the player into that position.

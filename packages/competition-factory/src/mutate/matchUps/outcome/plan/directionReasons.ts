@@ -58,6 +58,7 @@ import type {
   MatchUpWrite,
   OutcomeRequest,
   OutcomeView,
+  PlanArgs,
   Route,
 } from '../types';
 
@@ -67,19 +68,41 @@ import type {
  * beneath an active downstream.
  */
 
-export function localReason({
-  route,
-  write,
-  view,
-}: {
-  write?: MatchUpWrite;
-  view: OutcomeView;
-  route?: Route;
-}): AbstainReason | undefined {
+type LocalCall = Pick<PlanArgs, 'view' | 'request' | 'write' | 'route' | 'step'>;
+
+// A set discarded on entry is local. Overturning a decided dual or a
+// played line also changes the order in which the results are announced.
+export function localUnplayedSet({ view, request, route, write, step }: LocalCall) {
+  if (
+    route !== REMOVE_DIRECTED ||
+    write?.matchUpStatus !== NOT_PLAYED ||
+    !write.resetsScore ||
+    !request.score?.sets?.length
+  )
+    return false;
+  if (view.line) {
+    // A line projected inside a correction sees the reopened dual.
+    // Only its own call can check whether the dual was already decided.
+    return (
+      // A set or game tally needs a new score projection as well.
+      !view.line.talliedByScore &&
+      !!step &&
+      !view.line.dualWinningSide &&
+      (view.existing.matchUpStatus === TO_BE_PLAYED || view.existing.matchUpStatus === NOT_PLAYED)
+    );
+  }
+  return !((view.isTeam || view.teamsAsPlayers) && view.existing.winningSide);
+}
+
+export function localReason(args: LocalCall): AbstainReason | undefined {
+  const { route, write, view } = args;
   if (entersDrawnResult(view, route, write)) return undefined;
   // a line sends nobody on: its values are applied where it stands, whatever its dual has directed
   const local = LOCAL_ROUTES.has(route!) || (!!view.line && route === APPLY_VALUES);
   if (!route || !write || !local) return 'route';
+  // A submitted set routes NOT_PLAYED through removal. The planned
+  // reset already supplies the empty score, and removal owns the reply.
+  if (localUnplayedSet(args)) return;
   // These statuses belong to the match itself. Only a decider can be
   // marked unnecessary outside a dual.
   if (
