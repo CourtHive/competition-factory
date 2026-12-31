@@ -114,10 +114,12 @@ function setup(kind: string) {
     }).outcome;
     enter({ matchUpId: line.matchUpId, outcome: changed });
   }
+  let blockingMatchUpId: string | undefined;
   if (kind.includes('active')) {
     const other = duals.find((m: any) => m.roundNumber === 1 && m.matchUpId !== dual.matchUpId);
     enter({ matchUpId: other.matchUpId, disableAutoCalc: true, outcome: { winningSide: 1 } });
     const final = duals.find((m: any) => m.roundNumber === 2);
+    blockingMatchUpId = final.matchUpId;
     const progress = kind.includes('final-complete')
       ? { winningSide: 1 }
       : generateOutcomeFromScoreString({ scoreString: '3-2', matchUpStatus: IN_PROGRESS }).outcome;
@@ -131,7 +133,7 @@ function setup(kind: string) {
   let matchUpId = dual.matchUpId;
   if (kind === 'line-id') matchUpId = dual.tieMatchUps[0].matchUpId;
   if (kind === 'unknown-id') matchUpId = 'missing';
-  return { matchUpId };
+  return { matchUpId, blockingMatchUpId };
 }
 
 const guards = new Set(['line-id', 'unknown-id', 'missing-draw-direct']);
@@ -171,7 +173,7 @@ function play(kind: string) {
       let result: any =
         kind === 'missing-draw-direct'
           ? directEnable({} as any)
-          : tournamentEngine.enableTieAutoCalc({ drawId: 'd', ...target });
+          : tournamentEngine.enableTieAutoCalc({ drawId: 'd', matchUpId: target.matchUpId });
       // Stack is diagnostic call-path metadata. Compare every other result field, including the refusal context.
       const { stack: _stack, ...answer } = result;
       results.push(answer);
@@ -181,6 +183,7 @@ function play(kind: string) {
       dual,
       before,
       record: canonicalJson(getTournamentRecord(tournamentEngine.getTournamentId())),
+      blockingMatchUpId: target.blockingMatchUpId,
       answers: results,
       notices,
       writes: writes.count,
@@ -208,7 +211,8 @@ it.each(cases)('enableTieAutoCalc enters the outcome pipeline: %s', (kind) => {
     for (const answer of measured.answers) {
       expect(answer.error).toEqual(error);
       if (error === CANNOT_CHANGE_WINNING_SIDE) {
-        expect(Object.keys(answer.context)).toEqual(['matchUp']);
+        expect(Object.keys(answer.context)).toEqual(['matchUp', 'blockingMatchUpId']);
+        expect(answer.context.blockingMatchUpId).toBe(measured.blockingMatchUpId);
         expect(canonicalJson(answer.context.matchUp)).toEqual(measured.storedBefore);
       }
     }

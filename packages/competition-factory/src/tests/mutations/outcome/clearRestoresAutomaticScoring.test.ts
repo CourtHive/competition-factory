@@ -222,7 +222,10 @@ it.each([1, 2] as const)(
     const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome: clear(), enableAutoCalc: true });
     expect(result.success).toBeUndefined();
     expect(result.error).toStrictEqual(side === 1 ? INCOMPATIBLE_MATCHUP_STATUS : CANNOT_CHANGE_WINNING_SIDE);
-    expect(result.context).toStrictEqual(side === 1 ? undefined : { matchUp: team() });
+    expect(result.context).toStrictEqual({
+      ...(side === 2 && { matchUp: team() }),
+      blockingMatchUpId: final.matchUpId,
+    });
     expect(storedRecord()).toStrictEqual(before);
     expect(notice).not.toHaveBeenCalled();
   },
