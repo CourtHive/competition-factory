@@ -1,5 +1,6 @@
 import { buildSideExitProvenance, buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { getHeldExit, isHolderBesideBye } from '@Mutate/drawDefinitions/positionGovernor/heldExitWork';
+import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/owedCarry';
+import { getHeldExit, isHolderBesideBye, strandsItsExit } from '@Mutate/drawDefinitions/positionGovernor/heldExitWork';
 import { callStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
@@ -28,6 +29,7 @@ import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { projectedByeCrossing } from './projectedByeCrossing';
 import { notesReason, scheduleReason } from './schedulePlan';
 import { plannedWinnerReceipt } from './producedTarget';
+import { carriedByeReplay } from './carriedByeSeat';
 import { scheduleArrivals } from './scheduleArrivals';
 import { isDoubleExit } from '@Validators/isExit';
 import { doubleExitKeepsFirstMatchBye, firstMatchBye, reservedFirstMatchBye } from './firstMatchBye';
@@ -40,6 +42,7 @@ import {
   claimEdges,
   crossStructurePosition,
   claimAssignment,
+  exitOriginRelays,
   otherLossStands,
   closedLoss,
   holdsPosition,
@@ -80,6 +83,7 @@ import {
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type { WorkingView } from '../overlay';
 import type { OutcomeOp } from '../ops';
 import type {
   ExitReasonArgs,
@@ -1863,10 +1867,68 @@ export function priorExitArrivals(args: Pick<PlanArgs, 'view' | 'project'>, ops:
     return tail && [...prefix, ...tail];
   }
   if (view.isTeam || view.line) return;
-  return remainingExitArrival(args, ops, working);
+  return remainingExitArrival(args, ops, working) ?? strandedDoubleExit(args, ops, working);
 }
 
-function remainingExitArrival(args: Pick<PlanArgs, 'view' | 'project'>, ops: OutcomeOp[], working: ClaimDraw) {
+function strandedDoubleExit(args: Pick<PlanArgs, 'view' | 'project'>, ops: OutcomeOp[], working: WorkingView) {
+  const { view } = args;
+  if (view.teamsAsPlayers) return;
+  // Replacing a player with a BYE can bring two carried exits together
+  // without sending the result to the next match. Both receipts must
+  // still stand. Follow the same winner link as on their first arrival.
+  for (const feeder of working.inContextDrawMatchUps) {
+    const previous = feeder.matchUpStatus;
+    if (previous !== DOUBLE_DEFAULT && previous !== DOUBLE_WALKOVER) continue;
+    if (feeder.matchUpType !== SINGLES && feeder.matchUpType !== DOUBLES) continue;
+    if (indexed(view, feeder.matchUpId)?.matchUpStatus !== previous || !strandsItsExit({ ...working, matchUp: feeder }))
+      continue;
+    const match = working.inContextDrawMatchUps.find((m) => m.matchUpId === feeder.winnerMatchUpId);
+    if (
+      !match ||
+      match.matchUpStatus !== TO_BE_PLAYED ||
+      match.structureId !== feeder.structureId ||
+      match.sideExitProvenance
+    )
+      continue;
+    const status = previous === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER;
+    return projectArrivals(
+      { view: { ...view, ...working }, project: (more) => args.project?.([...ops, ...more]) },
+      working,
+      [{ feeder, match, previous, claim: { kind: 'exit', status } }],
+    );
+  }
+  return undefined;
+}
+
+function standingReceiptPlan(
+  working: WorkingView,
+  feeder: HydratedMatchUp,
+  match: HydratedMatchUp,
+  mark: SideExitProvenance[string],
+  participantId: string,
+) {
+  if (match.sideExitProvenance)
+    return Object.values(match.sideExitProvenance).some((entry) => entry.sourceMatchUpId === mark.sourceMatchUpId)
+      ? 'arrive'
+      : undefined;
+
+  // A position swap can leave the receipt only on the BYEs. The first
+  // BYE owes the carry. Follow its player through every winner link.
+  const owed = findOwedCarry(working);
+  if (!owed || owed.carrierId !== participantId || owed.sourceMatchUpId !== mark.sourceMatchUpId) return undefined;
+  const donor = working.inContextDrawMatchUps.find((m) => m.matchUpId === owed.sourceMatchUpId);
+  const landing = working.inContextDrawMatchUps.find((m) => m.matchUpId === owed.byeMatchUp.matchUpId);
+  if (!donor || !landing || donor.loserMatchUpId !== landing.matchUpId) return undefined;
+  // A swap can relabel a later receipt as WALKOVER. Replay the
+  // retirement from its source through every BYE, including that one.
+  if (donor.matchUpStatus === RETIRED && owed.matchUpStatus === WALKOVER && mark.previousMatchUpStatus === WALKOVER)
+    return 'replay';
+  const origin = { donor, landing, mark, targetPosition: undefined };
+  const last = exitOriginRelays(working, origin, match, participantId)?.at(-1);
+  return last?.match.matchUpId === feeder.matchUpId ? 'arrive' : undefined;
+}
+
+function remainingExitArrival(args: Pick<PlanArgs, 'view' | 'project'>, ops: OutcomeOp[], working: WorkingView) {
   const { view } = args;
   // Removing one exit from a BYE leaves the other player's exit
   // standing one round on, even where only its receipt was retained.
@@ -1878,7 +1940,6 @@ function remainingExitArrival(args: Pick<PlanArgs, 'view' | 'project'>, ops: Out
       match.matchUpStatus !== TO_BE_PLAYED ||
       match.structureId !== feeder.structureId ||
       match.winningSide ||
-      !match.sideExitProvenance ||
       checkScoreHasValue({ score: match.score })
     )
       continue;
@@ -1886,12 +1947,13 @@ function remainingExitArrival(args: Pick<PlanArgs, 'view' | 'project'>, ops: Out
     if (entries.length !== 1) continue;
     const [[side, mark]] = entries;
     const carrier = feeder.sides?.find((s) => s.sideNumber === Number(side));
-    if (
-      !carrier?.participantId ||
-      !holdsPosition(match, carrier.participantId, carrier.drawPosition) ||
-      !Object.values(match.sideExitProvenance).some((entry) => entry.sourceMatchUpId === mark.sourceMatchUpId)
-    )
-      continue;
+    if (!carrier?.participantId || !holdsPosition(match, carrier.participantId, carrier.drawPosition)) continue;
+    // A plan made without the team's lines cannot restore their line-ups
+    // when a swap left the receiver without its receipt.
+    if (!match.sideExitProvenance && view.teamsAsPlayers) continue;
+    const receipt = standingReceiptPlan(working, feeder, match, mark, carrier.participantId);
+    if (!receipt) continue;
+    if (receipt === 'replay') return view.isTeam ? undefined : carriedByeReplay(view, working);
     const status = carriedExitStatus(mark);
     if ((status !== WALKOVER && status !== DEFAULTED) || !mark.previousMatchUpStatus) continue;
     return projectArrivals({ view, project: (more) => args.project?.([...ops, ...more]) }, working, [
@@ -2762,6 +2824,8 @@ function arrivalPolicy(view: OutcomeView, propagateExitStatus?: boolean, previou
     propagateExitStatus,
     doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit,
     carryReasonPastBye: !view.isTeam && !view.line,
+    pendingBye: !view.isTeam && !view.teamsAsPlayers && !view.line && view.participants.requireForScoring,
+    teamsAsPlayers: view.teamsAsPlayers,
     firstArrival: !previous && !view.existing.winningSide,
   };
 }

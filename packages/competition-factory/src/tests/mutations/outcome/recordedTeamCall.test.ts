@@ -246,6 +246,17 @@ describe('a line returns the score of a dual whose score is reported', () => {
   });
 });
 
+it('plans a walkover with both teams seated and no line-up assigned', () => {
+  generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(DOMINANT_DUO) }, { bare: true });
+  const { matchUpId } = singles(duals()[0])[0];
+  const prepared = stored();
+  const outcome = { matchUpStatus: WALKOVER, winningSide: 1 } as const;
+  const actual = play(prepared, [{ matchUpId, outcome }]);
+  expect(actual.succeeded).toBe(true);
+  expect([actual.asked, actual.made]).toEqual([0, 0]);
+  expect(singles(duals()[0])[0]).toMatchObject(outcome);
+});
+
 describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () => {
   // a line with no line-up assigned can be made a double exit, and the result entered over it is refused
   it('a result entered over a double exit on a line with no line-up assigned (ERR_MISSING_ASSIGNMENTS)', () => {
@@ -271,11 +282,8 @@ describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () =
     }
   });
 
-  // the same line never touched: the planners would plan its first result, and v1 refuses it before any write
-  it.each([
-    ['a winner alone', { winningSide: 1 }],
-    ['a WALKOVER', { matchUpStatus: WALKOVER, winningSide: 1 }],
-  ])('%s on a line to be played with no line-up assigned (ERR_MISSING_ASSIGNMENTS)', (_label, outcome) => {
+  it('a winner alone on a line to be played with no line-up assigned (ERR_MISSING_ASSIGNMENTS)', () => {
+    const outcome = { winningSide: 1 };
     generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(DOMINANT_DUO) }, { bare: true });
     const line = singles(duals()[0])[0];
     const prepared = stored();

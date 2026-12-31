@@ -1,3 +1,4 @@
+import { onlyUnassignedCallOffs } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { findOwed } from '@Mutate/matchUps/matchUpStatus/forwardWork';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { enteredFrom, enteredWhereCarried } from './plan/heldByEnteredResult';
@@ -252,7 +253,10 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   // the working view after the plan (§ 3.2), folded before anything is written to the stored objects it reads
   if (refusedBeforeRecording) return { refused: refusedBeforeRecording };
   const folded = allowed.ops ? finalizePlan({ args, view, ops: allowed.ops }) : undefined;
-  if (folded && 'stranded' in folded) return { refused: toResult(heldTeams(effective, view, folded.stranded), args) };
+  if (folded && 'stranded' in folded) {
+    const held = heldTeams(effective, view, folded.stranded);
+    return { refused: toResult(standingTeamRefusal(args, view, held), args) };
+  }
   if (folded && 'held' in folded) {
     const blocked = { ...view, correctionKindBlockedBy: folded.held };
     return { refused: toResult(blockedCorrection(effective, blocked), args) };
@@ -271,6 +275,15 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   // Keep an exact phase program when available. Other native plans can use one
   // captured instant, just as they do inside an engine call.
   return { outcome, phases: phases && replayableEffectScope(args, phases) ? phases : undefined, route, refusedOnCopy };
+}
+
+// A played line on the other path still holds the teams. A refused change
+// releases no called-off lines, so the original downstream refusal takes precedence.
+function standingTeamRefusal(args: BuildViewArgs, view: OutcomeView, held: Refusal) {
+  if (!view.isTeam || view.activeDownstream || !view.inContextDrawMatchUps?.some(onlyUnassignedCallOffs)) return held;
+  const standing = buildOutcomeView(args, { keepCalledOffLines: true });
+  const prior = standing.activeDownstream && refuseOutcome(args.request, standing);
+  return prior && prior.row === held.row ? prior : held;
 }
 
 function unresolvedFeed(args: BuildViewArgs, view: OutcomeView, route: Route | undefined, request: OutcomeRequest) {
@@ -678,6 +691,7 @@ function playerArgs(args: BuildViewArgs, request: OutcomeRequest, draw: DrawDefi
   const drawDefinition = drawOfPlayers(draw);
   return {
     ...args,
+    teamsAsPlayers: true,
     event: args.event && { ...args.event, eventType: SINGLES, tieFormat: undefined, tieFormatId: undefined },
     matchUpsMap: getMatchUpsMap({ drawDefinition }),
     inContextDrawMatchUps: undefined,
@@ -1006,6 +1020,20 @@ function heldTeamMatchRefusal(args: BuildViewArgs, view: OutcomeView): ResultTyp
 // A line needs participants even when its result cannot change the team decision.
 function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route): Refusal | undefined {
   if (!view.line) return;
+  // A played winner on a manual line still needs players. Preserve the public failure path.
+  if (
+    view.line.autoCalcDisabled &&
+    view.line.teamsSeated &&
+    !view.participants.count &&
+    route === 'winner' &&
+    request.winningSide &&
+    (!request.matchUpStatus || request.matchUpStatus === COMPLETED) &&
+    !lineValidToScore(view, request)
+  ) {
+    return refuse(33, MISSING_ASSIGNMENTS, {
+      extra: { stack: ['attemptToModifyScore', 'noDownStreamDependencies', 'setMatchUpStatus'] },
+    });
+  }
   // A manual score still checks the participants when removing a line. Keep the original refusal before any write.
   const needsPlayers = view.line.autoCalcDisabled
     ? route === REMOVE_DIRECTED && isExit(view.line.dualMatchUpStatus)
@@ -1227,11 +1255,17 @@ function withLeftovers(
   alone: boolean,
 ): SettleFold | undefined {
   const crowded = view.inContextDrawMatchUps?.some((matchUp) => (matchUp.drawPositions?.length ?? 0) > 2);
+  // A changed winner can replace a team without leaving an empty seat.
+  const calledOff = view.isTeam || view.line ? view.inContextDrawMatchUps?.filter(onlyUnassignedCallOffs) : undefined;
   // a line written alone reports no sites, and what another match still holds is cleaned with it all the same
-  if (!args.drawDefinition || (!crowded && !alone && !sites.some((site) => LEFTOVERS.has(site)))) return;
+  if (!args.drawDefinition || (!crowded && !alone && !calledOff?.length && !sites.some((site) => LEFTOVERS.has(site))))
+    return;
   const working = fresh();
   if (working.apply(ops).error) return;
-  const left = [...(crowded ? provenPlaceOps(ops, working) : []), ...emptiedLineOps(args.drawDefinition, working)];
+  const left = [
+    ...(crowded ? provenPlaceOps(ops, working) : []),
+    ...emptiedLineOps(args.drawDefinition, working, calledOff, args.event),
+  ];
   if (!left.length || working.apply(left).error) return;
   const fold = foldSettled(args, view, working, [...ops, ...left], fresh, alone);
   // a rewritten program holds them already
@@ -1437,7 +1471,7 @@ function finalizePlan({
   if (applied.error) return { error: applied.error };
   const after = { matchUps: working.matchUpsMap.drawMatchUps, drawDefinition: working.drawDefinition };
   const own = [args.request.matchUpId, view.matchUpTieId];
-  const stranded = !args.request.flags.propagatingExit && strandedPlayedLine(view, after, own);
+  const stranded = !args.request.flags.propagatingExit && strandedPlayedLine(view, after, own, args.request);
   if (stranded) return { stranded };
   const held = !args.request.flags.propagatingExit && heldByEnteredResult(args.request, view, after.matchUps);
   if (held) return { held };

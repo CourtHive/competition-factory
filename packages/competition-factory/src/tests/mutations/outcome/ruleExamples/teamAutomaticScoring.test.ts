@@ -111,19 +111,20 @@ describe('a winner is never sent in the call that turns automatic scoring on', (
     },
   );
 
-  it('on a team match holding a result entered by hand, a winner sent while turning it on is refused', () => {
-    const draw = teamDraw();
-    const dual = draw.dual(1, 1);
-    draw.enter(dual.matchUpId, { winningSide: 2 }, { disableAutoCalc: true });
-    draw.playLines(dual, [1, 1, 1]);
-    expect(draw.kept(dual.matchUpId).winningSide).toBe(2);
-    // whichever side it names: the side the lines give, or the side entered by hand
-    for (const winningSide of [1, 2]) {
-      expect(draw.refuse(dual.matchUpId, { winningSide }, { enableAutoCalc: true }).error).toEqual(
-        INVALID_MATCHUP_STATUS,
-      );
-    }
-  });
+  it.each([{ enableAutoCalc: true }, { disableAutoCalc: false }])(
+    'on a team match holding a result entered by hand, a winner sent while turning it on with %j is refused',
+    (flag) => {
+      const draw = teamDraw();
+      const dual = draw.dual(1, 1);
+      draw.enter(dual.matchUpId, { winningSide: 2 }, { disableAutoCalc: true });
+      draw.playLines(dual, [1, 1, 1]);
+      expect(draw.kept(dual.matchUpId).winningSide).toBe(2);
+      // whichever side it names: the side the lines give, or the side entered by hand
+      for (const winningSide of [1, 2]) {
+        expect(draw.refuse(dual.matchUpId, { winningSide }, flag).error).toEqual(INVALID_MATCHUP_STATUS);
+      }
+    },
+  );
 
   it('turning automatic scoring on without a winner takes the result from the lines', () => {
     const draw = teamDraw();

@@ -22,14 +22,13 @@ const { DOMINANT_DUO } = tieFormatConstants;
  * empty until `Main|1|2` is decided. A single exit entered there before then is waived only when it awards the exit to
  * an awardable side (§ 2.1, `exitAwardable`): never the participant already present. A singles matchUp refuses
  * `DEFAULTED` to the present side with `ERR_INVALID_MATCHUP_STATUS`. A TEAM dual accepted it: it stores its own sides,
- * so the participants clause read no assignments and passed vacuously. (The awaited dp 4 itself stays awardable on a
- * dual, as C22 pins, where singles refuses it as a phantom.)
+ * so the participants clause read no assignments and passed vacuously.
  * Accepted, the default went on through `Consolation|2|1`'s BYE, the main loser then arrived on the defaulted side, took
  * the default, and was advanced into the full `Consolation|2|1` under a swallowed `ERR_EXISTING_POSITION_ASSIGNMENT`.
  *
  * CONTROL: an exit with no winner yet (the WALKOVER `Main|1|1`'s double walkover produces in `Main|2|1`) still goes to
  * whoever arrives, and an exit entered against an UNFILLED feed slot is still waived. A winner is set only where a seat
- * is held: the waived exit, and a TEAM dual's exit to the awaited seat, are recorded pending, with no winningSide, and
+ * is held: an exit to the awaited seat is recorded pending, without a winningSide, and
  * the participant who arrives in the empty seat wins and goes on.
  */
 
@@ -109,18 +108,14 @@ describe('an exit against a claimed empty seat is refused, TEAM dual or singles'
 });
 
 describe('CONTROL: the waiver and the produced exit are unchanged', () => {
-  // the awaited seat: dp 4 is claimed by the main loser still to come. A singles matchUp refuses it as a phantom; a TEAM
-  // dual keeps accepting it (C22, `ownedDirectionWrites.unreached`)
+  // Both players and teams await the loser sent to position 4.
   it.each(TEAM_CASES)('team %s, an exit to the awaited seat waits for it, pending', (team) => {
     setup(team);
     expect(set('Main|1|1', { winningSide: 1 }).success).toEqual(true);
     const [present] = participants('Consolation|1|1');
 
     let result: any = set('Consolation|1|1', { matchUpStatus: DEFAULTED, winningSide: 2 });
-    if (!team) {
-      expect(result.error?.code).toEqual(INVALID_MATCHUP_STATUS.code);
-      return;
-    }
+
     expect(result.success, JSON.stringify(result.error)).toEqual(true);
     // nobody holds dp 4 yet: the default is recorded, its winner waits for the seat
     expect([at('Consolation|1|1').matchUpStatus, at('Consolation|1|1').winningSide]).toEqual([DEFAULTED, undefined]);

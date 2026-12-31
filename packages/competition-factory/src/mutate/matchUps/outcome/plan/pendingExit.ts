@@ -5,7 +5,15 @@ import { noScoreSubmitted, omitExitScore } from '../noScoreSubmitted';
 import { bareResultRequest, CLEAR_SCORE, indexed } from './planShared';
 
 // constants and types
-import { TO_BE_PLAYED, WALKOVER, DEFAULTED, INCOMPLETE, CANCELLED, ABANDONED } from '@Constants/matchUpStatusConstants';
+import {
+  TO_BE_PLAYED,
+  WALKOVER,
+  DEFAULTED,
+  INCOMPLETE,
+  CANCELLED,
+  ABANDONED,
+  NOT_PLAYED,
+} from '@Constants/matchUpStatusConstants';
 import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
@@ -84,6 +92,11 @@ export function unawardedExit({ request, route, view, write, direction }: PlanAr
   const { existing, participants } = view;
   if (view.isTeam || view.line || participants.count !== 1) return false;
   if (route === CLEAR_SCORE || route === 'clear') {
+    const unplayed =
+      write?.matchUpStatus === NOT_PLAYED &&
+      participants.requireForScoring &&
+      !view.teamsAsPlayers &&
+      !!view.inContextDrawMatchUps?.some((m) => m.loserMatchUpId === request.matchUpId);
     // With no award, a locally entered exit has sent nobody along either link.
     // A receipt from another match still needs its feeder.
     return (
@@ -96,7 +109,8 @@ export function unawardedExit({ request, route, view, write, direction }: PlanAr
         (route === 'clear' &&
           (write.matchUpStatus === CANCELLED ||
             write.matchUpStatus === ABANDONED ||
-            write.matchUpStatus === INCOMPLETE))) &&
+            write.matchUpStatus === INCOMPLETE ||
+            unplayed))) &&
       !write.winningSide &&
       noScoreSubmitted(existing.score) &&
       noScoreSubmitted(request.score) &&
@@ -127,18 +141,18 @@ function pendingKey(
   const matches = view.inContextDrawMatchUps;
   if (!matches) return;
   if (takeover) return view.retainedReceiptKey?.(match, side);
-  return view.isTeam || waitsForOtherLoser(view, request)
-    ? dualReceiptKey(matches, match.matchUpId, side, player)
+  return view.isTeam || view.participants.awaitsLoser || waitsForOtherLoser(view, request)
+    ? loserReceiptKey(matches, match.matchUpId, side, player)
     : recordedExitReceiptKey(matches, match.matchUpId, side);
 }
 
-// Two losers can feed the same dual. Only the team already there can own the exit.
+// Two losers can feed the same match. Only the one already there can own the exit.
 // The order of matches in the structural index does not identify its feeder.
-function dualReceiptKey(matches: HydratedMatchUp[], id: string, side: number, team: string) {
+function loserReceiptKey(matches: HydratedMatchUp[], id: string, side: number, player: string) {
   const feeders = matches.filter((m) => m.loserMatchUpId === id);
   if (feeders.length < 2) return recordedExitReceiptKey(matches, id, side);
   const delivered = feeders.filter(
-    (m) => m.winningSide && m.sides?.some((s) => s.sideNumber !== m.winningSide && s.participantId === team),
+    (m) => m.winningSide && m.sides?.some((s) => s.sideNumber !== m.winningSide && s.participantId === player),
   );
   const source = delivered.length === 1 ? delivered[0] : undefined;
   return source?.structureId ? feederReceiptKey('loser', source.structureId, source.matchUpId) : undefined;

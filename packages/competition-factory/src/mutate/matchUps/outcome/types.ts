@@ -97,6 +97,8 @@ export type OutcomeView = {
   drawType?: string;
   found: boolean;
   isTeam: boolean;
+  /** The stored match is a dual even though its lines are absent in this projection. */
+  teamsAsPlayers?: true;
   /** The stored scoring source, including a format inherited from the event. */
   teamWinnerFromLines?: boolean;
   /** this matchUp is a line of a TEAM dual; the dual's id */
@@ -146,6 +148,8 @@ export type OutcomeView = {
     count: number;
     /** an exit with one participant may be recorded against the empty side, pending its arrival (§ 2.1) */
     exitAwardable: boolean;
+    /** A live loser link feeds the numbered seat awarded this pending exit. */
+    awaitsLoser?: boolean;
     requireForScoring: boolean;
     positionsIncomplete?: boolean;
   };
@@ -188,6 +192,8 @@ export type OutcomeView = {
     winnerSeatEmpty?: boolean;
     /** the dual is short of a team: no play on the line, whatever the scoring policy requires */
     missesTeam?: boolean;
+    /** Both teams are known. A qualifying place alone does not supply a team. */
+    teamsSeated?: boolean;
     /** the dual holds no team at all: nobody is there to be walked over or defaulted */
     withoutTeams?: boolean;
     dualMatchUpId: string;
@@ -533,6 +539,8 @@ export type MatchUpWrite = {
 };
 
 export type BuildViewArgs = {
+  /** The working draw represents each team as a single player. */
+  teamsAsPlayers?: true;
   /** A line clear withdraws the dual's direction even when other lines leave a tally. */
   clearingDirection?: boolean;
   force?: boolean;

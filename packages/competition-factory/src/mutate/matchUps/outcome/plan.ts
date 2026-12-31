@@ -1,3 +1,4 @@
+import { unplayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
@@ -469,6 +470,9 @@ function shapeReason(
   shape: { sameWinner: boolean; reentered: boolean; changing: boolean; swapping: boolean },
 ): AbstainReason | undefined {
   const { request, view, write, direction } = args;
+  // Calling off the last line can decide a dual without awarding the line.
+  if (view.line?.teamsSeated && args.dual && args.route === 'winner' && !request.winningSide && unplayedLine(request))
+    return;
   if (shape.sameWinner) return applyValuesReason(args);
   if (shape.reentered) {
     const reason = reenteredReason(args);
@@ -3273,7 +3277,7 @@ function movedAsPlayers(args: PlanArgs): OutcomePlan | undefined {
   const { view, drawDefinition, route, write } = args;
   if (!view.isTeam || view.line || view.group || view.draw.tallied || !drawDefinition || !write) return;
   const { rebuild, landing } = args;
-  const individual = (after: OutcomeView): OutcomeView => ({ ...after, isTeam: false });
+  const individual = (after: OutcomeView): OutcomeView => ({ ...after, isTeam: false, teamsAsPlayers: true });
   const next: PlanArgs = {
     ...args,
     view: individual(view),
@@ -4217,6 +4221,13 @@ function sameReceiver({ targets }: OutcomeView) {
   return targets.winnerMatchUpId && targets.winnerMatchUpId === targets.loserMatchUpId;
 }
 
+function firstWrite(view: OutcomeView, write: MatchUpWrite) {
+  // Cancelling a decided dual writes the same empty tally as cancelling one still in play.
+  if (view.teamWinnerFromLines && write.matchUpStatus === CANCELLED) return write;
+  const { resetsScore: _reset, ...result } = write;
+  return result;
+}
+
 function firstResultProgram(
   args: PlanArgs & { keepsLoserClaim?: true; linkedExit?: boolean },
   arrivals: OutcomeOp[],
@@ -4228,7 +4239,8 @@ function firstResultProgram(
   if (!drawDefinition || !args.write) return undefined;
   const id = request.matchUpId!;
   const structureId = view.targets.source.structureId!;
-  const { resetsScore, ...write } = args.write;
+  const { resetsScore } = args.write;
+  const result = firstWrite(view, args.write);
   const blank = !!request.score && !checkScoreHasValue({ score: request.score });
   if (request.score && omitsSubmittedScore(args, blank, resetsScore)) {
     const { score: _score, ...unscored } = request;
@@ -4236,7 +4248,7 @@ function firstResultProgram(
   }
   const ops: OutcomeOp[] = [
     ...(args.route === 'winner' && !view.isTeam ? scheduleOps(args, id) : []),
-    ...ownResultOps(args, write, id, shape === 'direction' ? arrivals : undefined),
+    ...ownResultOps(args, result, id, shape === 'direction' ? arrivals : undefined),
     ...arrivals,
     ...structureStamps(arrivals, structureId, drawDefinition),
     { op: 'stampUpdatedAt', entity: 'structure', id: structureId },

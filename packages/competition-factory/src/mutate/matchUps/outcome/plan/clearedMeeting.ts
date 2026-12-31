@@ -1,8 +1,10 @@
+import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CLEAR_SCORE, indexed, positionsOf } from './planShared';
 import { publishedRemoval } from './dissolvedConvergence';
 import { clearedLoserByes } from './directionOps';
 import { isDoubleExit } from '@Validators/isExit';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
@@ -32,12 +34,77 @@ export function afterClear(args: PlanArgs, removed: OutcomeOp[]) {
   return rebuilt;
 }
 
+// The meeting sent a BYE to the loser's seat. After a clear the
+// unfilled seat still advances through every opposite BYE. It can
+// stop at an ordinary match, even where that match has its own links.
+function passesByes(
+  after: PlanArgs,
+  seats: HydratedMatchUp[],
+  pending: HydratedMatchUp,
+  position: number,
+  removed: OutcomeOp[],
+) {
+  if (pending.winningSide || !isRecordedHere(pending)) return false;
+  let id = pending.loserMatchUpId;
+  const remaining = new Map(seats.map((m) => [m.matchUpId, m]));
+  while (remaining.size) {
+    if (!id) return false;
+    const prior = remaining.get(id);
+    remaining.delete(id);
+    const now = indexed(after.view, id);
+    if (
+      !prior ||
+      !now ||
+      now.winningSide ||
+      now.sideExitProvenance ||
+      !now.sides?.some((s) => s.drawPosition === position && !s.bye && !s.participantId && !s.qualifier)
+    )
+      return false;
+    if (now.matchUpStatus === TO_BE_PLAYED) {
+      if (
+        remaining.size ||
+        prior.matchUpId === pending.loserMatchUpId ||
+        !removed.some((op) => op.op === 'clearMatchUpBye' && op.matchUpId === id && op.drawPosition === position)
+      )
+        return false;
+      return !now.winnerMatchUpId || stopsHere(after, now);
+    }
+    if (
+      now.matchUpStatus !== BYE ||
+      !prior.sides?.every((s) => s.bye) ||
+      !now.sides.some((s) => s.drawPosition !== position && s.bye)
+    )
+      return false;
+    if (!now.winnerMatchUpId) return !now.loserMatchUpId && !remaining.size;
+    id = now.winnerMatchUpId;
+  }
+  return false;
+}
+
+function stopsHere(after: PlanArgs, open: HydratedMatchUp) {
+  const next = indexed(after.view, open.winnerMatchUpId);
+  return (
+    !!next &&
+    next.structureId === open.structureId &&
+    next.matchUpStatus === TO_BE_PLAYED &&
+    !next.winningSide &&
+    !positionsOf(next).some((p) => positionsOf(open).includes(p))
+  );
+}
+
 export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
   const after = afterClear(args, removed);
   if (!after) return;
   const { view } = args;
   const byes = clearedLoserByes(after, view);
   if (!byes) return;
+  const pending =
+    !view.isTeam &&
+    !view.line &&
+    !view.teamsAsPlayers &&
+    view.participants.requireForScoring &&
+    view.existing.winningSide &&
+    indexed(after.view, view.targets.loserMatchUpId);
   // A lone terminal BYE releases no advance. Where two BYEs met,
   // the freed seat can pass the other BYE and stop at the next match.
   const released =
@@ -97,6 +164,7 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
         )
       )
         return true;
+      if (pending && passesByes(after, seats, pending, op.drawPosition, removed)) return true;
       // A withdrawn reservation can itself have reserved the empty
       // loser seat on the next link. Both must have been released.
       if (
@@ -144,14 +212,7 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
       const open = held.find((m) => m.matchUpStatus === TO_BE_PLAYED);
       if (!bye || !open || bye.winnerMatchUpId !== open.matchUpId || open.winningSide || open.loserMatchUpId)
         return false;
-      const next = indexed(after.view, open.winnerMatchUpId);
-      return (
-        !!next &&
-        next.structureId === op.structureId &&
-        next.matchUpStatus === TO_BE_PLAYED &&
-        !next.winningSide &&
-        !positionsOf(next).some((p) => positionsOf(open).includes(p))
-      );
+      return stopsHere(after, open);
     });
   if (!released) return;
   // Two BYEs can already have reserved either position in their next match.
