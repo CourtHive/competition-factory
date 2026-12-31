@@ -1,3 +1,5 @@
+import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
+import { canonicalJson } from '@Tools/canonicalJson';
 import {
   at,
   clear,
@@ -15,7 +17,7 @@ import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { setSubscriptions } from '@Global/state/globalState';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { threeSingles } from './ruleExamples/teamFreshDraw';
 import { snapshot, stored } from './clearRecord';
@@ -25,7 +27,7 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { INVALID_MATCHUP_STATUS, MISSING_ASSIGNMENTS, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
-import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -94,6 +96,71 @@ describe.each([SINGLES, DOUBLES, TEAM])('unnamed positions in %s', (eventType) =
         }
       : played(winningSide);
   const win = (id: string, side: number) => send(id, result(side), manual);
+  it.each([1, 2])('stores text-only points for unnamed winner %s', (winningSide) => {
+    const { one, next } = start(eventType);
+    const { scoreStringSide1, scoreStringSide2 } = defined(result(winningSide).score);
+    const score = { scoreStringSide1, scoreStringSide2 };
+    const { notices, result: answer } = send(one.matchUpId, { matchUpStatus: COMPLETED, winningSide, score }, manual);
+    expect(answer).toStrictEqual({ success: true, context: {} });
+    expect(stored(one.matchUpId).score).toStrictEqual(score);
+    expect(stored(next.matchUpId).drawPositions).toStrictEqual([winningSide]);
+    const changed = notices
+      .filter((n) => n.startsWith(MODIFY_MATCHUP + ' '))
+      .map((n) => JSON.parse(n.slice(n.indexOf(' ') + 1)).matchUp);
+    expect(changed.find((m) => m.matchUpId === one.matchUpId).score).toStrictEqual(score);
+  });
+
+  it.each([COMPLETED, DOUBLE_WALKOVER] as const)('keeps the first scored time when replacing %s', (prior) => {
+    const { one, next } = start(eventType);
+    const first = '2026-10-25T00:10:00.000Z';
+    const later = '2026-10-25T00:11:00.000Z';
+    const enterAt = (instant: string, outcome: MatchUpOutcome, notes?: string) => {
+      const recorded = vi.spyOn(recording, 'recordWholeCall').mockClear();
+      const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+      const prepared = JSON.stringify(storedRecord());
+      const notices: string[] = [];
+      deleteNotices();
+      setSubscriptions({
+        subscriptions: Object.fromEntries(
+          TOPICS.map((topic) => [
+            topic,
+            (batch: unknown[]) => batch.forEach((item) => notices.push(topic + ' ' + canonicalJson(item))),
+          ]),
+        ),
+      });
+      setClock(instant);
+      const answer = engine.setMatchUpStatus({
+        drawId,
+        matchUpId: one.matchUpId,
+        outcome,
+        ...(manual && { disableAutoCalc: true }),
+        ...(notes && { notes }),
+      });
+      setSubscriptions({ subscriptions: {} });
+      expect(answer.success).toBe(true);
+      assertResultNotices({ recordBefore: prepared, record: JSON.stringify(storedRecord()), notices });
+      expect(recorded).not.toHaveBeenCalled();
+      expect(old).not.toHaveBeenCalled();
+      return notices;
+    };
+    enterAt(first, prior === COMPLETED ? result(1) : { matchUpStatus: prior });
+    expect(stored(one.matchUpId).schedule?.scoredTime).toBe(first);
+    const notices = enterAt(later, result(2), 'n');
+    expect(stored(one.matchUpId).schedule?.scoredTime).toBe(first);
+    expect(stored(one.matchUpId).score).toStrictEqual(result(2).score);
+    expect(stored(next.matchUpId).drawPositions).toStrictEqual([2]);
+    expect(stored(one.matchUpId).notes).toBe('n');
+    expect(stored(next.matchUpId)).not.toHaveProperty('notes');
+    const stamps = notices.filter((n) => n.includes('"scoredTime"'));
+    expect(stamps).toHaveLength(3);
+    for (const notice of stamps) expect(notice).toContain(first);
+    const final = standing();
+    start(eventType);
+    enterAt(first, result(2), 'n');
+    expect(stored(next.matchUpId)).not.toHaveProperty('notes');
+    expect(standing()).toStrictEqual(final);
+  });
+
   it.each([1, 2])('advances position %i with the score and moves only the winning position on correction', (side) => {
     const { one, two, next } = start(eventType);
     const { result: answer, notices } = win(one.matchUpId, side);
