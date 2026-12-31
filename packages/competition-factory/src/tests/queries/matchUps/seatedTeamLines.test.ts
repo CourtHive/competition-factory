@@ -264,5 +264,9 @@ it('a called-off line on one path does not change the refusal held by a played l
   expect(storedRecord()).toStrictEqual(before);
   expect(result.error).toStrictEqual(CANNOT_CHANGE_WINNING_SIDE);
   expect(result.stack).toStrictEqual(['setMatchUpStatus']);
-  expect(result.context).toStrictEqual({ winningSide: 1, matchUp: stored(feeder.matchUpId) });
+  expect(result.context).toStrictEqual({
+    winningSide: 1,
+    matchUp: stored(feeder.matchUpId),
+    blockingMatchUpId: at('West', 2, 1).matchUpId,
+  });
 });

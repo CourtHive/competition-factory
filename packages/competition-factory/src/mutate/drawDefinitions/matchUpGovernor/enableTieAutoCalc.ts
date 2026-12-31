@@ -37,5 +37,7 @@ export function enableTieAutoCalc({ tournamentRecord, drawDefinition, matchUpId,
 
   // This API has always reported the stored dual when enabling would change a winner already played on.
   // The selector's refusal names its projection instead; keep the public enableTieAutoCalc envelope.
-  return result.error?.code === CANNOT_CHANGE_WINNING_SIDE.code ? { ...result, context: { matchUp } } : result;
+  if (result.error?.code !== CANNOT_CHANGE_WINNING_SIDE.code) return result;
+  const blockingMatchUpId = result.context?.blockingMatchUpId;
+  return { ...result, context: { matchUp, ...(typeof blockingMatchUpId === 'string' && { blockingMatchUpId }) } };
 }

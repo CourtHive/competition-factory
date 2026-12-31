@@ -1882,8 +1882,15 @@ function downstreamTargets(
     isExit(matchUpStatus) &&
     typeof request.flags.propagateExitStatus === 'boolean';
   const replaces = decided && (winningSide !== request.winningSide || repeats);
-  if (!replaces || !asked.activeDownstream) return asked;
-  return { ...asked, activeDownstream: getTargetsDownstream({ ...call, clearing: true }).activeDownstream };
+  const asClear = () => getTargetsDownstream({ ...call, clearing: true });
+  const active = replaces && asked.activeDownstream ? asClear() : asked;
+  // The clear walk skips derived awards. Reuse it for a replacement,
+  // or ask it only when a refusal actually needs the entered match.
+  return {
+    ...asked,
+    activeDownstream: active.activeDownstream,
+    blockingResult: active.activeDownstream ? () => active.blockingMatchUpId ?? asClear().blockingMatchUpId : undefined,
+  };
 }
 
 // Only the submitted match checks positions. A carry may arrive in a structure still being filled.
@@ -2127,6 +2134,7 @@ export function buildOutcomeView(
       hasSideExitProvenance: Object.values(matchUp.sideExitProvenance ?? {}).some(Boolean),
     },
     impliedWinningSide,
+    blockingResult: targets.blockingResult,
     ...onwardDependencies(line, propagatedExitStands, activeDownstream, targets.blockingMatchUpId, isTeam, request),
     ...(unreadableLink ? { unreadableLink } : {}),
     resultOppositeABye: resultOppositeABye({
