@@ -68,11 +68,14 @@ import type {
  * beneath an active downstream.
  */
 
-type LocalCall = Pick<PlanArgs, 'view' | 'request' | 'write' | 'route'>;
+type LocalCall = Pick<PlanArgs, 'view' | 'request' | 'write' | 'route' | 'step'>;
 
 // Without a score, NOT_PLAYED leaves the other lines in place. A
 // line uses the tally already projected for its team.
-export function bareTeamNotPlayed({ request, view, route, write }: LocalCall): boolean {
+export function bareTeamNotPlayed({ request, view, route, write, step }: LocalCall): boolean {
+  // A withdrawal can re-enter this status on a temporarily empty match.
+  // Only the caller's own view has the standing score and decision.
+  if (!step) return false;
   if (write?.matchUpStatus !== NOT_PLAYED || request.matchUpStatus !== NOT_PLAYED || request.score) return false;
   if (view.line) return route === 'only-score' && !view.line.autoCalcDisabled;
   // Re-enabling automatic scoring replaces the submitted score with

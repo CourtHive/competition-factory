@@ -17,8 +17,10 @@ import {
   ABANDONED,
   CANCELLED,
   COMPLETED,
+  DOUBLE_DEFAULT,
   IN_PROGRESS,
   NOT_PLAYED,
+  RETIRED,
   TO_BE_PLAYED,
 } from '@Constants/matchUpStatusConstants';
 
@@ -157,6 +159,36 @@ it('keeps a manual decision available after NOT_PLAYED with a score and enableAu
     }
     const result = call({ outcome: { matchUpStatus: COMPLETED, winningSide: 1 }, disableScoreValidation: true });
     return { result, ...state() };
+  };
+  expect(play(true)).toStrictEqual(play(false));
+});
+
+it('keeps the standing line tally when a retirement is replaced with NOT_PLAYED', () => {
+  const play = (retired: boolean) => {
+    const { dual, first } = start(ROUND_ROBIN);
+    const { matchUpId } = dual;
+    const score = {
+      sets: [{ setNumber: 1, side1Score: 3, side2Score: 1 }],
+      scoreStringSide1: '3-1',
+      scoreStringSide2: '1-3',
+    };
+    enter(first, { matchUpStatus: DOUBLE_DEFAULT, score });
+    expect(stored(matchUpId).score?.scoreStringSide1).toBe('0-0');
+    if (retired) enter(dual, { matchUpStatus: RETIRED, winningSide: 2 }, { propagateExitStatus: false });
+    const prepared = structuredClone(storedRecord());
+    const params = {
+      drawId,
+      matchUpId,
+      outcome: { matchUpStatus: NOT_PLAYED },
+      allowChangePropagation: true,
+      propagateExitStatus: false,
+    };
+    const call = playCall({ prepared, params });
+    assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+    expect(call.result.success).toBe(true);
+    expect(stored(first.matchUpId).matchUpStatus).toBe(DOUBLE_DEFAULT);
+    expect(stored(matchUpId).score?.scoreStringSide1).toBe('0-0');
+    return { result: call.result, ...state() };
   };
   expect(play(true)).toStrictEqual(play(false));
 });
