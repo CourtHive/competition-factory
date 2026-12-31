@@ -13,25 +13,16 @@ import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 
 /**
- * A single exit may not be awarded to a PHANTOM slot — a drawPosition whose assignment holds nobody.
+ * A single exit may not be awarded to a PHANTOM slot — a vacant drawPosition with no incoming player.
  *
  * `checkParticipants` waives the two-participant requirement for a one-sided exit, and it has to:
  * `progressExitStatus` RULE 2 awards a carried exit to the side WITHOUT the exit, and that side is
  * empty until the opponent arrives. A rule requiring the winner to hold a participant would forbid
  * the engine's own output.
  *
- * But the waiver tested `propagateExitStatus` — a REQUEST FLAG any caller can set — while its own
- * comment said it was for exits "caused by an exit propagation". So a directly-entered WALKOVER
- * could be awarded to a slot that was claimed and vacant, and the draw recorded a walkover won by
- * nobody. Measured 2026-09-13 at sweep seed 9000140 step 29: a Consolation matchUp with
- * `drawPositions [19, 20]`, side 1 holding position 19 whose `positionAssignment` was present and
- * empty, accepted `{ matchUpStatus: WALKOVER, winningSide: 1 }`. `getDrawInconsistencies` reported
- * `valid` throughout.
- *
- * ## The distinction, which is the whole of the fix
- *
- * The question is not whether the winning side is empty — the cascade's own output is. It is WHICH
- * KIND of empty:
+ * A numbered position with no participant may already be reserved for a loser. Follow the
+ * incoming link to tell whether a player is still due. The propagation flag alone grants no
+ * right to award the match to a vacant position.
  *
  * | shape | meaning | awardable |
  * |---|---|---|
@@ -39,20 +30,14 @@ import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
  * | holds a participant, opponent a BYE | a BYE matchUp never has a winningSide (2026-09-17) | **no** |
  * | a qualifier | a seat reserved for a named participant | yes |
  * | no `drawPosition` at all | an unfilled feed slot, awaiting its arrival | yes |
- * | a `drawPosition` whose assignment is present and vacant | a seat claimed by nobody | **no** |
+ * | vacant position awaiting the loser of an undecided match | a reserved seat | yes |
+ * | vacant position with no feeder | a seat claimed by nobody | **no** |
  *
  * The unfilled-feed-slot row is not hypothetical: it is the state the sequences in
  * `propagatedByeYieldsToArrivingLoser.test.ts` construct, where a director re-scores a double exit
  * down to a single walkover before the opposing feed has arrived. An earlier and blunter version of
  * this rule — "the winner must hold a participant" — broke all of them, which is how the distinction
  * was found rather than assumed.
- *
- * ## Why this is a consistency fix rather than a new restriction
- *
- * At the SAME matchUp three steps earlier in that seed, a bare `{ winningSide: 1 }` was already
- * refused with `ERR_INVALID_MATCHUP_STATUS`, because a directing outcome requires assigned
- * participants. The waiver was letting an exit status do, on that slot, what a plain result could
- * not.
  *
  * A BYE matchUp takes no single exit in either direction (decided 2026-09-13 for the BYE as winner,
  * 2026-09-17 for the player as winner): the BYE always advances its opponent. See the last two cases.
@@ -99,8 +84,27 @@ function halfFilledConsolationMatchUp() {
   return { consolation, occupiedSideNumber: occupied.sideNumber, emptySideNumber: emptySide.sideNumber };
 }
 
-it.each([WALKOVER, DEFAULTED])('a %s cannot be awarded to a claimed-but-vacant slot', (matchUpStatus) => {
+it.each([WALKOVER, DEFAULTED])('a %s waits for the loser due to fill a vacant position', (matchUpStatus) => {
   const { consolation, emptySideNumber } = halfFilledConsolationMatchUp();
+  const result = tournamentEngine.setMatchUpStatus({
+    matchUpId: consolation.matchUpId,
+    outcome: { matchUpStatus, winningSide: emptySideNumber },
+    propagateExitStatus: true,
+    drawId: DRAW_ID,
+  });
+  expect(result.success).toBe(true);
+  const after = tournamentEngine.findMatchUp({ matchUpId: consolation.matchUpId, drawId: DRAW_ID }).matchUp;
+  expect(after?.matchUpStatus).toBe(matchUpStatus);
+  expect(after?.winningSide).toBeUndefined();
+});
+
+it.each([WALKOVER, DEFAULTED])('a %s cannot be awarded to a vacant position without a feeder', (matchUpStatus) => {
+  const { consolation, emptySideNumber } = halfFilledConsolationMatchUp();
+  const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  const draw = record?.events?.[0].drawDefinitions?.[0];
+  if (!draw) throw new Error('Missing draw');
+  draw.links = [];
+  expect(tournamentEngine.setState(record).success).toBe(true);
 
   const result: any = tournamentEngine.setMatchUpStatus({
     matchUpId: consolation.matchUpId,
