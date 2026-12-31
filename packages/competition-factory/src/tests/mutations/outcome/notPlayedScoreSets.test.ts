@@ -60,7 +60,7 @@ function apply(matchUpId: string, outcome: MatchUpOutcome) {
 const scores = [
   { matchUpFormat: 'SET3-S:6/TB7', set: { side1Score: 3, side2Score: 1 } },
   { matchUpFormat: 'SET3-S:6/TB7', set: { side1Score: 6, side2Score: 1, winningSide: 1 } },
-  { matchUpFormat: 'INN1-S:TB10', set: { side1TiebreakScore: 10, side2TiebreakScore: 8 } },
+  { matchUpFormat: 'SET1-S:TB10', set: { side1TiebreakScore: 10, side2TiebreakScore: 8 } },
   { matchUpFormat: 'SET2XA-S:TB10', set: { side1TiebreakScore: 10, side2TiebreakScore: 8 } },
 ] as const;
 it.each([SINGLES, DOUBLES].flatMap((eventType) => scores.map((item) => ({ ...item, eventType }))))(
