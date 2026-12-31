@@ -1,8 +1,10 @@
+import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CLEAR_SCORE, indexed, positionsOf } from './planShared';
 import { publishedRemoval } from './dissolvedConvergence';
 import { clearedLoserByes } from './directionOps';
 import { isDoubleExit } from '@Validators/isExit';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
@@ -32,12 +34,37 @@ export function afterClear(args: PlanArgs, removed: OutcomeOp[]) {
   return rebuilt;
 }
 
+// The two exits had sent a BYE to the loser's seat. With only the entered exit
+// left, that seat is empty but still advances past each opposite BYE.
+function passesByes(after: PlanArgs, seats: HydratedMatchUp[], pending: HydratedMatchUp, position: number) {
+  if (pending.winningSide || !isRecordedHere(pending)) return false;
+  let id = pending.loserMatchUpId;
+  for (let i = 0; i < seats.length; i++) {
+    const prior = seats.find((m) => m.matchUpId === id);
+    const now = indexed(after.view, id);
+    if (
+      !prior?.sides?.every((s) => s.bye) ||
+      now?.matchUpStatus !== BYE ||
+      now.winningSide ||
+      now.sideExitProvenance ||
+      !now.sides?.some((s) => s.drawPosition === position && !s.bye && !s.participantId && !s.qualifier) ||
+      !now.sides.some((s) => s.drawPosition !== position && s.bye)
+    )
+      return false;
+    if (!now.winnerMatchUpId) return !now.loserMatchUpId && i === seats.length - 1;
+    id = now.winnerMatchUpId;
+  }
+  return false;
+}
+
 export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
   const after = afterClear(args, removed);
   if (!after) return;
   const { view } = args;
   const byes = clearedLoserByes(after, view);
   if (!byes) return;
+  const pending =
+    !view.isTeam && !view.line && view.existing.winningSide && indexed(after.view, view.targets.loserMatchUpId);
   // A lone terminal BYE releases no advance. Where two BYEs met,
   // the freed seat can pass the other BYE and stop at the next match.
   const released =
@@ -97,6 +124,7 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
         )
       )
         return true;
+      if (pending && passesByes(after, seats, pending, op.drawPosition)) return true;
       // A withdrawn reservation can itself have reserved the empty
       // loser seat on the next link. Both must have been released.
       if (

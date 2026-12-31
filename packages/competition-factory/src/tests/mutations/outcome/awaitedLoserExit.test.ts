@@ -23,6 +23,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import {
   COMPASS,
+  OLYMPIC,
+  PLAYOFF,
   FIRST_MATCH_LOSER_CONSOLATION,
   FIRST_ROUND_LOSER_CONSOLATION,
 } from '@Constants/drawDefinitionConstants';
@@ -249,3 +251,44 @@ for (const awardTo of [winnerGoesTo, loserGoesTo]) {
     },
   );
 }
+
+for (const drawType of [COMPASS, OLYMPIC, PLAYOFF])
+  for (const eventType of [SINGLES, DOUBLES])
+    it.each([WALKOVER, DEFAULTED] as const)(
+      drawType + ' ' + eventType + ' restores a pending %s when a feeder clear leaves a seat passing through BYEs',
+      (matchUpStatus) => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(frozenInstant));
+        const start = () => {
+          generate({ drawType, drawSize: 16, participantsCount: 13, eventType });
+          const first = defined(
+            matches().find((m) => m.roundNumber === 1 && m.roundPosition === 5 && players(m).every(Boolean)),
+          );
+          const feeder = at(defined(first.structureName), 1, 6);
+          enter(first, played(1));
+          const target = loserGoesTo(first);
+          expect(loserGoesTo(feeder).matchUpId).toBe(target.matchUpId);
+          const winningSide = 1 + players(target).findIndex((p) => !p);
+          enter(target, { matchUpStatus, winningSide });
+          return { id: target.matchUpId, feeder };
+        };
+        const { id, feeder } = start();
+        const receipt = structuredClone(stored(id).sideExitProvenance);
+        expect(receipt).toBeDefined();
+        enter(feeder, { matchUpStatus, winningSide: 1 }, { propagateExitStatus: true });
+        expect(stored(id).matchUpStatus).toBe(matchUpStatus === WALKOVER ? DOUBLE_WALKOVER : DOUBLE_DEFAULT);
+        const meeting = standing();
+        const both = snapshot().record;
+        announced(feeder.matchUpId, () => attempt(feeder, clear));
+        expect(stored(id).matchUpStatus).toBe(matchUpStatus);
+        expect(stored(id).sideExitProvenance).toStrictEqual(receipt);
+        const after = standing();
+        const raw = snapshot().record;
+        const fresh = start();
+        expect(after).toStrictEqual(standing());
+        expect(raw).toStrictEqual(snapshot().record);
+        enter(fresh.feeder, { matchUpStatus, winningSide: 1 }, { propagateExitStatus: true });
+        expect(meeting).toStrictEqual(standing());
+        expect(both).toStrictEqual(snapshot().record);
+      },
+    );
