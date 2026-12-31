@@ -197,14 +197,15 @@ function qualifyingDeparture(
   const { view, write } = args;
   const doubled = isDoubleExit(write?.matchUpStatus);
   if (!write?.matchUpStatus || write.winningSide || !(REMOVALS.has(write.matchUpStatus) || doubled)) return;
-  const auto = !doubled && view.draw.autoRemovesQualifiers;
   const placed = seats.filter((s) => s.participantId === winner || s.participantId === opponent);
   if (!placed.length) return { kind: 'qualification', ops: [] };
   const [assigned] = placed;
   if (placed.length !== 1 || !assigned?.qualifier || !assigned.drawPosition || !assigned.participantId || assigned.bye)
     return;
   const { drawPosition, participantId } = assigned;
-  if (auto && participantId !== winner) return;
+  // Without automatic replacement the first winner can still hold the only place.
+  // Release that seat like a manual placement. Only the current winner counts as removed.
+  const auto = !doubled && view.draw.autoRemovesQualifiers && participantId === winner;
   const clearingWinner = participantId === winner && args.route === REMOVE_DIRECTED;
   const seat = qualifierSeat(args, round, seats, participantId, clearingWinner);
   if (!seat) return;
