@@ -2133,7 +2133,7 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
     participants: {
       required: !!required,
       count,
-      ...pendingAward(draw, request, count, {
+      ...pendingAward(draw, request, count, requireForScoring, {
         matchUp,
         inContextMatchUp,
         positionAssignments: allAssignments,
@@ -2771,10 +2771,11 @@ function pendingAward(
   draw: DrawContext,
   request: OutcomeRequest,
   count: number,
+  requireForScoring: boolean,
   seat: Parameters<typeof exitAwardable>[0],
 ) {
   if (exitAwardable(seat)) return { exitAwardable: true };
-  if (count !== 1 || (request.matchUpStatus !== WALKOVER && request.matchUpStatus !== DEFAULTED))
+  if (!requireForScoring || count !== 1 || (request.matchUpStatus !== WALKOVER && request.matchUpStatus !== DEFAULTED))
     return { exitAwardable: false };
   const awaitsLoser = exitToAwaitedLoser({
     ...seat,

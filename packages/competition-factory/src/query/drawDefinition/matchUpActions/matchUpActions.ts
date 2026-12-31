@@ -39,7 +39,11 @@ import {
 } from '@Query/drawDefinition/positionActions/actionPolicyUtils';
 
 // constants, fixtures and types
-import { POLICY_TYPE_MATCHUP_ACTIONS, POLICY_TYPE_POSITION_ACTIONS } from '@Constants/policyConstants';
+import {
+  POLICY_TYPE_MATCHUP_ACTIONS,
+  POLICY_TYPE_POSITION_ACTIONS,
+  POLICY_TYPE_SCORING,
+} from '@Constants/policyConstants';
 import { MatchUpsMap, PolicyDefinitions, TournamentRecords, ResultType } from '@Types/factoryTypes';
 import POLICY_MATCHUP_ACTIONS_DEFAULT from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
 import { ADD_PENALTY, ADD_PENALTY_METHOD } from '@Constants/positionActionConstants';
@@ -560,6 +564,7 @@ function addStandardActions({
   const loneExit =
     scoringActive && !isCollectionMatchUp && !carriedExit
       ? exitBeforeTheOpponentArrives({
+          requireForScoring: appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring !== false,
           inContextDrawMatchUps,
           inContextMatchUp,
           structure,
@@ -674,12 +679,14 @@ type LoneExit = {
 };
 
 function exitBeforeTheOpponentArrives({
+  requireForScoring,
   inContextDrawMatchUps,
   hasOutcomeToRemove,
   inContextMatchUp,
   drawDefinition,
   structure,
 }: {
+  requireForScoring: boolean;
   inContextMatchUp?: HydratedMatchUp;
   drawDefinition: DrawDefinition;
   hasOutcomeToRemove: boolean;
@@ -699,7 +706,14 @@ function exitBeforeTheOpponentArrives({
   const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId: structure?.structureId });
   if (
     !exitAwardable({ positionAssignments, inContextMatchUp, winningSide }) &&
-    !exitToAwaitedLoser({ drawDefinition, inContextDrawMatchUps, inContextMatchUp, winningSide, positionAssignments })
+    (!requireForScoring ||
+      !exitToAwaitedLoser({
+        drawDefinition,
+        inContextDrawMatchUps,
+        inContextMatchUp,
+        winningSide,
+        positionAssignments,
+      }))
   )
     return undefined;
   const exiting = { exitingParticipantId, exitingSideNumber, winningSide };
