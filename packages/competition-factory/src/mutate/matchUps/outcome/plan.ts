@@ -2017,6 +2017,7 @@ function afterEarlierTeamExit(args: PlanArgs): OutcomePlan | undefined {
     ...args,
     ...after,
     drawDefinition: after.view.drawDefinition,
+    landing: (tail, id, status) => args.landing?.([...prefix, ...tail], id, status),
     project: (ops) => project([...prefix, ...ops]),
     settles: (ops) => settles([...prefix, ...ops]),
   });
