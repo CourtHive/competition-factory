@@ -25,7 +25,14 @@ import { CLEAR as clear, threeSingles } from './ruleExamples/teamFreshDraw';
 // constants and types
 import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import { TEAM } from '@Constants/eventConstants';
-import { COMPLETED, IN_PROGRESS, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  COMPLETED,
+  DOUBLE_WALKOVER,
+  IN_PROGRESS,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 afterEach(() => {
@@ -123,4 +130,24 @@ it('retains the missing-assignment reply for a walkover on an unnamed manual lin
   expect(call.result.error).toStrictEqual(MISSING_ASSIGNMENTS);
   expect(call.notices).toStrictEqual([]);
   expect(snapshot()).toStrictEqual(before);
+});
+
+it('a duplicate double walkover on a manual line leaves its score as entered', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  generateTeams({ drawSize: 4 });
+  const dual = at('Main', 1);
+  expect(engine.disableTieAutoCalc({ drawId, matchUpId: dual.matchUpId }).success).toBe(true);
+  const [line] = lines(dual);
+  const { matchUpId } = line;
+  const outcome = { matchUpStatus: DOUBLE_WALKOVER };
+  enter(line, outcome);
+  expect(stored(matchUpId).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  const before = snapshot();
+  const prepared = structuredClone(storedRecord());
+  const params = { drawId, matchUpId, outcome: { ...outcome, score: partial.score }, enableAutoCalc: true };
+  const call = playCall({ prepared, params });
+  expect(call.v1Writes).toBe(0);
+  expect.soft(call.result).toStrictEqual({ success: true });
+  expect.soft(call.notices).toStrictEqual([]);
+  expect.soft(snapshot()).toStrictEqual(before);
 });
