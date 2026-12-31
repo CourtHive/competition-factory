@@ -3229,6 +3229,9 @@ function withoutCarries({ view, step, request }: PlanArgs, matchUpId?: string): 
 function movedAsPlayers(args: PlanArgs): OutcomePlan | undefined {
   const { view, drawDefinition, route, write } = args;
   if (!view.isTeam || view.line || view.group || view.draw.tallied || !drawDefinition || !write) return;
+  // Plan a scored win before dropping the dual sides and manual scoring flag.
+  const unnamed = unnamedWinner(args);
+  if (unnamed) return unnamed;
   const { rebuild, landing } = args;
   const individual = (after: OutcomeView): OutcomeView => ({ ...after, isTeam: false, teamsAsPlayers: true });
   const next: PlanArgs = {
@@ -3393,10 +3396,12 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
 // An unnamed first-round place can still win. Its position advances
 // within this structure without a participant assignment.
 function unnamedWinner(args: PlanArgs) {
-  const { view, write, route } = args;
+  const { view, write, route, request } = args;
+  const scored = !!request.score && !view.participants.requireForScoring;
   const { source, winner, winnerMatchUpId } = view.targets;
   if (
-    view.isTeam ||
+    (view.isTeam && !scored) ||
+    (view.teamsAsPlayers && scored) ||
     view.line ||
     view.group ||
     route !== 'winner' ||
@@ -3415,7 +3420,7 @@ function unnamedWinner(args: PlanArgs) {
     winner.matchUpStatus !== TO_BE_PLAYED ||
     winner.drawPositions.length > 1 ||
     view.targets.loserMatchUpId ||
-    !bareResultRequest(args.request)
+    !bareResultRequest(scored ? { ...request, score: undefined } : request)
   )
     return;
   return firstResultProgram(args, winnerPlacementOps(view, route, write, { matchUpId: winnerMatchUpId }), 'direction');
