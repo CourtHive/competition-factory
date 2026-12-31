@@ -2444,11 +2444,13 @@ function lineViewOf({
       const scoreSource = resolveTieScoreSource({ matchUp: dualMatchUp, drawDefinition, structure, event });
       const autoCalcDisabled =
         !!(dualMatchUp.disableAutoCalc ?? dualMatchUp._disableAutoCalc) || scoreSource === TieScoreSourceEnum.REPORTED;
-      // A set discarded on an automatic line earns no games. A held team
-      // decision still reads the submitted line when recording its receipt.
+      // Only a line left unplayed discards its sets. With a winner the
+      // line is completed and its games count, including on a replacement.
+      // A held team decision reads the submitted line for its receipt.
       const discardSet =
         !autoCalcDisabled &&
         request.matchUpStatus === NOT_PLAYED &&
+        !request.winningSide &&
         request.score?.sets?.length &&
         !teamDecisionStands(dualMatchUp.matchUpStatus);
       const { projectedWinningSide, projectedScore, projectedTieMatchUps, projectsByeWinner } =

@@ -251,3 +251,55 @@ it('removes an automatic group score before switching the team to manual scoring
   }
   expect(play(text)).toStrictEqual(play(points));
 });
+
+const decidedFormats = [
+  { label: 'games', tieFormat: games, tally: '6-36' },
+  {
+    label: 'sets',
+    tieFormat: {
+      collectionDefinitions: games.collectionDefinitions.map(({ scoreValue, ...line }) => ({
+        ...line,
+        setValue: scoreValue,
+      })),
+      winCriteria: { aggregateValue: true },
+    },
+    tally: '0-6',
+  },
+  { label: 'wins', tieFormat: threeSingles, tally: undefined },
+];
+
+it.each(decidedFormats)(
+  'counts a decided line sent as NOT_PLAYED by $label on entry, replacement and repeat',
+  ({ tieFormat, tally }) => {
+    function prepare() {
+      setSubscriptions({ subscriptions: {} });
+      setClock('2026-10-25T00:01:00.000Z');
+      generateTeams({ drawSize: 4, tieFormat });
+      const dual = at('Main', 1);
+      const [first, second, third] = lines(dual);
+      enter(first, played(2));
+      enter(second, played(2));
+      return { dual, third };
+    }
+    const fresh = prepare();
+    enter(fresh.third, played(2));
+    const expected = state();
+    const score = structuredClone(stored(fresh.dual.matchUpId).score);
+    if (tally) expect(score?.scoreStringSide1).toBe(tally);
+
+    for (const replace of [false, true]) {
+      const { dual, third } = prepare();
+      if (replace) enter(third, played(1));
+      for (let entry = 0; entry < 2; entry++) {
+        const prepared = structuredClone(storedRecord());
+        const params = { drawId, matchUpId: third.matchUpId, outcome: { ...played(2), matchUpStatus: NOT_PLAYED } };
+        const call = playCall({ prepared, params });
+        assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+        expect.soft(call.result.success).toBe(true);
+        expect.soft(call.result.tieMatchUpResult?.score).toStrictEqual(score);
+        expect.soft(stored(dual.matchUpId).score).toStrictEqual(score);
+        expect.soft(state()).toStrictEqual(expected);
+      }
+    }
+  },
+);
