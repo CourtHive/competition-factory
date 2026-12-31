@@ -218,7 +218,19 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
 // loses its winner. The dual's links and receipts are already in view.
 function heldByLoserAward(request: OutcomeRequest, view: OutcomeView) {
   const { line } = view;
-  if (!line?.dualLineDecided || line.projectedWinningSide || !isClearOutcome(request)) return;
+  if (!line?.dualLineDecided || line.projectedWinningSide) return;
+  // A submitted empty score clears the deciding line even without a
+  // status. Omitting the score as well can leave a line in progress.
+  const { matchUpStatus, winningSide, score, flags } = request;
+  const emptyScore =
+    matchUpStatus === undefined &&
+    !winningSide &&
+    score &&
+    (score.sets?.length === 0 || !Object.keys(score).length) &&
+    noScoreSubmitted(score) &&
+    !flags.disableAutoCalc &&
+    !flags.resetScorecard;
+  if (!emptyScore && !isClearOutcome(request)) return;
   const dual = indexed(view, line.dualMatchUpId);
   const receiver = indexed(view, view.targets.loserMatchUpId);
   if (!dual || !receiver || !awardAgainstLoser(dual, receiver)) return;

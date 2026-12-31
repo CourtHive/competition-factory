@@ -26,7 +26,11 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { COMPASS, OLYMPIC, PLAYOFF, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { PROPAGATED_EXITS_DOWNSTREAM, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
+import {
+  CANNOT_CHANGE_WINNING_SIDE,
+  PROPAGATED_EXITS_DOWNSTREAM,
+  RESULTS_DOWNSTREAM,
+} from '@Constants/errorConditionConstants';
 import {
   BYE,
   COMPLETED,
@@ -66,10 +70,10 @@ function start({ position, ...profile }: (typeof draws)[number]) {
   return { first, other, receiver };
 }
 
-function remove(matchUpId: string, prepared = structuredClone(storedRecord())) {
+function remove(matchUpId: string, prepared = structuredClone(storedRecord()), outcome: object = clear) {
   const rec = vi.spyOn(recording, 'recordWholeCall').mockClear();
   const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
-  const call = playCall({ prepared, params: { drawId, matchUpId, outcome: clear } });
+  const call = playCall({ prepared, params: { drawId, matchUpId, outcome } });
   assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
   expect.soft(rec.mock.calls.length).toBe(0);
   expect.soft(old.mock.calls.length).toBe(0);
@@ -137,15 +141,25 @@ for (const profile of draws) {
       const decisive = lines(first).slice(0, 2);
       const prepared = structuredClone(storedRecord());
       for (const line of decisive) {
-        const { result, notices } = remove(line.matchUpId, prepared);
-        if (bye) {
-          expect(result.success).toBe(true);
-          expect(stored(receiver.matchUpId).matchUpStatus).toBe(BYE);
-          expect(stored(receiver.matchUpId)).not.toHaveProperty('sideExitProvenance');
-        } else {
+        // Restore the same input for each request. The follow-up below continues
+        // from the explicit clear, including when the peer holds a double exit.
+        for (const outcome of [{ score: { sets: [] } }, { score: {} }, clear]) {
+          const { result, notices } = remove(line.matchUpId, prepared, outcome);
+          if (bye) {
+            expect(result.success).toBe(true);
+            expect(stored(receiver.matchUpId).matchUpStatus).toBe(BYE);
+            expect(stored(receiver.matchUpId)).not.toHaveProperty('sideExitProvenance');
+            continue;
+          }
           expect.soft(result.success).toBeUndefined();
-          expect.soft(result.error).toStrictEqual(carried ? PROPAGATED_EXITS_DOWNSTREAM : RESULTS_DOWNSTREAM);
-          expect.soft(result.context).toStrictEqual(carried ? undefined : { blockingMatchUpId: receiver.matchUpId });
+          if (situation === 'played' && outcome !== clear) {
+            // A played receiver already refuses a score-only change as a change of winner.
+            expect.soft(result.error).toStrictEqual(CANNOT_CHANGE_WINNING_SIDE);
+            expect.soft(result.context).toMatchObject({ blockingMatchUpId: receiver.matchUpId });
+          } else {
+            expect.soft(result.error).toStrictEqual(carried ? PROPAGATED_EXITS_DOWNSTREAM : RESULTS_DOWNSTREAM);
+            expect.soft(result.context).toStrictEqual(carried ? undefined : { blockingMatchUpId: receiver.matchUpId });
+          }
           expect.soft(notices.length).toBe(0);
           expect.soft(isDeepStrictEqual(storedRecord(), prepared)).toBe(true);
         }
