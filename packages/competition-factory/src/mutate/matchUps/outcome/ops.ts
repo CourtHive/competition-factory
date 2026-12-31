@@ -180,6 +180,8 @@ export type OutcomeOp =
       dualTally?: {
         /** The lines still name no winner. Preserve the dual's own decision and receipt. */
         keepsDecision?: true;
+        /** A line can return a 0–0 tally without storing a score on its unplayed team match. */
+        unplayedReply?: { score: Score; tieFormatRemoved?: true };
         sides?: unknown[];
         tieFormat?: unknown;
         clearsTieFormatId?: true;
