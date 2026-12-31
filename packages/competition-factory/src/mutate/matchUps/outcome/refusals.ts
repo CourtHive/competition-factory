@@ -727,7 +727,7 @@ export function refuseTeamWinner(
   if (isAnyExit(matchUpStatus) || matchUpStatus === ABANDONED || matchUpStatus === CANCELLED) return;
   // Switching back to the lines is a request to project their result.
   // A submitted winner would otherwise be silently replaced by that projection.
-  if (flags.enableAutoCalc) return namedTeamWinnerRefusal();
+  if (flags.enableAutoCalc || flags.disableAutoCalc === false) return namedTeamWinnerRefusal();
   if (!view.teamWinnerFromLines || !matchUpId || !drawDefinition || flags.disableAutoCalc) return;
   if ((!matchUpStatus || matchUpStatus === COMPLETED) && isDecidedOutsideScore(score)) {
     const { matchUp, structure } = findDrawMatchUp({ matchUpId, drawDefinition, matchUpsMap, event, inContext: false });
