@@ -187,6 +187,7 @@ import {
   DEFAULTED,
   INCOMPLETE,
   IN_PROGRESS,
+  NOT_PLAYED,
   RETIRED,
   SUSPENDED,
   TO_BE_PLAYED,
@@ -1929,6 +1930,9 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     movedAsPlayers(args) ??
     correctedDual(args) ??
     enteredOnReopenedMatch(args);
+  // Releasing the other finalist is a direct call on the dual. A
+  // corrected line still owns its reply, notices and finishing order.
+  if (args.dual && args.view.line && releasesOtherFinalist(args.dual.view, corrected?.ops)) return plan;
   if (corrected) return corrected;
   const reserved = heldLoserCorrection(args);
   if (reserved) return reserved;
@@ -2968,7 +2972,7 @@ function enteredAfterClear(args: PlanArgs, open: OutcomeOp[] = []): OutcomePlan 
     flags: { ...request.flags, allowChangePropagation: false },
   });
   if (!entered?.ops) return;
-  const ops = [...cleared.ops, ...withPointsPlayed(args, entered.ops)];
+  const ops = [...cleared.ops, ...withPointsPlayed(args, entered.ops, cleared.ops)];
   return args.settles?.(open.length ? [...open, ...ops] : ops) ? undefined : { ops, shape: entered.shape };
 }
 
@@ -2976,8 +2980,17 @@ function enteredAfterClear(args: PlanArgs, open: OutcomeOp[] = []): OutcomePlan 
  * The points already played stay with a status that keeps them, though the result they gave was taken back. A walkover,
  * also one of both sides, was not played and has none.
  */
-function withPointsPlayed({ request, view, write }: PlanArgs, ops: OutcomeOp[]): OutcomeOp[] {
+function withPointsPlayed({ request, view, write }: PlanArgs, ops: OutcomeOp[], withdrawal?: OutcomeOp[]): OutcomeOp[] {
   const { score, scoreHasValue } = view.existing;
+  // The first winner's seat is released on the projected clear. A
+  // cancellation here keeps played points and creates no blank score.
+  if (write?.matchUpStatus === CANCELLED && !request.score && releasesOtherFinalist(view, withdrawal)) {
+    return ops.map((op) =>
+      op.op === 'setMatchUpResult' && op.matchUpId === request.matchUpId
+        ? { ...op, resetsScore: undefined, score: scoreHasValue ? score : undefined }
+        : op,
+    );
+  }
   if (request.score || !score || !write) return ops;
   // A fresh cancellation drops the tally and keeps the played lines.
   if (view.teamWinnerFromLines && write.matchUpStatus === CANCELLED) return ops;
@@ -3258,6 +3271,23 @@ function movedAsPlayers(args: PlanArgs): OutcomePlan | undefined {
   return withLinesAndLineUps(args, moved?.ops ? moved : args.asPlayers?.());
 }
 
+// The seat was taken back by treating the team as one player. Restore
+// what the dual's own call says about the lines and their points.
+function qualifyingDualResult({ view, route, request, write }: PlanArgs, ops: OutcomeOp[]): OutcomeOp[] {
+  return ops.map((op) => {
+    if (op.op !== 'setMatchUpResult' || op.matchUpId !== request.matchUpId) return op;
+    if (op.clearsResult) return view.clearsInheritedTieFormat ? { ...op, clearsInheritedTieFormat: true } : op;
+    if (route !== 'existing-winner-removed') return op;
+    const result = view.dualSides ? { ...op, ensuredSides: view.dualSides } : op;
+    if (op.matchUpStatus === ABANDONED && request.score) return { ...result, score: request.score };
+    if (op.matchUpStatus === CANCELLED && view.teamWinnerFromLines && view.existing.scoreHasValue)
+      return { ...result, resetsScore: undefined, score: view.existing.score };
+    if (op.matchUpStatus === NOT_PLAYED && write?.matchUpStatus === IN_PROGRESS)
+      return { ...result, matchUpStatus: IN_PROGRESS };
+    return result;
+  });
+}
+
 /** What only a team has: the lines of a match that is cleared, and the line-ups of the teams that moved. */
 function withLinesAndLineUps(args: PlanArgs, moved?: OutcomePlan): OutcomePlan | undefined {
   const { view, drawDefinition, write } = args;
@@ -3266,15 +3296,7 @@ function withLinesAndLineUps(args: PlanArgs, moved?: OutcomePlan): OutcomePlan |
   const lines = clears ? withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition) : [];
   const departing = departedLineUpOps({ ...args, route: REMOVE_DIRECTED }, drawDefinition, moved.ops);
   const result = withPointsPlayed(args, moved.ops);
-  // Re-entering a call-off after the projected clear prepares the qualifying dual's own sides again.
-  const prepare = view.dualSides && args.route === 'existing-winner-removed' && releasesOtherFinalist(view, moved.ops);
-  const changes = prepare
-    ? result.map((op) =>
-        op.op === 'setMatchUpResult' && op.matchUpId === args.request.matchUpId && !op.clearsResult
-          ? { ...op, ensuredSides: view.dualSides }
-          : op,
-      )
-    : result;
+  const changes = releasesOtherFinalist(view, moved.ops) ? qualifyingDualResult(args, result) : result;
   const kept = withKeptLineUps(args, drawDefinition, [...lines, ...departing, ...changes]);
   if (!kept) return;
   const { winningSide } = write;
