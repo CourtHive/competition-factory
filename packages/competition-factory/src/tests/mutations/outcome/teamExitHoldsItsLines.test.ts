@@ -828,3 +828,37 @@ describe('manual team results without sets', () => {
     expect(storedRecord()).toStrictEqual(before);
   });
 });
+
+it.each([{ enableAutoCalc: true }, { disableAutoCalc: false }])(
+  'refuses either winner on a manual team when switching to the lines with %j',
+  (flags) => {
+    const { dual } = start();
+    const { matchUpId } = dual;
+    const manual = { winningSide: 2 };
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, disableAutoCalc: true, outcome: manual })).toMatchObject({
+      success: true,
+      stack: ['setMatchUpStatus'],
+    });
+    expect(dual).toMatchObject({ winningSide: 2, disableAutoCalc: true });
+    const notified = vi.fn();
+    setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+    for (const winningSide of [1, 2])
+      expectTeamWinnerRefused({ drawId, matchUpId, ...flags, outcome: { winningSide } });
+    expect(notified).not.toHaveBeenCalled();
+    const control = engine.setMatchUpStatus({ drawId, matchUpId, outcome: { winningSide: 1 } });
+    expect(control.success).toBe(true);
+    expect(dual).toMatchObject({ winningSide: 1, disableAutoCalc: true });
+    expect(notified).toHaveBeenCalled();
+    const after = structuredClone(stored(dual.winnerMatchUpId!));
+    const fresh = start();
+    expect(
+      engine.setMatchUpStatus({
+        drawId,
+        matchUpId: fresh.dual.matchUpId,
+        disableAutoCalc: true,
+        outcome: { winningSide: 1 },
+      }).success,
+    ).toBe(true);
+    expect(after.drawPositions).toStrictEqual(stored(fresh.dual.winnerMatchUpId!).drawPositions);
+  },
+);

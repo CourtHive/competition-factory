@@ -2095,6 +2095,7 @@ export function buildOutcomeView(
     ),
     found: true,
     isTeam,
+    ...(args.teamsAsPlayers && { teamsAsPlayers: true as const }),
     ...dualCallFields({
       request,
       matchUp,
