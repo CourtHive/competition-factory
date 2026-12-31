@@ -231,11 +231,14 @@ function manualLineReason(
   route?: Route,
   dual?: DualCall,
 ): AbstainReason | undefined {
-  // Only a call on the dual switches scoring back on. An enable flag on a line leaves the hand result in place.
-  if (request.flags.disableAutoCalc === false || dual) return 'team';
+  // Only a team call switches scoring back on. A line can still report the
+  // team's standing score, and a withdrawal leaves its team in place.
+  if (dual) return 'team';
+  const resume = request.flags.disableAutoCalc === false;
+  if (resume && route === REMOVE_DIRECTED) return undefined;
   if (route === 'winner' || route === REMOVE_DIRECTED) {
     // Enabling on an unnamed line still checks its assignments, even if both teams are seated.
-    if (request.flags.enableAutoCalc && view.participants.requireForScoring && view.participants.count < 2)
+    if ((resume || request.flags.enableAutoCalc) && view.participants.requireForScoring && view.participants.count < 2)
       return 'team';
     return lineValidToScore(view, request) ? undefined : 'team';
   }

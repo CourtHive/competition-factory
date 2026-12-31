@@ -4408,9 +4408,14 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
   if (!write || !view.line || !matchUpId || !structureId) return { abstain: 'route' };
   const result = ownResultOps(args, write, matchUpId);
   const { dualMatchUpId, dualRewrite } = view.line;
+  // A request to resume scoring keeps the usual winner or withdrawal reply.
+  // Only the standing team score can be reported. No team moves on a line call.
+  const resume = request.flags.disableAutoCalc === false;
+  const direction = (recordsLineAlone(view) || resume) && args.route === 'winner';
   if (result[0].op === 'setMatchUpResult') {
     result[0].manualDualId = dualMatchUpId;
-    if (dualRewrite.scoreReported || recordsLineAlone(view)) result[0].reportsDualScore = true;
+    if (dualRewrite.scoreReported || recordsLineAlone(view) || direction || (resume && args.route === REMOVE_DIRECTED))
+      result[0].reportsDualScore = true;
   }
   const refresh = args.route === APPLY_VALUES || args.route === LINE_SCORE || args.route === ONLY_SCORE;
   if (refresh && !recordsLineAlone(view) && dualRewrite.sides) {
@@ -4456,7 +4461,7 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
       { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
       { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
     ],
-    shape: recordsLineAlone(view) && args.route === 'winner' ? 'direction' : 'local',
+    shape: direction ? 'direction' : 'local',
   };
 }
 
