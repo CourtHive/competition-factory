@@ -4,7 +4,7 @@ import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
-import { indexed, lowerFirst, onwardFrom, sideOf } from './planShared';
+import { calledOffTeamWaits, indexed, lowerFirst, onwardFrom, sideOf } from './planShared';
 import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { plannedWinnerReceipt } from './producedTarget';
@@ -799,9 +799,11 @@ export function keptOutByeChain(
   const seat = targets.loserTargetSeat;
   const { loserMatchUpRecord, loserMatchUpId } = targets;
   if (!loserMatchUpId || !seat?.free || seat.opponentBye) return undefined;
-  if (targets.loserMatchUpStatus !== TO_BE_PLAYED) return undefined;
+  const calledOff = targets.loserMatchUpStatus !== TO_BE_PLAYED && calledOffTeamWaits(indexed(view, loserMatchUpId));
+  if (targets.loserMatchUpStatus !== TO_BE_PLAYED && !calledOff) return undefined;
   if (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit) return undefined;
-  if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.reasons) return undefined;
+  if (!loserMatchUpRecord || loserMatchUpRecord.provenance || (loserMatchUpRecord.reasons && !calledOff))
+    return undefined;
   return byeChain(view, { ...bye, matchUpId: loserMatchUpId }, undefined, true, false);
 }
 

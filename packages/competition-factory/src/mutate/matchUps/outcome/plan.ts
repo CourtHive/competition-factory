@@ -90,6 +90,7 @@ import {
   isSettleWrite,
   indexed,
   teamWaits,
+  calledOffTeamWaits,
   loserByeArrival,
   heldByeLoser,
   reentersWinner,
@@ -1722,13 +1723,13 @@ function seatCalledOffWinner(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const matchUpId = direction?.winner?.matchUpId ?? view.targets.winnerMatchUpId;
   if (!matchUpId) return plan;
   const waiting = indexed(view, matchUpId);
-  if (
-    !waiting?.structureId ||
-    waiting.structureId !== view.targets.source.structureId ||
-    (waiting.matchUpStatus !== CANCELLED && waiting.matchUpStatus !== ABANDONED)
-  )
+  if (!waiting?.structureId || (waiting.matchUpStatus !== CANCELLED && waiting.matchUpStatus !== ABANDONED))
     return plan;
+  // Across a link, only a placement in this plan brings the team in.
+  const linked = waiting.structureId !== view.targets.source.structureId;
+  if (linked && !plan.ops.some((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === matchUpId)) return plan;
   const reopens =
+    !linked &&
     view.existing.winningSide &&
     plan.ops.some(
       (op) => op.op === 'setMatchUpResult' && op.matchUpId === matchUpId && op.matchUpStatus === TO_BE_PLAYED,
@@ -4499,7 +4500,20 @@ function keptOutByeOps(args: PlanArgs, seatProgram: OutcomeOp[], loser?: Directi
 function keptOutSeatOps(view: OutcomeView, seat: { structureId: string; drawPosition: number; matchUpId: string }) {
   if (!view.targets.loserTargetSeat?.opponentHeld) return seatBye(seat);
   const chain = keptOutByeChain(view, seat);
-  return chain ? [...chain.assigns, ...chain.writes] : [];
+  if (!chain) return [];
+  const ops = [...chain.assigns, ...chain.writes];
+  const { matchUpId } = seat;
+  const waiting = indexed(view, matchUpId);
+  if (!waiting || !calledOffTeamWaits(waiting)) return ops;
+  // A BYE replaces the call-off. Drop its reason and the sides it
+  // prepared, keeping the line-up chosen for the team that stays.
+  for (const op of ops) {
+    if (op.op === 'setMatchUpBye' && op.matchUpId === matchUpId) op.restoresBye = true;
+  }
+  const sides = view.drawDefinition && reopenedWinnerSides(view, view.drawDefinition, waiting, waiting, false);
+  if (sides !== undefined)
+    ops.push({ op: 'setSideLineUp', announcedAs: 'ensureSidLineUps', matchUpId, sides, quiet: true });
+  return ops;
 }
 
 /**

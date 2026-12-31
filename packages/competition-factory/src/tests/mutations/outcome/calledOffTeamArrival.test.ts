@@ -26,7 +26,11 @@ import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { FIRST_MATCH_LOSER_CONSOLATION, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import {
+  DOUBLE_ELIMINATION,
+  FIRST_MATCH_LOSER_CONSOLATION,
+  SINGLE_ELIMINATION,
+} from '@Constants/drawDefinitionConstants';
 import { DOUBLES } from '@Constants/eventConstants';
 import {
   BYE,
@@ -390,12 +394,14 @@ it.each(departures)(
 );
 
 // A win can send a team to one called-off match and a bye to another.
-// Keep the remaining reopening visible until both arrivals are handled together.
-it.each(['lines', 'manual', WALKOVER])('records both called-off receivers after a %s win', (via) => {
+const bothArrivals = [CANCELLED, ABANDONED].flatMap((winnerStatus) =>
+  ['lines', 'manual', WALKOVER].map((via) => ({ winnerStatus, via })),
+);
+it.each(bothArrivals)('keeps $winnerStatus while the other receiver takes a BYE ($via)', ({ winnerStatus, via }) => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(frozenInstant));
-  const cancelled = { matchUpStatus: CANCELLED, matchUpStatusCode: 'OA' };
-  const abandoned = { matchUpStatus: ABANDONED, matchUpStatusCode: 'OA' };
+  const waitingFinal = { matchUpStatus: winnerStatus, matchUpStatusCode: 'OA' };
+  const waitingLoser = { matchUpStatus: winnerStatus === CANCELLED ? ABANDONED : CANCELLED, matchUpStatusCode: 'OA' };
   const carry = { propagateExitStatus: true };
   const start = () => {
     generateTeams({ drawSize: 8, drawType: FIRST_MATCH_LOSER_CONSOLATION });
@@ -411,12 +417,12 @@ it.each(['lines', 'manual', WALKOVER])('records both called-off receivers after 
   const final = winnerGoesTo(source).matchUpId;
   const other = loserGoesTo(source).matchUpId;
   expect(other).toBe(at('Consolation', 2, 2).matchUpId);
-  enter(byId(final), cancelled);
-  enter(byId(other), abandoned);
+  enter(byId(final), waitingFinal);
+  enter(byId(other), waitingLoser);
   const [one, two] = lines(source);
   if (via === 'lines') enter(defined(one), played(1));
-  expect(stored(final)).toMatchObject(cancelled);
-  expect(stored(other)).toMatchObject(abandoned);
+  expect(stored(final)).toMatchObject(waitingFinal);
+  expect(stored(other)).toMatchObject(waitingLoser);
   const send = () => {
     if (via === 'lines') return enter(defined(two), played(1));
     if (via === 'manual')
@@ -427,36 +433,77 @@ it.each(['lines', 'manual', WALKOVER])('records both called-off receivers after 
       );
     return enter(source, { matchUpStatus: WALKOVER, winningSide: 1 });
   };
-  const changed = vi.fn();
-  deleteNotices();
-  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: changed } });
-  const answer = captureReturn(send());
-  setSubscriptions({ subscriptions: {} });
-  const ids = changed.mock.calls.flatMap(([batch]) => batch).map(({ matchUp }) => matchUp.matchUpId);
-  expect(ids).toContain(source.matchUpId);
-  expect(ids).toContain(final);
+  const answer = observedArrival(source.matchUpId, final, send);
   expect(stored(source.matchUpId)).toMatchObject({ winningSide: 1 });
   expect(players(byId(final)).filter(Boolean)).toHaveLength(2);
   expect(stored(final)).not.toHaveProperty('winningSide');
-  if (via === WALKOVER) expect(stored(final)).toMatchObject(cancelled);
-  else {
-    expect(stored(final).matchUpStatus).toBe(TO_BE_PLAYED);
-    expect(stored(final)).not.toHaveProperty('matchUpStatusCode');
-  }
+  expect(stored(final)).toMatchObject(waitingFinal);
   expect(stored(final)).not.toHaveProperty('sideExitProvenance');
   expect(stored(final).score?.sets).toBeUndefined();
   expect(stored(other).matchUpStatus).toBe(BYE);
   expect(stored(other)).not.toHaveProperty('matchUpStatusCode');
+  const arrived = snapshot().record;
   const seated = players(byId(final));
   const otherSeats = players(byId(other));
   // On a new draw keep just the decisions that stand, entering
-  // the cancellation after the final has both teams.
+  // the call-off after the final has both teams.
   start();
   if (via === 'lines') enter(defined(one), played(1));
   expect(captureReturn(send())).toStrictEqual(answer);
-  enter(byId(final), cancelled);
-  expect(stored(final)).toMatchObject(cancelled);
+  enter(byId(final), waitingFinal);
+  expect(stored(final)).toMatchObject(waitingFinal);
   expect(players(byId(final))).toStrictEqual(seated);
   expect(stored(other).matchUpStatus).toBe(BYE);
   expect(players(byId(other))).toStrictEqual(otherSeats);
+  expect(snapshot().record).toStrictEqual(arrived);
 });
+
+const linkedArrivals = [CANCELLED, ABANDONED].flatMap((matchUpStatus) =>
+  ['lines', 'manual', WALKOVER, DEFAULTED, RETIRED].map((via) => ({ matchUpStatus, via })),
+);
+
+it.each(linkedArrivals)(
+  'seats the winner across a link without reopening $matchUpStatus ($via)',
+  ({ matchUpStatus, via }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(frozenInstant));
+    const decision = { matchUpStatus, matchUpStatusCode: 'OA' };
+    const start = () => {
+      generateTeams({ drawType: DOUBLE_ELIMINATION, drawSize: 4 });
+      win(at('Main', 1, 1), 1);
+      win(at('Main', 1, 2), 1);
+      win(at('Main', 2), 1);
+      win(at('Backdraw', 1), 1);
+      return at('Backdraw', 2);
+    };
+    const source = start();
+    const receiver = winnerGoesTo(source);
+    expect(receiver.structureId).not.toEqual(source.structureId);
+    const id = receiver.matchUpId;
+    const send = () => {
+      if (via === 'lines') return enter(defined(lines(source)[1]), played(1));
+      if (via === 'manual')
+        return enter(
+          source,
+          { matchUpStatus: COMPLETED, winningSide: 1, score: manualScore(1) },
+          { disableAutoCalc: true },
+        );
+      return enter(source, { matchUpStatus: via, winningSide: 1 });
+    };
+    enter(receiver, decision);
+    if (via === 'lines') enter(defined(lines(source)[0]), played(1));
+    expect(stored(id)).toMatchObject(decision);
+    expect(players(byId(id)).filter(Boolean)).toHaveLength(1);
+    const answer = observedArrival(source.matchUpId, id, send);
+    expect(stored(id)).toMatchObject(decision);
+    expect(stored(id)).not.toHaveProperty('winningSide');
+    expect(stored(id)).not.toHaveProperty('sideExitProvenance');
+    expect(players(byId(id)).filter(Boolean)).toHaveLength(2);
+    const arrived = snapshot().record;
+    start();
+    if (via === 'lines') enter(defined(lines(source)[0]), played(1));
+    expect(captureReturn(send())).toStrictEqual(answer);
+    enter(byId(id), decision);
+    expect(snapshot().record).toStrictEqual(arrived);
+  },
+);
