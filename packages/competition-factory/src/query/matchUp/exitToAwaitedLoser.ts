@@ -1,8 +1,10 @@
+import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { positionTargets } from './positionTargets';
 import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
 import { ABANDONED, BYE, CANCELLED } from '@Constants/matchUpStatusConstants';
+import { TEAM } from '@Constants/matchUpTypes';
 import type { DrawDefinition, PositionAssignment } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
@@ -22,6 +24,7 @@ export function exitToAwaitedLoser({
   winningSide?: number;
   positionAssignments?: PositionAssignment[];
 }): boolean {
+  if (isMatchUpEventType(TEAM)(inContextMatchUp?.matchUpType) || inContextMatchUp?.matchUpTieId) return false;
   const side = inContextMatchUp?.sides?.find((s) => s.sideNumber === winningSide);
   if (!inContextMatchUp || !side?.drawPosition || side.participantId || side.bye) return false;
   const seat = positionAssignments?.find((a) => a.drawPosition === side.drawPosition);

@@ -1,4 +1,5 @@
 import { getSideExitProvenance, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
+import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
@@ -10,6 +11,7 @@ import { AWAITING_RESULT, BYE, IN_PROGRESS, INCOMPLETE, SUSPENDED } from '@Const
 import { DrawDefinition, DrawLink, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { DRAW, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import { TEAM } from '@Constants/matchUpTypes';
 import { ResultType } from '@Types/factoryTypes';
 
 type DownstreamArgs = {
@@ -29,6 +31,7 @@ type Walk = {
   blockingMatchUpId?: string;
   carriedExitsAreInert?: boolean;
   clearing?: boolean;
+  requireForScoring?: boolean;
 };
 
 /**
@@ -53,6 +56,7 @@ export function getTargetsDownstream(params: {
   convergence?: boolean;
   /** A clear withdraws each exit the source produced, including its onward carries. */
   clearing?: boolean;
+  requireForScoring?: boolean;
   matchUpId: string;
 }): ResultType & {
   targetData?: ReturnType<typeof positionTargets>;
@@ -61,7 +65,12 @@ export function getTargetsDownstream(params: {
 } {
   const targetData = positionTargets(params);
   if (targetData.error) return decorateResult({ result: targetData, stack: 'isActiveDownstream' });
-  const walk: Walk = { seen: new Map(), carriedExitsAreInert: !!params.convergence, clearing: params.clearing };
+  const walk: Walk = {
+    seen: new Map(),
+    carriedExitsAreInert: !!params.convergence,
+    clearing: params.clearing,
+    requireForScoring: params.requireForScoring,
+  };
   const activeDownstream = activeBelow({ ...params, targetData }, walk);
   if (walk.refused) return walk.refused;
   const { blockingMatchUpId } = walk;
@@ -111,6 +120,24 @@ function visit({ matchUpId, relevantLink, targetData, inContextDrawMatchUps, dra
   );
   walk.seen.set(key, active);
   return active;
+}
+
+// Only the feeder whose loser took the exit is held. The other feeder
+// can still supply the player to whom this match was awarded.
+function lostToPendingAward(walk: Walk, source?: HydratedMatchUp, receiver?: HydratedMatchUp) {
+  if (
+    !walk.requireForScoring ||
+    !source?.winningSide ||
+    !receiver ||
+    isMatchUpEventType(TEAM)(receiver.matchUpType) ||
+    receiver.matchUpTieId ||
+    receiver.winningSide ||
+    !isExit(receiver.matchUpStatus) ||
+    !isRecordedHere(receiver)
+  )
+    return false;
+  const loser = source.sides?.find((side) => side.sideNumber !== source.winningSide)?.participantId;
+  return !!loser && receiver.sides?.some((side) => side.participantId === loser);
 }
 
 function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
@@ -327,7 +354,9 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
   // the old winner, already in the Backdraw final, as the new loser — after mutating. With the BYE policy on, the loser
   // target is a BYE and the same flip is refused up front.
   const loserSideActive =
-    (!!loserMatchUp?.winningSide && !loserMatchUpExit && !isLoserMatchUpWalkoverWithOnePlayer) || inPlay(loserMatchUp);
+    lostToPendingAward(walk, targetData?.matchUp, loserMatchUp) ||
+    (!!loserMatchUp?.winningSide && !loserMatchUpExit && !isLoserMatchUpWalkoverWithOnePlayer) ||
+    inPlay(loserMatchUp);
   const winnerSideActive =
     (!!winnerMatchUp?.winningSide &&
       winnerDrawPositionsCount === 2 &&

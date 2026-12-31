@@ -8,8 +8,10 @@ import {
   enter,
   generate,
   loserGoesTo,
+  matches,
   played,
   players,
+  standing,
   winnerGoesTo,
 } from './ruleExamples/standingDraw';
 import { frozenInstant, snapshot, stored } from './clearRecord';
@@ -19,9 +21,18 @@ import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import {
+  COMPASS,
+  FIRST_MATCH_LOSER_CONSOLATION,
+  FIRST_ROUND_LOSER_CONSOLATION,
+} from '@Constants/drawDefinitionConstants';
+import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  CANNOT_CHANGE_WINNING_SIDE,
+  INCOMPATIBLE_MATCHUP_STATUS,
+  INVALID_MATCHUP_STATUS,
+  RESULTS_DOWNSTREAM,
+} from '@Constants/errorConditionConstants';
 import { SINGLES, DOUBLES } from '@Constants/eventConstants';
 import { EXIT } from '@Constants/matchUpActionConstants';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
@@ -169,3 +180,72 @@ it.each([WALKOVER, DEFAULTED] as const)(
     expect(stored(id)).not.toHaveProperty('sideExitProvenance');
   },
 );
+
+const feeders = [COMPASS, FIRST_ROUND_LOSER_CONSOLATION].flatMap((drawType) =>
+  [SINGLES, DOUBLES].flatMap((eventType) => [WALKOVER, DEFAULTED].map((status) => ({ drawType, eventType, status }))),
+);
+for (const awardTo of [winnerGoesTo, loserGoesTo]) {
+  it.each(feeders)(
+    awardTo.name + ' protects only the feeder of an entered $status ($drawType $eventType)',
+    ({ drawType, eventType, status }) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(frozenInstant));
+      const start = () => {
+        generate({ drawType, eventType });
+        return defined(
+          matches().find(
+            (m) =>
+              m.roundNumber === 1 &&
+              m.roundPosition === 3 &&
+              m.loserMatchUpId &&
+              players(m).filter(Boolean).length === 2,
+          ),
+        );
+      };
+      const source = start();
+      enter(source, { matchUpStatus: WALKOVER, winningSide: 2 }, { propagateExitStatus: false });
+      const target = awardTo(source);
+      const id = target.matchUpId;
+      const award = { matchUpStatus: status, winningSide: 1 + players(target).findIndex((player) => !player) };
+      const carry = { propagateExitStatus: true };
+      enter(target, award, carry);
+      const held = structuredClone(stored(id));
+      expect(held.sideExitProvenance).toBeDefined();
+      const before = structuredClone(storedRecord());
+      const blocked = [
+        [clear, RESULTS_DOWNSTREAM],
+        [played(1), CANNOT_CHANGE_WINNING_SIDE],
+        [{ matchUpStatus: DOUBLE_WALKOVER }, INCOMPATIBLE_MATCHUP_STATUS],
+        [{ matchUpStatus: DOUBLE_DEFAULT }, INCOMPATIBLE_MATCHUP_STATUS],
+      ] as const;
+      const listener = vi.fn();
+      deleteNotices();
+      setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: listener } });
+      for (const [outcome, error] of blocked) {
+        expect(attempt(source, outcome).error?.code).toBe(error.code);
+        expect(storedRecord()).toStrictEqual(before);
+      }
+      setSubscriptions({ subscriptions: {} });
+      expect(listener).not.toHaveBeenCalled();
+      for (const replacement of [played(2), { matchUpStatus: DEFAULTED, winningSide: 2 }]) {
+        expect(engine.setState(structuredClone(before)).success).toBe(true);
+        announced(source.matchUpId, () => attempt(source, replacement));
+        expect(stored(id)).toStrictEqual(held);
+        const after = standing();
+        const raw = snapshot().record;
+        const fresh = start();
+        enter(fresh, replacement);
+        enter(awardTo(fresh), award, carry);
+        expect(after).toStrictEqual(standing());
+        expect(raw).toStrictEqual(snapshot().record);
+      }
+      expect(engine.setState(structuredClone(before)).success).toBe(true);
+      announced(id, () => attempt(target, clear));
+      expect(stored(id)).not.toHaveProperty('sideExitProvenance');
+      announced(source.matchUpId, () => attempt(source, clear));
+      const cleared = standing();
+      start();
+      expect(cleared).toStrictEqual(standing());
+    },
+  );
+}

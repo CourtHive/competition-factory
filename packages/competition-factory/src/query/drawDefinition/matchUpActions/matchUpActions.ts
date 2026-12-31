@@ -427,7 +427,13 @@ function addStandardActions({
   const hasParticipants = matchUp.sides?.filter((s) => s?.participantId).length === 2;
 
   // a malformed round link is an error: the matchUp's actions are not offered over it
-  const targets = getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId });
+  const requireForScoring = appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring !== false;
+  const targets = getTargetsDownstream({
+    inContextDrawMatchUps,
+    drawDefinition,
+    matchUpId,
+    requireForScoring,
+  });
   if (targets.error) return decorateResult({ result: targets, stack: 'matchUpActions' });
   const { targetData, activeDownstream } = targets;
 
@@ -525,7 +531,13 @@ function addStandardActions({
     winningSide: undefined,
   } as const;
   const dualId = isCollectionMatchUp && hasOutcomeToRemove && inContextMatchUp?.matchUpTieId;
-  const clearTargets = targetsForClear(targets, drawDefinition, inContextDrawMatchUps, dualId || matchUpId);
+  const clearTargets = targetsForClear(
+    targets,
+    drawDefinition,
+    inContextDrawMatchUps,
+    dualId || matchUpId,
+    requireForScoring,
+  );
   if (clearTargets.error) return decorateResult({ result: clearTargets, stack: 'matchUpActions' });
   const held = heldClear({
     isLine: !!dualId,
@@ -564,7 +576,7 @@ function addStandardActions({
   const loneExit =
     scoringActive && !isCollectionMatchUp && !carriedExit
       ? exitBeforeTheOpponentArrives({
-          requireForScoring: appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring !== false,
+          requireForScoring,
           inContextDrawMatchUps,
           inContextMatchUp,
           structure,
@@ -664,11 +676,12 @@ function targetsForClear(
   drawDefinition: DrawDefinition,
   inContextDrawMatchUps: HydratedMatchUp[] | undefined,
   matchUpId: string,
+  requireForScoring: boolean,
 ) {
   const source = targets.targetData?.matchUp;
   // a line played further on holds a team match's clear while its score can still change
   if (!targets.activeDownstream && source?.matchUpId === matchUpId && !source.tieMatchUps) return targets;
-  return getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId, clearing: true });
+  return getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId, clearing: true, requireForScoring });
 }
 
 type LoneExit = {

@@ -1977,7 +1977,18 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
       : undefined;
 
   // a malformed round link, the matchUp's own or downstream, is an error in v1: § 2 row 21
+  const appliedPolicies =
+    getAppliedPolicies({
+      policyTypes: [POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING],
+      tournamentRecord,
+      drawDefinition,
+      event,
+    })?.appliedPolicies ?? {};
+  if (isObject(policyDefinitions)) Object.assign(appliedPolicies, policyDefinitions);
+  const requireForScoring = appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring !== false;
+
   const targets = downstreamTargets(args, matchUp, {
+    requireForScoring,
     matchUpId: matchUpTieId || request.matchUpId,
     inContextDrawMatchUps,
     drawDefinition,
@@ -2004,16 +2015,6 @@ export function buildOutcomeView(args: BuildViewArgs, { submitted = false } = {}
       unreadableFeed(matchUpTieId ?? request.matchUpId, drawDefinition, targetIndex, matchUpsMap.drawMatchUps, goesTo);
   const propagatedExitStands = !unreadableLink && !!hasPropagatedExitDownstream(drawView);
   const activeDownstream = !!targets.activeDownstream;
-
-  const appliedPolicies =
-    getAppliedPolicies({
-      policyTypes: [POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING],
-      tournamentRecord,
-      drawDefinition,
-      event,
-    })?.appliedPolicies ?? {};
-  if (isObject(policyDefinitions)) Object.assign(appliedPolicies, policyDefinitions);
-  const requireForScoring = appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring !== false;
 
   const assignedDrawPositions = inContextMatchUp?.drawPositions?.filter(Boolean);
   const count = inContextMatchUp?.sides?.map((side) => side.participantId).filter(Boolean).length ?? 0;
