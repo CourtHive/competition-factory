@@ -9,6 +9,8 @@ import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import {
   at,
   byId,
+  clear,
+  drawId,
   enter,
   generateTeams,
   lines,
@@ -26,7 +28,15 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { FIRST_MATCH_LOSER_CONSOLATION, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { DOUBLES } from '@Constants/eventConstants';
-import { CANCELLED, ABANDONED, WALKOVER, DEFAULTED, RETIRED, COMPLETED } from '@Constants/matchUpStatusConstants';
+import {
+  CANCELLED,
+  ABANDONED,
+  WALKOVER,
+  DEFAULTED,
+  RETIRED,
+  COMPLETED,
+  TO_BE_PLAYED,
+} from '@Constants/matchUpStatusConstants';
 import { MODIFY_MATCHUP, UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 
 afterEach(() => {
@@ -112,6 +122,30 @@ const doubles = {
   winCriteria: { valueGoal: 2 },
 };
 
+function observedArrival(sourceId: string, id: string, send: () => ReturnType<typeof enter>) {
+  const changed: string[] = [];
+  const notices: string[] = [];
+  const recordBefore = JSON.stringify(storedRecord());
+  const rec = vi.spyOn(recording, 'recordWholeCall');
+  const old = vi.spyOn(writer, 'setMatchUpState');
+  deleteNotices();
+  setSubscriptions({
+    subscriptions: {
+      [MODIFY_MATCHUP]: (batch) => batch.forEach(({ matchUp }) => changed.push(matchUp.matchUpId)),
+      [UPDATE_INCONTEXT_MATCHUP]: (batch) =>
+        batch.forEach((item) => notices.push(UPDATE_INCONTEXT_MATCHUP + ' ' + JSON.stringify(item))),
+    },
+  });
+  const result = captureReturn(send());
+  setSubscriptions({ subscriptions: {} });
+  assertResultNotices({ recordBefore, record: JSON.stringify(storedRecord()), notices });
+  expect(changed).toContain(sourceId);
+  expect(changed).toContain(id);
+  expect(rec).not.toHaveBeenCalled();
+  expect(old).not.toHaveBeenCalled();
+  return result;
+}
+
 const teamCases = [1, 2].flatMap((first) =>
   [CANCELLED, ABANDONED].flatMap((matchUpStatus) =>
     [WALKOVER, DEFAULTED, RETIRED, COMPLETED].flatMap((via) =>
@@ -147,26 +181,7 @@ it.each(teamCases)(
     start();
     enter(byId(id), decision);
     expect(snapshot().record).toStrictEqual(waiting);
-    const changed: string[] = [];
-    const notices: string[] = [];
-    const recordBefore = JSON.stringify(storedRecord());
-    const rec = vi.spyOn(recording, 'recordWholeCall');
-    const old = vi.spyOn(writer, 'setMatchUpState');
-    deleteNotices();
-    setSubscriptions({
-      subscriptions: {
-        [MODIFY_MATCHUP]: (batch) => batch.forEach(({ matchUp }) => changed.push(matchUp.matchUpId)),
-        [UPDATE_INCONTEXT_MATCHUP]: (batch) =>
-          batch.forEach((item) => notices.push(UPDATE_INCONTEXT_MATCHUP + ' ' + JSON.stringify(item))),
-      },
-    });
-    const result = captureReturn(send());
-    setSubscriptions({ subscriptions: {} });
-    assertResultNotices({ recordBefore, record: JSON.stringify(storedRecord()), notices });
-    expect(changed).toContain(arriving().matchUpId);
-    expect(changed).toContain(id);
-    expect(rec).not.toHaveBeenCalled();
-    expect(old).not.toHaveBeenCalled();
+    const result = observedArrival(arriving().matchUpId, id, send);
     expect(stored(id)).toMatchObject(decision);
     expect(players(byId(id)).filter(Boolean)).toHaveLength(2);
     const final = snapshot().record;
@@ -228,5 +243,147 @@ it.each([WALKOVER, DEFAULTED, RETIRED, COMPLETED, 'line'] as const)(
     expect(actual).toStrictEqual(snapshot().record);
     expect(rec).not.toHaveBeenCalled();
     expect(old).not.toHaveBeenCalled();
+  },
+);
+
+const manualScore = (winningSide: number) => ({
+  sets: [{ setNumber: 1, winningSide, side1Score: winningSide === 1 ? 2 : 0, side2Score: winningSide === 2 ? 2 : 0 }],
+  scoreStringSide1: winningSide === 1 ? '2-0' : '0-2',
+  scoreStringSide2: winningSide === 1 ? '0-2' : '2-0',
+});
+const manualWin = (position: number, winningSide: number) =>
+  enter(
+    at('Main', 1, position),
+    { matchUpStatus: COMPLETED, winningSide, score: manualScore(winningSide) },
+    { disableAutoCalc: true },
+  );
+
+it.each(
+  ['manual', 'lines'].flatMap((prior) =>
+    [CANCELLED, ABANDONED].flatMap((matchUpStatus) =>
+      [1, 2].map((winningSide) => ({ matchUpStatus, winningSide, prior })),
+    ),
+  ),
+)(
+  'keeps $matchUpStatus after a carried correction ($prior) and a manual win for $winningSide',
+  ({ matchUpStatus, winningSide, prior }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(frozenInstant));
+    const callOff = { matchUpStatus, matchUpStatusCode: 'OA' };
+    const start = (correct: boolean) => {
+      generateTeams({ drawSize: 8, drawType: FIRST_MATCH_LOSER_CONSOLATION });
+      const first = at('Main', 1);
+      const next = winnerGoesTo(first);
+      expect(winnerGoesTo(at('Main', 1, 2)).matchUpId).toBe(next.matchUpId);
+      // The two played lines stand under the corrected team result.
+      if (prior === 'lines') win(first, 2);
+      else if (correct) manualWin(1, 2);
+      const direct = !correct && prior === 'manual';
+      enter(
+        first,
+        { matchUpStatus: DEFAULTED, winningSide: 1, ...(direct && { score: manualScore(2) }) },
+        { propagateExitStatus: true, ...(direct && { disableAutoCalc: true }) },
+      );
+      return next.matchUpId;
+    };
+    const id = start(true);
+    enter(byId(id), callOff);
+    expect(stored(id)).toMatchObject(callOff);
+    const waiting = snapshot().record;
+    const answer = observedArrival(at('Main', 1, 2).matchUpId, id, () => manualWin(2, winningSide));
+    expect(stored(id)).toMatchObject(callOff);
+    const seated = snapshot().record;
+    expectSameAsNewDraw(() => {
+      start(false);
+      expect(captureReturn(manualWin(2, winningSide))).toStrictEqual(answer);
+      enter(byId(id), callOff);
+    });
+    expect(seated).toStrictEqual(snapshot().record);
+    start(false);
+    enter(byId(id), callOff);
+    expect(waiting).toStrictEqual(snapshot().record);
+  },
+);
+
+// Compare the reopened receiver on its own. Clearing a feeder keeps its
+// chosen line-up and manual scoring setting, even without a result.
+const departures = ['team', 'lines', 'manual'].flatMap((via) =>
+  [1, 2].flatMap((leaves) =>
+    [false, true].flatMap((replace) => [false, true].map((named) => ({ via, leaves, replace, named }))),
+  ),
+);
+it.each(departures)(
+  'reopens after a $via arrival (feeder $leaves leaves, replace $replace, named $named)',
+  ({ via, leaves, replace, named }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(frozenInstant));
+    const stays = 3 - leaves;
+    const start = () => {
+      generateTeams({ drawSize: 4, drawType: SINGLE_ELIMINATION });
+      return at('Main', 2).matchUpId;
+    };
+    const send = (position: number, winningSide: number) => {
+      const source = at('Main', 1, position);
+      if (via === 'lines') return win(source, winningSide);
+      if (via === 'manual') return manualWin(position, winningSide);
+      return enter(source, { matchUpStatus: WALKOVER, winningSide });
+    };
+    const namePlayers = (id: string) => {
+      if (!named) return;
+      const team = defined(byId(id).sides?.find((s) => s.sideNumber === stays)?.participant);
+      const chosen = defined(team.individualParticipantIds).slice(0, 3).reverse();
+      lines(byId(id)).forEach((line, index) => {
+        const existingParticipantId = defined(line.sides?.find((s) => s.sideNumber === stays)?.participantId);
+        const assigned = engine.replaceTieMatchUpParticipantId({
+          drawId,
+          tieMatchUpId: line.matchUpId,
+          existingParticipantId,
+          newParticipantId: chosen[index],
+        });
+        expect(assigned.success, JSON.stringify(assigned.error)).toBe(true);
+      });
+      expect(lines(byId(id)).map((l) => l.sides?.find((s) => s.sideNumber === stays)?.participantId)).toStrictEqual(
+        chosen,
+      );
+    };
+    const id = start();
+    send(1, 1);
+    enter(byId(id), { matchUpStatus: CANCELLED, matchUpStatusCode: 'OA' });
+    send(2, 1);
+    expect(stored(id).matchUpStatus).toBe(CANCELLED);
+    namePlayers(id);
+    const source = at('Main', 1, leaves);
+    const target = via === 'lines' && replace ? defined(lines(source)[0]) : source;
+    const answer = observedArrival(source.matchUpId, id, () => {
+      if (!replace) return enter(source, clear);
+      if (via === 'lines') return enter(target, played(2));
+      return defined(send(leaves, 2));
+    });
+    expect(answer.result.success).toBe(true);
+    // A split leaves the receiver open for one call. Name the remaining
+    // players at that same point on the new draw, before the new arrival.
+    const split = via === 'lines' && replace;
+    const intermediate = split ? snapshot().entities.get('match ' + id)?.content : undefined;
+    if (split) observedArrival(source.matchUpId, id, () => enter(defined(lines(source)[1]), played(2)));
+    const receiver = snapshot().entities.get('match ' + id)?.content;
+    expect(receiver).toMatchObject({ matchUpStatus: TO_BE_PLAYED });
+    expect(receiver).not.toHaveProperty('sideExitProvenance');
+    expectSameAsNewDraw(() => {
+      start();
+      if (split) {
+        send(stays, 1);
+        const [one, two] = lines(at('Main', 1, leaves));
+        enter(defined(one), played(2));
+        enter(defined(two), played(1));
+        namePlayers(id);
+        expect(intermediate).toStrictEqual(defined(snapshot().entities.get('match ' + id)).content);
+        enter(defined(two), played(2));
+        return;
+      }
+      if (leaves !== 1 || replace) send(1, leaves === 1 ? 2 : 1);
+      if (leaves !== 2 || replace) send(2, leaves === 2 ? 2 : 1);
+      namePlayers(id);
+    });
+    expect(receiver).toStrictEqual(defined(snapshot().entities.get('match ' + id)).content);
   },
 );

@@ -1,3 +1,4 @@
+import { canonicalJson } from '@Tools/canonicalJson';
 import { exitScoreLines } from '@Query/matchUps/exitScoreLines';
 import { linesHoldResult } from '@Query/matchUp/tieMatchUpScore/linesHoldResult';
 import { findStructure } from '@Acquire/findStructure';
@@ -1109,6 +1110,50 @@ function sameTeams(target: HydratedMatchUp, opened: MatchUp, drawDefinition: Dra
   );
   const teams = (target.sides ?? []).flatMap((side) => side.participantId ?? []);
   return !!teams.length && teams.every((team) => now.includes(team));
+}
+
+// A called-off dual held a snapshot of the teams in its seats. When a
+// team leaves, keep a remaining team's own choices and line-winner carry.
+// An ordinary team win reads the draw's line-up until the dual is entered.
+export function reopenedWinnerSides(
+  view: OutcomeView,
+  draw: DrawDefinition,
+  before: HydratedMatchUp,
+  after: HydratedMatchUp,
+  fromLine: boolean,
+) {
+  const raw = storedSides(draw, before.matchUpId);
+  if (!raw?.length) return;
+  const lineUps = firstClassOrExtension({ element: draw, attribute: 'lineUps', name: LINEUPS }) ?? {};
+  const feeders = view.inContextDrawMatchUps?.filter((m) => m.winnerMatchUpId === before.matchUpId);
+  let prepared = false;
+  const sides = raw.map((seat) => {
+    const { sideNumber, lineUp, ...rest } = seat;
+    const stayed = before.sides?.find((s) => s.sideNumber === sideNumber)?.participantId;
+    const participantId = after.sides?.find((s) => s.sideNumber === sideNumber)?.participantId;
+    const same = !!participantId && participantId === stayed;
+    const from = participantId
+      ? feeders?.find((m) => m.sides?.some((s) => s.participantId === participantId))
+      : undefined;
+    // Naming players here also updates the draw reference. The feeder still
+    // holds the order the team brought to the match.
+    const supplied = from?.sides?.find((s) => s.participantId === participantId)?.lineUp;
+    const named = same && lineUp && canonicalJson(lineUp) !== canonicalJson(supplied ?? lineUps[participantId] ?? []);
+    if (named) prepared = true;
+    const byLines =
+      from && (same ? linesInPlay(from.tieMatchUps) && !from.disableAutoCalc && !from._disableAutoCalc : fromLine);
+    const arrivingLineUp = byLines && participantId ? lineUps[participantId] : undefined;
+    const keep = named || (same && byLines) ? lineUp : arrivingLineUp;
+    if ('drawPosition' in rest) delete rest.drawPosition;
+    if ('displaySideNumber' in rest && rest.displaySideNumber === sideNumber) delete rest.displaySideNumber;
+    return { sideNumber, ...rest, ...(keep && { lineUp: keep }) };
+  });
+  // Naming a player prepares both present sides, as direct assignment does.
+  if (prepared) {
+    const contextSides = after.sides?.map((s) => (s.participantId ? s : { sideNumber: s.sideNumber }));
+    return ensuredDualSides({ contextSides, rawSides: sides, lineUps });
+  }
+  return sides.some((s) => Object.keys(s).length > 1) ? sides : null;
 }
 
 /** Undo the automatic dual's side preparation without discarding either seated team's line-up. */
