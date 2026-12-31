@@ -277,45 +277,82 @@ for (const matchUpStatus of [WALKOVER, DEFAULTED]) {
   );
 }
 
-// A dual decided by its lines also passes through the individual planner.
-// Keep its existing result and line-up behaviour out of the individual change.
+// An award against the one team present leaves with that team.
+// Clearing the opposite feeder leaves the award in place.
 for (const double of [false, true])
   it.each([COMPASS, OLYMPIC, PLAYOFF])(
-    `%s TEAM 16/13 keeps the line-decided feeder's clear behaviour (double ${double})`,
+    `%s TEAM 16/13 keeps the award only with the team it belongs to (double ${double})`,
     (drawType) => {
-      generateTeams({ drawType, drawSize: 16, participantsCount: 13 });
-      const first = feeder(3);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(frozenInstant));
+      const start = () => generateTeams({ drawType, drawSize: 16, participantsCount: 13 });
+      const awardFirst = () => {
+        const first = feeder(3);
+        win(first, 1);
+        const receiver = loserGoesTo(first);
+        const winningSide = players(receiver).findIndex((id) => !id) + 1;
+        enter(receiver, { matchUpStatus: WALKOVER, winningSide });
+        return { first, receiver };
+      };
+      start();
+      const { first, receiver } = awardFirst();
       const other = feeder(4);
-      win(first, 1);
-      const receiver = loserGoesTo(first);
       const onward = winnerGoesTo(receiver);
       expect(loserGoesTo(other).matchUpId).toBe(receiver.matchUpId);
-      const winningSide = players(receiver).findIndex((id) => !id) + 1;
-      enter(receiver, { matchUpStatus: WALKOVER, winningSide });
       if (double) enter(other, { matchUpStatus: DOUBLE_WALKOVER });
       else enter(other, { matchUpStatus: WALKOVER, winningSide: 1 }, { propagateExitStatus: true });
       const target = stored(receiver.matchUpId);
       expect(target.matchUpStatus).toBe(double ? BYE : DOUBLE_WALKOVER);
-      const receipts = [receiver, onward].map((m) => structuredClone(stored(m.matchUpId).sideExitProvenance));
+      expect(Object.keys(target.sideExitProvenance ?? {})).toHaveLength(double ? 1 : 2);
       const source = double ? first : other;
       const decided = lines(source).filter((m) => m.matchUpStatus !== TO_BE_PLAYED);
       if (double) expect(decided).toHaveLength(2);
-      enter(source, clear);
-      for (const line of decided) enter(line, clear);
-      const statuses = double ? [BYE, WALKOVER] : [TO_BE_PLAYED, TO_BE_PLAYED];
-      for (const [index, match] of [receiver, onward].entries()) {
-        const current = stored(match.matchUpId);
-        expect(current.matchUpStatus).toBe(statuses[index]);
-        if (double) expect(current.sideExitProvenance).toStrictEqual(receipts[index]);
-        else expect(current).not.toHaveProperty('sideExitProvenance');
-        // A dual with a BYE displays its lines as BYEs. Check the stored lines as well.
-        expect(current.tieMatchUps?.map((m) => m.matchUpStatus)).toStrictEqual([
+      // Neither feeder loses a team. Check both sets of sides against
+      // their stored values before the clear, including any line-ups.
+      // The other order can prepare these sides differently on entry.
+      const feederSides = () => [first, other].map(({ matchUpId }) => structuredClone(stored(matchUpId).sides));
+      const held = feederSides();
+      const state = () => {
+        const { record, entities } = snapshot();
+        for (const { matchUpId } of [first, other]) {
+          const feeder = defined(entities.get('match ' + matchUpId)).content;
+          if ('sides' in feeder) delete feeder.sides;
+        }
+        return { record, positions: standing() };
+      };
+      const rec = vi.spyOn(recording, 'recordWholeCall').mockClear();
+      const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+      submit(source, receiver.matchUpId);
+      expect(feederSides()).toStrictEqual(held);
+      const after = state();
+      const current = stored(receiver.matchUpId);
+      expect(current.matchUpStatus).toBe(double ? BYE : WALKOVER);
+      if (double) {
+        expect(current).not.toHaveProperty('sideExitProvenance');
+        expect(current).not.toHaveProperty('sides');
+        expect(lines(receiver).map((m) => m.matchUpStatus)).toStrictEqual([BYE, BYE, BYE]);
+      } else {
+        expect(Object.values(current.sideExitProvenance ?? {})).toMatchObject([
+          { sourceMatchUpId: receiver.matchUpId, matchUpStatus: WALKOVER },
+        ]);
+      }
+      expect(stored(onward.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+      expect(stored(onward.matchUpId)).not.toHaveProperty('sideExitProvenance');
+      for (const match of [current, stored(onward.matchUpId)]) {
+        expect(match.tieMatchUps?.map((m) => m.matchUpStatus)).toStrictEqual([
           TO_BE_PLAYED,
           TO_BE_PLAYED,
           TO_BE_PLAYED,
         ]);
-        if (current.matchUpStatus === BYE)
-          expect(lines(match).map((m) => m.matchUpStatus)).toStrictEqual([BYE, BYE, BYE]);
       }
+      for (const line of decided) enter(line, clear);
+      expect(state()).toStrictEqual(after);
+      expect(feederSides()).toStrictEqual(held);
+      expect(rec.mock.calls.length).toBe(0);
+      expect(old.mock.calls.length).toBe(0);
+      start();
+      if (double) enter(feeder(4), { matchUpStatus: DOUBLE_WALKOVER });
+      else awardFirst();
+      expect(after).toStrictEqual(state());
     },
   );
