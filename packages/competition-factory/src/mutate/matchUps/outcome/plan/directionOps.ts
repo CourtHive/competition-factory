@@ -1928,7 +1928,12 @@ function standingReceiptPlan(
   return last?.match.matchUpId === feeder.matchUpId ? 'arrive' : undefined;
 }
 
-function remainingExitArrival(args: Pick<PlanArgs, 'view' | 'project'>, ops: OutcomeOp[], working: WorkingView) {
+export function remainingExitArrival(
+  args: Pick<PlanArgs, 'view' | 'project'>,
+  ops: OutcomeOp[],
+  working = args.project?.(ops),
+) {
+  if (!working) return;
   const { view } = args;
   // Removing one exit from a BYE leaves the other player's exit
   // standing one round on, even where only its receipt was retained.
@@ -1948,9 +1953,10 @@ function remainingExitArrival(args: Pick<PlanArgs, 'view' | 'project'>, ops: Out
     const [[side, mark]] = entries;
     const carrier = feeder.sides?.find((s) => s.sideNumber === Number(side));
     if (!carrier?.participantId || !holdsPosition(match, carrier.participantId, carrier.drawPosition)) continue;
-    // A plan made without the team's lines cannot restore their line-ups
-    // when a swap left the receiver without its receipt.
-    if (!match.sideExitProvenance && view.teamsAsPlayers) continue;
+    // Keep the team's own plan when the swap dropped the receipt.
+    // The player-only plan cannot preserve the line-ups in that case.
+    if (view.isTeam && match.sideExitProvenance) continue;
+    if (view.teamsAsPlayers && !match.sideExitProvenance) continue;
     const receipt = standingReceiptPlan(working, feeder, match, mark, carrier.participantId);
     if (!receipt) continue;
     if (receipt === 'replay') return view.isTeam ? undefined : carriedByeReplay(view, working);

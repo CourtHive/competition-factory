@@ -1,5 +1,14 @@
 import { attachTeamLineUps } from '@Tests/testHarness/outcome/fixtureResult';
-import { drawId, enter, loserGoesTo, matches, played, standing, winnerGoesTo } from './ruleExamples/standingDraw';
+import {
+  clear,
+  drawId,
+  enter,
+  loserGoesTo,
+  matches,
+  played,
+  standing,
+  winnerGoesTo,
+} from './ruleExamples/standingDraw';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { captureReturn } from '@Tests/testHarness/outcome/returnParity';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -288,7 +297,7 @@ function teamSwap(drawType: string, donor: string, first: boolean) {
   if (drawType === DOUBLE_ELIMINATION) enter(opposite, { matchUpStatus: DOUBLE_DEFAULT }, carry);
   enter(source, { matchUpStatus: donor, winningSide: 2 }, carry);
   if (!first) swap();
-  return match;
+  return { match, source };
 }
 
 for (const drawType of [COMPASS, DOUBLE_ELIMINATION])
@@ -298,8 +307,30 @@ for (const drawType of [COMPASS, DOUBLE_ELIMINATION])
         `team line-ups after ${drawType} ${donor} and a swap, then %s with carry ${propagateExitStatus}`,
         (matchUpStatus) => {
           const run = (swapFirst: boolean) => {
-            const match = teamSwap(drawType, donor, swapFirst);
+            const { match, source } = teamSwap(drawType, donor, swapFirst);
+            const next = winnerGoesTo(loserGoesTo(source));
+            const held = next.matchUpStatus === BYE ? winnerGoesTo(next) : next;
+            const waiting = stored(held.matchUpId);
+            expect(waiting.matchUpStatus).toBe(swapFirst ? donor : TO_BE_PLAYED);
+            if (!swapFirst) {
+              expect(waiting).not.toHaveProperty('sideExitProvenance');
+              expect(waiting).not.toHaveProperty('sides');
+            }
+            const state = () => {
+              const { record, entities } = snapshot();
+              // The swap itself drops the receiver's sides and a line-up on the
+              // intervening BYE. Compare all fields written by this result.
+              const owed = defined(entities.get('match ' + held.matchUpId)).content;
+              if ('sides' in owed) delete owed.sides;
+              if (next.matchUpStatus === BYE) {
+                const bye = defined(entities.get('match ' + next.matchUpId)).content;
+                if ('sides' in bye && bye.sides?.[1]) delete bye.sides[1].lineUp;
+              }
+              return { record, teams: standing() };
+            };
             const receiver = winnerGoesTo(match);
+            const copy = vi.spyOn(recording, 'recordWholeCall').mockClear();
+            const older = vi.spyOn(writer, 'setMatchUpState').mockClear();
             const result = announced(match.matchUpId, () =>
               enter(
                 match,
@@ -307,12 +338,20 @@ for (const drawType of [COMPASS, DOUBLE_ELIMINATION])
                 { propagateExitStatus },
               ),
             );
-            return {
+            expect(copy.mock.calls.length).toBe(0);
+            expect(older.mock.calls.length).toBe(0);
+            expect(stored(held.matchUpId).matchUpStatus).toBe(donor);
+            expect(Object.values(stored(held.matchUpId).sideExitProvenance ?? {})).toMatchObject([
+              { sourceMatchUpId: source.matchUpId, matchUpStatus: donor },
+            ]);
+            const after = {
               result,
-              teams: standing(),
+              ...state(),
               played: structuredClone(stored(match.matchUpId)),
               receiver: structuredClone(stored(receiver.matchUpId)),
             };
+            const cleared = announced(match.matchUpId, () => enter(match, clear));
+            return { ...after, cleared, afterClear: state() };
           };
           const actual = run(false);
           const fresh = run(true);

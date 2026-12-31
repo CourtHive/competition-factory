@@ -164,6 +164,7 @@ import {
   planDoubleExitArrivals,
   priorExitArrivals,
   planWinnerArrivals,
+  remainingExitArrival,
   repeatedLoserArrival,
   seatedDecider,
   placedDirection,
@@ -2002,7 +2003,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
 function finishHeldExit(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undefined {
   const { view } = args;
   if (
-    view.isTeam ||
+    (view.isTeam && !plan.ops) ||
     view.line ||
     view.group ||
     !args.settles ||
@@ -2013,7 +2014,9 @@ function finishHeldExit(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undefi
   const open = { ...args, settles: undefined };
   const candidate = plan.ops ? plan : (correctedResult(open, plan) ?? enteredPlan(open));
   if (!candidate?.ops) return;
-  const tail = priorExitArrivals(args, candidate.ops);
+  // Keep the original team plan, including the line-ups on the match played.
+  // A swap can leave a separate exit owed beyond a BYE.
+  const tail = view.isTeam ? remainingExitArrival(args, candidate.ops) : priorExitArrivals(args, candidate.ops);
   if (!tail?.length) return;
   const ops = [...candidate.ops, ...tail];
   return args.settles(ops) ? undefined : { ...candidate, ops };
