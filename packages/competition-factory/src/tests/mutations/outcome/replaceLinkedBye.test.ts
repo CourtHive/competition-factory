@@ -1,0 +1,158 @@
+import { at, drawId, generateTeams, played, standing } from './ruleExamples/standingDraw';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
+import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { setSubscriptions } from '@Global/state/globalState';
+import { afterEach, expect, it, vi } from 'vitest';
+import { snapshot, stored, clear } from './clearRecord';
+import mocks from '@Assemblies/engines/mock';
+import engine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
+
+// constants and types
+import { ADAPTIVE } from '@Constants/drawDefinitionConstants';
+import {
+  BYE,
+  COMPLETED,
+  DOUBLE_WALKOVER,
+  DOUBLE_DEFAULT,
+  DEFAULTED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
+import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
+import type { MatchUpOutcome } from '@Types/factoryTypes';
+import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
+
+afterEach(() => {
+  setSubscriptions({ subscriptions: {} });
+  vi.restoreAllMocks();
+  setClock();
+  engine.reset();
+});
+
+function start(eventType: typeof DOUBLES | typeof SINGLES | typeof TEAM) {
+  setSubscriptions({ subscriptions: {} });
+  engine.reset();
+  setClock('2026-10-25T00:00:00.000Z');
+  const profile = { drawId, drawType: ADAPTIVE, eventType, drawSize: 10 };
+  if (eventType === TEAM) generateTeams(profile);
+  else
+    expect(mocks.generateTournamentRecord({ drawProfiles: [profile], nonRandom: 935449, setState: true }).success).toBe(
+      true,
+    );
+  const scoring = { requireParticipantsForScoring: false, propagateExitStatus: false };
+  expect(engine.attachPolicies({ policyDefinitions: { scoring }, allowReplacement: true }).success).toBe(true);
+  const source = at('East', 1, 4);
+  return { source, target: at('West', 1, 2) };
+}
+
+function observed(matchUpId: string, outcome: MatchUpOutcome, extra: object = {}) {
+  const prepared = structuredClone(storedRecord());
+  const params = { drawId, matchUpId, outcome: structuredClone(outcome), ...extra };
+  const rec = vi.spyOn(recording, 'recordWholeCall').mockClear();
+  const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+  const call = playCall({ prepared, params });
+  assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+  if (call.result.error) expect(call.notices).toStrictEqual([]);
+  return { rec, old, call };
+}
+
+function submit(...args: Parameters<typeof observed>) {
+  const { rec, old, call } = observed(...args);
+  expect.soft(rec).not.toHaveBeenCalled();
+  expect.soft(old).not.toHaveBeenCalled();
+  return call.result;
+}
+
+const state = () => ({ record: snapshot().record, standings: standing() });
+
+const exit: MatchUpOutcome = {
+  matchUpStatus: DOUBLE_WALKOVER,
+  score: { scoreStringSide1: '3-1', scoreStringSide2: '1-3' },
+};
+const win = (): MatchUpOutcome => ({ ...played(2, '6-1 6-2'), matchUpStatus: COMPLETED });
+const defaulted: MatchUpOutcome = {
+  matchUpStatus: DEFAULTED,
+  winningSide: 2,
+  score: { sets: [{ setNumber: 1, side1Score: 1, side2Score: 3 }], scoreStringSide1: '1-3', scoreStringSide2: '3-1' },
+};
+const allow = { allowChangePropagation: true, disableScoreValidation: true };
+
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  it.each([exit, { matchUpStatus: DOUBLE_DEFAULT }] as const)(
+    `${eventType} releases the loser reservation when a winner replaces $matchUpStatus`,
+    (prior) => {
+      function run(before: boolean) {
+        const { source, target } = start(eventType);
+        if (before) {
+          expect(submit(source.matchUpId, prior).success).toBe(true);
+          expect(stored(target.matchUpId).matchUpStatus).toBe(BYE);
+        }
+        const result = submit(source.matchUpId, win());
+        expect(result.success).toBe(true);
+        const receiver = stored(target.matchUpId);
+        expect.soft(receiver.matchUpStatus).toBe(TO_BE_PLAYED);
+        expect(receiver).not.toHaveProperty('winningSide');
+        expect(receiver).not.toHaveProperty('sideExitProvenance');
+        return { result, ...state() };
+      }
+      expect(run(true)).toStrictEqual(run(false));
+    },
+  );
+
+  it(`${eventType} leaves the same open seats as clearing the exit first`, () => {
+    const play = (remove: boolean) => {
+      const { source } = start(eventType);
+      expect(submit(source.matchUpId, exit).success).toBe(true);
+      if (remove) expect(submit(source.matchUpId, { ...clear, matchUpStatus: TO_BE_PLAYED }).success).toBe(true);
+      const result = submit(source.matchUpId, played(1));
+      expect(result.success).toBe(true);
+      return { result, ...state() };
+    };
+    expect(play(true)).toStrictEqual(play(false));
+  });
+}
+
+it('keeps the same score and downstream reply after a later default', () => {
+  const run = (replace: boolean) => {
+    const { source, target } = start(DOUBLES);
+    if (replace) {
+      expect(submit(source.matchUpId, exit).success).toBe(true);
+      expect(submit(source.matchUpId, win()).success).toBe(true);
+    }
+    const result = submit(source.matchUpId, defaulted, allow);
+    expect(result.success).toBe(true);
+    const before = snapshot();
+    const refusal = submit(
+      target.matchUpId,
+      { matchUpStatus: WALKOVER, winningSide: 1, score: exit.score },
+      { allowChangePropagation: true, propagateExitStatus: false },
+    );
+    expect.soft(refusal.error).toStrictEqual(MISSING_ASSIGNMENTS);
+    expect(snapshot()).toStrictEqual(before);
+    return { result, refusal, ...state() };
+  };
+  expect(run(true)).toStrictEqual(run(false));
+});
+
+it.each([true, false])('a decided team match already releases the loser reservation, manual %s', (manual) => {
+  const play = (prior: boolean) => {
+    const { source, target } = start(TEAM);
+    const { matchUpId } = source;
+    if (manual) expect(engine.disableTieAutoCalc({ drawId, matchUpId }).success).toBe(true);
+    if (prior) {
+      expect(submit(matchUpId, { matchUpStatus: DOUBLE_WALKOVER }).success).toBe(true);
+      expect(stored(target.matchUpId).matchUpStatus).toBe(BYE);
+    }
+    const outcome: MatchUpOutcome = { matchUpStatus: manual ? COMPLETED : WALKOVER, winningSide: 2 };
+    const { call } = observed(matchUpId, outcome);
+    expect(call.result.success).toBe(true);
+    expect(stored(matchUpId).winningSide).toBe(2);
+    expect(stored(target.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+    return { result: call.result, ...state() };
+  };
+  expect(play(true)).toStrictEqual(play(false));
+});

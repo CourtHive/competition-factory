@@ -119,12 +119,13 @@ const DOUBLE_EXIT_ROUTE = 'double-exit';
 const OWNED_SHAPES = new Set<PlanShape>(['local', 'direction']);
 
 /**
- * A double exit in a lucky or adaptive draw sends nobody on (`luckyBased`). A winner entered after it is directed as from
- * a match still to be played, and wins there where an exit already waits.
+ * With no one sent on, a new winner enters as on an open match. A
+ * propagated BYE still reserves the loser seat and needs withdrawal.
  */
 function afterNobodySentOn(view: OutcomeView): OutcomeView {
   const { existing, line, draw } = view;
   if (!draw.luckyBased || line || existing.winningSide || !isDoubleExit(existing.matchUpStatus)) return view;
+  if (!view.isTeam && view.targets.luckyPreFeed && view.targets.loserTargetSeat?.byeFromPropagation) return view;
   return { ...view, existing: { ...existing, matchUpStatus: TO_BE_PLAYED } };
 }
 
