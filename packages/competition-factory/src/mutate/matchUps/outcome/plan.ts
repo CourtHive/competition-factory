@@ -3265,7 +3265,17 @@ function withLinesAndLineUps(args: PlanArgs, moved?: OutcomePlan): OutcomePlan |
   const clears = clearsToPlay({ ...args.request, statusReasons: undefined }, write);
   const lines = clears ? withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition) : [];
   const departing = departedLineUpOps({ ...args, route: REMOVE_DIRECTED }, drawDefinition, moved.ops);
-  const kept = withKeptLineUps(args, drawDefinition, [...lines, ...departing, ...withPointsPlayed(args, moved.ops)]);
+  const result = withPointsPlayed(args, moved.ops);
+  // Re-entering a call-off after the projected clear prepares the qualifying dual's own sides again.
+  const prepare = view.dualSides && args.route === 'existing-winner-removed' && releasesOtherFinalist(view, moved.ops);
+  const changes = prepare
+    ? result.map((op) =>
+        op.op === 'setMatchUpResult' && op.matchUpId === args.request.matchUpId && !op.clearsResult
+          ? { ...op, ensuredSides: view.dualSides }
+          : op,
+      )
+    : result;
+  const kept = withKeptLineUps(args, drawDefinition, [...lines, ...departing, ...changes]);
   if (!kept) return;
   const { winningSide } = write;
   const winner = winningSide && view.targets.sideParticipantIds[winningSide as 1 | 2];
@@ -4383,7 +4393,7 @@ function planOps(args: PlanArgs): OutcomePlan {
     if (!matchUpId || !structureId) return { abstain: 'link' };
     const ops: OutcomeOp[] = [
       ...scheduleOps(args, matchUpId),
-      ...ownResultOps(args, args.write, matchUpId),
+      ...ownResultOps(args, args.write, matchUpId, reason.ops),
       ...reason.ops,
       ...structureStamps(reason.ops, structureId),
       { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
@@ -4553,7 +4563,7 @@ function ownResultOps(
     matchUpId,
     view.dualSides,
     autoCalcWrite(request, view),
-    returnsQualifierRemoved(args),
+    returnsQualifierRemoved(args, arrivals),
   );
   const result = ops[0];
   reportStandingsLinks(args, result);
@@ -4893,7 +4903,16 @@ function awardedAssignmentReturns(view: OutcomeView, awards: OutcomeOp[], return
   return new Set(returns.filter((op) => op.op === 'announcePositionAssignments' && structures.has(op.structureId)));
 }
 
-/** The unlinked qualifying-final removal still contributes its own undefined return field. */
-function returnsQualifierRemoved({ route, view }: PlanArgs): true | undefined {
-  return route === 'remove-directed' && view.draw.unlinkedQualifierRemoval ? true : undefined;
+/** Automatic removal reports an own undefined field if no draw was linked or the seat held the other finalist. */
+function returnsQualifierRemoved({ route, view }: PlanArgs, arrivals?: OutcomeOp[]): true | undefined {
+  if (route !== REMOVE_DIRECTED) return;
+  return view.draw.unlinkedQualifierRemoval || releasesOtherFinalist(view, arrivals) ? true : undefined;
+}
+
+function releasesOtherFinalist(view: OutcomeView, arrivals?: OutcomeOp[]) {
+  return (
+    view.targets.qualifierRound &&
+    view.draw.autoRemovesQualifiers &&
+    arrivals?.some((op) => op.op === 'clearPosition' && op.releasedWinnerMatchUpId)
+  );
 }
