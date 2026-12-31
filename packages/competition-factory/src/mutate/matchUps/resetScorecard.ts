@@ -74,7 +74,8 @@ export function resetScorecard(params: ResetScoreCardArgs): ResultType {
   if (matchUp.matchUpType !== TEAM_EVENT || !matchUp.tieMatchUps) return { error: INVALID_MATCHUP };
 
   // Get winner/loser position targets ----------------------------------------
-  const targets = getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId });
+  const source = { inContextDrawMatchUps, drawDefinition, matchUpId };
+  const targets = getTargetsDownstream(source);
   if (targets.error) return decorateResult({ result: targets, stack });
   const { targetData, activeDownstream } = targets;
 
@@ -91,7 +92,18 @@ export function resetScorecard(params: ResetScoreCardArgs): ResultType {
   });
 
   // with propagating winningSide changes, activeDownstream only applies to eventType: TEAM
-  if (activeDownstream) return { error: CANNOT_CHANGE_WINNING_SIDE };
+  if (activeDownstream) {
+    // Keep the reset's original refusal. To name the same match as a clear,
+    // the walk needs both participants to recognise an entered double exit.
+    const { matchUps } = getAllDrawMatchUps({ tournamentRecord, drawDefinition, matchUpsMap, event, inContext: true });
+    const { blockingMatchUpId } = getTargetsDownstream({
+      ...source,
+      inContextDrawMatchUps: matchUps ?? inContextDrawMatchUps,
+      clearing: true,
+      releasesUnassignedLines: true,
+    });
+    return { error: CANNOT_CHANGE_WINNING_SIDE, ...(blockingMatchUpId && { context: { blockingMatchUpId } }) };
+  }
 
   // clearing the dual clears its lines with it, planned whole before anything is written
   const result: ResultType & { tieFormatRemoved?: boolean } = setMatchUpStatus({

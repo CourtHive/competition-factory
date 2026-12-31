@@ -100,9 +100,13 @@ describe("a refusal's context holds the keys v1's holds", () => {
   // row 14's TEAM clause: a dual whose downstream is active, its auto-calc turned on by a call whose lines project
   // another winner (none). v1 (`handleTeamAutoCalc`) names the stored dual beside the call's winningSide
   it.each([
-    ['naming no winner', { matchUpStatus: TO_BE_PLAYED }, ['matchUp']],
-    ['naming a winner', { winningSide: 2 }, ['winningSide', 'matchUp']],
-    ['an exit naming a winner', { matchUpStatus: WALKOVER, winningSide: 2 }, ['winningSide', 'matchUp']],
+    ['naming no winner', { matchUpStatus: TO_BE_PLAYED }, ['blockingMatchUpId', 'matchUp']],
+    ['naming a winner', { winningSide: 2 }, ['winningSide', 'blockingMatchUpId', 'matchUp']],
+    [
+      'an exit naming a winner',
+      { matchUpStatus: WALKOVER, winningSide: 2 },
+      ['winningSide', 'blockingMatchUpId', 'matchUp'],
+    ],
   ])('row 14, a decided dual with an active downstream, auto-calc enabled by a call %s', (_label, outcome, keys) => {
     generate(TEAM_DRAW);
     const dual = inRound(1);
@@ -121,6 +125,7 @@ describe("a refusal's context holds the keys v1's holds", () => {
     const call = { matchUpId: dual.matchUpId, outcome, params: { enableAutoCalc: true } };
     const actual = expectRefusal(stored(), call, CANNOT_CHANGE_WINNING_SIDE.code);
     expect(actual.keys).toEqual(keys);
+    expect(actual.result.context.blockingMatchUpId).toBe(dual.winnerMatchUpId);
     expect(actual.result.context.matchUp.matchUpId).toEqual(dual.matchUpId);
   });
 });
@@ -143,7 +148,8 @@ describe('a TEAM dual whose winner has played on, given another result, is refus
       expect(playFixtureResult({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
     const call = { matchUpId: first.matchUpId, outcome: { winningSide: 1 } };
     const actual = expectRefusal(stored(), call, CANNOT_CHANGE_WINNING_SIDE.code);
-    expect(actual.keys).toEqual(['winningSide', 'matchUp']);
+    expect(actual.keys).toEqual(['winningSide', 'blockingMatchUpId', 'matchUp']);
+    expect(actual.result.context.blockingMatchUpId).toBe(first.winnerMatchUpId);
     expect(actual.result.context.matchUp.matchUpId).toEqual(first.matchUpId);
   });
 });

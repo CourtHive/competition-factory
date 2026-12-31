@@ -462,8 +462,10 @@ function damagedArrival(
   if (!direction?.loser?.arrives) return;
   // Older draws could award an empty seat and send its opponent on.
   // An incoming exit would undo that second path.
-  if (direction.loser.carriedPast && target.winningSide && enteredFrom(view, indexed(view, target.loserMatchUpId)))
-    return { error: INCOMPATIBLE_MATCHUP_STATUS };
+  if (direction.loser.carriedPast && target.winningSide) {
+    const blockingMatchUpId = enteredFrom(view, indexed(view, target.loserMatchUpId));
+    if (blockingMatchUpId) return { error: INCOMPATIBLE_MATCHUP_STATUS, context: { blockingMatchUpId } };
+  }
   const seen = new Set<string>();
   while (target?.matchUpStatus === BYE && !seen.has(target.matchUpId)) {
     seen.add(target.matchUpId);
