@@ -1,3 +1,5 @@
+import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
@@ -23,7 +25,9 @@ import {
 /**
  * A director's WALKOVER or DEFAULTED awarded to a side nobody holds yet is planned as ops (`plan/pendingExit.ts`).
  *
- * Every such call met along a seeded walk is played planned from a prepared record and compared with a saved
+ * A position awaiting a loser now takes the award. For each new success the original refusal must match the saved
+ * result. Replay the standing results from a new draw to verify the award, its receipt and the notices.
+ * Every other call met along the seeded walk is played from a prepared record and compared with a saved
  * expectation (`saved/plannedPendingExit.json`): the same stored record, the same return with its stored-object graph
  * and the same ordered notices. The expectation was taken from the same call with the planner withheld, so read off
  * the old writer's run on a copy of the record; that reference run is played only when the expectations are saved
@@ -100,8 +104,10 @@ function play(prepared: any, params: any, withheld: boolean) {
   };
 }
 
+type Submission = Parameters<typeof tournamentEngine.setMatchUpStatus>[0];
+
 /** one step of the walk: a result, a scored result, a clear, a double exit or a pending exit, by the seeded roll */
-function step(next: () => number) {
+function step(next: () => number, results: Submission[]) {
   const pick = (matchUps: any[]) => matchUps[Math.floor(next() * matchUps.length)];
   const matchUps = all();
   const playable = matchUps.filter(ready);
@@ -135,7 +141,12 @@ function step(next: () => number) {
   } else if (playable.length) {
     params = { matchUpId: pick(playable).matchUpId, outcome: { winningSide: 1 + Math.floor(next() * 2) } };
   } else return false;
-  tournamentEngine.setMatchUpStatus({ ...params, drawId });
+  // Preserve the walk that produced the saved states. An award to a numbered
+  // position awaiting a loser was refused there. Test it in the matrix below.
+  const award = alone.find((m) => m.matchUpId === params.matchUpId);
+  if (award?.sides?.some((side) => !side.participantId && side.drawPosition && !side.qualifier)) return true;
+  const held = structuredClone({ ...params, drawId });
+  if (tournamentEngine.setMatchUpStatus({ ...params, drawId }).success) results.push(held);
   return true;
 }
 
@@ -184,7 +195,7 @@ const DRAWS: [string, number][] = [
 // which crossed the 30 s default. Its budget is sized to the coverage run.
 const PER_DRAW_TIMEOUT = 180_000; // also the second-implementation budget in vitest.config.mts
 
-const counts = { planned: 0, scored: 0 };
+const counts = { planned: 0, scored: 0, fed: 0 };
 const saved = savedExpectations('plannedPendingExit');
 
 /** a run as it is compared: the return with its stack shape and stored-object graph, the stored record, the ordered notices */
@@ -194,10 +205,63 @@ const observed = (run: ReturnType<typeof play>) => ({
   notices: run.notices,
 });
 
+function replay(initial: ReturnType<typeof storedRecord>, results: Submission[]) {
+  setSubscriptions({ subscriptions: {} });
+  expect(tournamentEngine.setState(structuredClone(initial)).success).toBe(true);
+  for (const [i, params] of results.entries()) {
+    setClock(i === 0 ? '2026-10-25T00:00:00.000Z' : '2026-10-25T00:01:00.000Z');
+    expect(tournamentEngine.setMatchUpStatus(structuredClone(params)).success).toBe(true);
+  }
+  return structuredClone(storedRecord());
+}
+
+function compareAward({
+  expected,
+  own,
+  params,
+  prepared,
+  matchUp,
+  standing,
+  detail,
+}: {
+  expected: NonNullable<ReturnType<typeof saved.expectation>>;
+  own: ReturnType<typeof play>;
+  params: ReturnType<typeof pendingExitCalls>[number]['params'];
+  prepared: ReturnType<typeof storedRecord> | undefined;
+  matchUp: ReturnType<typeof all>[number];
+  standing: ReturnType<typeof storedRecord>;
+  detail: string;
+}) {
+  // Prove the saved answer was exactly the assigned-participants refusal.
+  // The same exit for the occupied side still gives that answer.
+  const opposite = structuredClone(params);
+  opposite.outcome.winningSide = presentSide(matchUp);
+  const refused = play(prepared, opposite, false);
+  expect(refused.result.error, detail).toEqual(INVALID_MATCHUP_STATUS);
+  expect(saved.differing(expected, observed(refused)), detail).toEqual([]);
+  const seat = matchUp.sides?.find((s) => !s.participantId);
+  expect(seat?.drawPosition, detail).toBeDefined();
+  expect(
+    all().some((m) => m.loserMatchUpId === matchUp.matchUpId && !m.winningSide),
+    detail,
+  ).toBe(true);
+  const fresh = play(standing, params, false);
+  expect(own, detail).toStrictEqual(fresh);
+  expect(
+    own.notices.some((n) => n.startsWith(MODIFY_MATCHUP + ' ') && n.includes(matchUp.matchUpId)),
+    detail,
+  ).toBe(true);
+  const pending = tournamentEngine.findMatchUp({ matchUpId: matchUp.matchUpId, drawId }).matchUp;
+  expect(pending?.matchUpStatus, detail).toBe(params.outcome.matchUpStatus);
+  expect(pending?.winningSide, detail).toBeUndefined();
+  expect(pending?.sideExitProvenance, detail).toBeDefined();
+}
+
 describe('a pending exit is planned with its submitted default score', () => {
   it.each(DRAWS)('%s with %s participants', { timeout: PER_DRAW_TIMEOUT }, (drawType, participantsCount) => {
     let planned = 0;
     let scored = 0;
+    let turned = 0;
     for (const seed of SEEDS) {
       setClock('2026-10-25T00:00:00.000Z');
       setSubscriptions({ subscriptions: {} });
@@ -207,9 +271,12 @@ describe('a pending exit is planned with its submitted default score', () => {
         nonRandom: seed,
         setState: true,
       });
+      const initial = structuredClone(storedRecord());
+      const results: Submission[] = [];
       let state = seed;
       const next = () => (state = (state * 1103515245 + 12345) % 2147483648) / 2147483648;
-      for (let taken = 0; taken < STEPS && step(next); taken++) {
+      for (let taken = 0; taken < STEPS && step(next, results); taken++) {
+        let standing: ReturnType<typeof storedRecord> | undefined;
         const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
         let index = 0;
         for (const matchUp of all().filter(lone))
@@ -248,7 +315,12 @@ describe('a pending exit is planned with its submitted default score', () => {
             });
             expect(expected, detail).toBeDefined();
             const own = play(prepared, call.params, false);
-            expect(saved.differing(expected!, observed(own)), detail).toEqual([]);
+            const differences = saved.differing(expected!, observed(own));
+            if (own.result.success && differences.length) {
+              standing ??= replay(initial, results);
+              compareAward({ expected: expected!, own, params: call.params, prepared, matchUp, standing, detail });
+              turned++;
+            } else expect(differences, detail).toEqual([]);
             expect(own.recordings, detail).toEqual(0);
             if (!own.result.success) {
               expect(storedRecord(), detail).toStrictEqual(prepared);
@@ -268,6 +340,7 @@ describe('a pending exit is planned with its submitted default score', () => {
     }
     expect(scored).toBeGreaterThan(0);
     expect(planned).toBeGreaterThan(scored);
+    counts.fed += turned;
     counts.planned += planned;
     counts.scored += scored;
   });
@@ -325,6 +398,11 @@ describe('a pending exit is planned with its submitted default score', () => {
   it('reaches pending exits in every draw', () => {
     expect(counts.planned).toBeGreaterThan(1000);
     expect(counts.scored).toBeGreaterThan(100);
-    if (STEPS === 7 && SEEDS.length === 1 && SEEDS[0] === 11) expect(counts.scored).toEqual(411);
+    if (STEPS === 7 && SEEDS.length === 1 && SEEDS[0] === 11) {
+      // Each of 76 newly reached seats takes both exits in all 21 forms,
+      // including a scored default under each propagation setting.
+      expect(counts.fed).toEqual(76 * 21);
+      expect(counts.scored).toEqual(411 + 76 * 3);
+    }
   });
 });
