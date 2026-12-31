@@ -1381,7 +1381,12 @@ function withdrawSeatedLoser(
   return releaseLoser(state, view, request, { from, match, position: held, linked: true });
 }
 
-function releaseLoser(state: Withdrawal, view: OutcomeView, request: PlanArgs['request'], feed: Branch) {
+function releaseLoser(
+  state: Withdrawal,
+  view: OutcomeView,
+  request: PlanArgs['request'],
+  feed: Branch & { position: number },
+) {
   const { match } = feed;
   // A loss that arrived while the match was called off never sent
   // anyone on. Its withdrawal takes only its own pending receipt.
@@ -1414,6 +1419,17 @@ function releaseLoser(state: Withdrawal, view: OutcomeView, request: PlanArgs['r
     (match.matchUpStatus === CANCELLED || match.matchUpStatus === INCOMPLETE || match.matchUpStatus === ABANDONED)
   )
     return true;
+  // A BYE advanced the only player and their pending exit together.
+  // Keep the seat advanced, but withdraw its receipt here and onward.
+  if (
+    state.clearWinner &&
+    view.participants.requireForScoring &&
+    match.matchUpStatus === BYE &&
+    leavesWithPlayer(match, new Set([feed.position]))
+  ) {
+    state.queue.push({ ...feed, origin: match.matchUpId });
+    return true;
+  }
   // If the only player lost here to the vacant seat, the award ends
   // with that player. A replacement arrives in an open match.
   if (state.deferredByes && request.winningSide !== view.existing.winningSide && vacantAward(view)) {
