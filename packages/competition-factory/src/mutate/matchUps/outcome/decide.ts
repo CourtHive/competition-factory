@@ -691,6 +691,7 @@ function playerArgs(args: BuildViewArgs, request: OutcomeRequest, draw: DrawDefi
   const drawDefinition = drawOfPlayers(draw);
   return {
     ...args,
+    teamsAsPlayers: true,
     event: args.event && { ...args.event, eventType: SINGLES, tieFormat: undefined, tieFormatId: undefined },
     matchUpsMap: getMatchUpsMap({ drawDefinition }),
     inContextDrawMatchUps: undefined,
