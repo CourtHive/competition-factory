@@ -151,3 +151,27 @@ it('a duplicate double walkover on a manual line leaves its score as entered', (
   expect.soft(call.notices).toStrictEqual([]);
   expect.soft(snapshot()).toStrictEqual(before);
 });
+
+it('returns the same team tally on a repeated double walkover under a team walkover', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  generateTeams({ drawSize: 4, tieFormat: threeSingles });
+  const dual = at('Main', 1);
+  const [line] = lines(dual);
+  const outcome = { matchUpStatus: DOUBLE_WALKOVER };
+  enter(line, outcome);
+  enter(dual, { matchUpStatus: WALKOVER, winningSide: 1 });
+  const prepared = structuredClone(storedRecord());
+  const before = snapshot().record;
+  const params = { drawId, matchUpId: line.matchUpId, outcome };
+  const plain = playCall({ prepared, params });
+  const call = playCall({ prepared, params: { ...params, enableAutoCalc: true } });
+  assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+  expect(call.v1Writes).toBe(0);
+  expect(plain.result).toStrictEqual({
+    success: true,
+    tieMatchUpResult: { success: true, score: stored(dual.matchUpId).score },
+  });
+  expect.soft(call.result).toStrictEqual(plain.result);
+  expect.soft(call.notices).toStrictEqual(plain.notices);
+  expect(snapshot().record).toStrictEqual(before);
+});

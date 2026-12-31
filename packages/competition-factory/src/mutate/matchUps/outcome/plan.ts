@@ -4512,12 +4512,12 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
   if (!drawDefinition) return { abstain: 'no-record' };
-  // An enable request on a manual line can repeat a double exit. The
-  // repeat below keeps the line's score, even if another set was sent.
-  if (view.line?.autoCalcDisabled || recordsLineAlone(view)) {
-    if (!request.flags.enableAutoCalc || !satisfiedDoubleExit(view, request, args.route))
-      return manualLinePlan(args, drawDefinition);
-  }
+  // Only the manual repeat keeps the line untouched. Under an automatic
+  // team's own award the line still returns the standing team tally.
+  const manualRepeat =
+    view.line?.autoCalcDisabled && request.flags.enableAutoCalc && satisfiedDoubleExit(view, request, args.route);
+  if (!manualRepeat && (view.line?.autoCalcDisabled || recordsLineAlone(view)))
+    return manualLinePlan(args, drawDefinition);
   if (args.dual) {
     const plan = lineDualOps({ ...args, dual: args.dual, drawDefinition });
     return plan.ops ? { ...plan, ops: [...plan.ops, ...playedExitOps(args.dual)] } : plan;
