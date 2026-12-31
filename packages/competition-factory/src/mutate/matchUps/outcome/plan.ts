@@ -166,6 +166,7 @@ import {
   planWinnerArrivals,
   repeatedLoserArrival,
   seatedDecider,
+  strandedDoubleExit,
   placedDirection,
   removalOps,
   removedOps,
@@ -1974,6 +1975,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     (plan.abstain === 'route' ? unnamedWinner(args) : undefined) ??
     correctedResult(args, plan) ??
     movedAsPlayers(args) ??
+    afterEarlierTeamExit(args) ??
     correctedDual(args) ??
     enteredOnReopenedMatch(args);
   if (corrected) return corrected;
@@ -1995,6 +1997,28 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
   return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
+}
+
+// A removal can leave two exits together without sending their result on.
+// Settle that meeting first, before the new loser can join it at the receiver.
+function afterEarlierTeamExit(args: PlanArgs): OutcomePlan | undefined {
+  const { view, route, rebuild, project, settles } = args;
+  if (!view.isTeam || view.group || view.line || route !== 'winner' || !rebuild || !project || !settles) return;
+  if (!view.inContextDrawMatchUps?.some((m) => isDoubleExit(m.matchUpStatus) && m.sideExitProvenance)) return;
+  const prefix = strandedDoubleExit(args);
+  if (!prefix?.length) return;
+  const after = rebuild(prefix, route);
+  if (!after) return;
+  const result = enteredPlan({
+    ...args,
+    ...after,
+    drawDefinition: after.view.drawDefinition,
+    project: (ops) => project([...prefix, ...ops]),
+    settles: (ops) => settles([...prefix, ...ops]),
+  });
+  if (!result.ops) return;
+  const ops = [...prefix, ...result.ops];
+  return settles(ops) ? undefined : { ...result, ops };
 }
 
 // Once the new pairing is known, a separate exit held behind a BYE
