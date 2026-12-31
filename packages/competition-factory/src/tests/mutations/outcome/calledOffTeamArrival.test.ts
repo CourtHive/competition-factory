@@ -29,6 +29,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { FIRST_MATCH_LOSER_CONSOLATION, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { DOUBLES } from '@Constants/eventConstants';
 import {
+  BYE,
   CANCELLED,
   ABANDONED,
   WALKOVER,
@@ -387,3 +388,75 @@ it.each(departures)(
     expect(receiver).toStrictEqual(defined(snapshot().entities.get('match ' + id)).content);
   },
 );
+
+// A win can send a team to one called-off match and a bye to another.
+// Keep the remaining reopening visible until both arrivals are handled together.
+it.each(['lines', 'manual', WALKOVER])('records both called-off receivers after a %s win', (via) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(frozenInstant));
+  const cancelled = { matchUpStatus: CANCELLED, matchUpStatusCode: 'OA' };
+  const abandoned = { matchUpStatus: ABANDONED, matchUpStatusCode: 'OA' };
+  const carry = { propagateExitStatus: true };
+  const start = () => {
+    generateTeams({ drawSize: 8, drawType: FIRST_MATCH_LOSER_CONSOLATION });
+    enter(at('Main', 1), { matchUpStatus: WALKOVER, winningSide: 1 }, carry);
+    enter(at('Main', 1, 3), { matchUpStatus: WALKOVER, winningSide: 2 });
+    win(at('Main', 1, 4), 1);
+    win(at('Main', 1, 2), 1);
+    enter(at('Consolation', 1, 2), { matchUpStatus: RETIRED, winningSide: 1 }, carry);
+    win(at('Main', 2), 2);
+    return at('Main', 2, 2);
+  };
+  const source = start();
+  const final = winnerGoesTo(source).matchUpId;
+  const other = loserGoesTo(source).matchUpId;
+  expect(other).toBe(at('Consolation', 2, 2).matchUpId);
+  enter(byId(final), cancelled);
+  enter(byId(other), abandoned);
+  const [one, two] = lines(source);
+  if (via === 'lines') enter(defined(one), played(1));
+  expect(stored(final)).toMatchObject(cancelled);
+  expect(stored(other)).toMatchObject(abandoned);
+  const send = () => {
+    if (via === 'lines') return enter(defined(two), played(1));
+    if (via === 'manual')
+      return enter(
+        source,
+        { matchUpStatus: COMPLETED, winningSide: 1, score: manualScore(1) },
+        { disableAutoCalc: true },
+      );
+    return enter(source, { matchUpStatus: WALKOVER, winningSide: 1 });
+  };
+  const changed = vi.fn();
+  deleteNotices();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: changed } });
+  const answer = captureReturn(send());
+  setSubscriptions({ subscriptions: {} });
+  const ids = changed.mock.calls.flatMap(([batch]) => batch).map(({ matchUp }) => matchUp.matchUpId);
+  expect(ids).toContain(source.matchUpId);
+  expect(ids).toContain(final);
+  expect(stored(source.matchUpId)).toMatchObject({ winningSide: 1 });
+  expect(players(byId(final)).filter(Boolean)).toHaveLength(2);
+  expect(stored(final)).not.toHaveProperty('winningSide');
+  if (via === WALKOVER) expect(stored(final)).toMatchObject(cancelled);
+  else {
+    expect(stored(final).matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(stored(final)).not.toHaveProperty('matchUpStatusCode');
+  }
+  expect(stored(final)).not.toHaveProperty('sideExitProvenance');
+  expect(stored(final).score?.sets).toBeUndefined();
+  expect(stored(other).matchUpStatus).toBe(BYE);
+  expect(stored(other)).not.toHaveProperty('matchUpStatusCode');
+  const seated = players(byId(final));
+  const otherSeats = players(byId(other));
+  // On a new draw keep just the decisions that stand, entering
+  // the cancellation after the final has both teams.
+  start();
+  if (via === 'lines') enter(defined(one), played(1));
+  expect(captureReturn(send())).toStrictEqual(answer);
+  enter(byId(final), cancelled);
+  expect(stored(final)).toMatchObject(cancelled);
+  expect(players(byId(final))).toStrictEqual(seated);
+  expect(stored(other).matchUpStatus).toBe(BYE);
+  expect(players(byId(other))).toStrictEqual(otherSeats);
+});
