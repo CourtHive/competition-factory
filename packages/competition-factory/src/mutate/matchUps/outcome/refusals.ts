@@ -6,6 +6,7 @@ import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatus
 import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { indexed, positionsOf, propagatesSingleExit } from './plan/planShared';
+import { manualScoring } from '@Query/matchUp/lineClearBlocked';
 import { lineDirectsUnfedDual } from '@Query/matchUp/lineDirectsUnfedDual';
 import { lineWinnerSeatEmptyDetail } from '@Helpers/outcome/exitAwardable';
 import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -727,8 +728,14 @@ export function refuseTeamWinner(
   if (isAnyExit(matchUpStatus) || matchUpStatus === ABANDONED || matchUpStatus === CANCELLED) return;
   // Switching back to the lines is a request to project their result.
   // A submitted winner would otherwise be silently replaced by that projection.
-  if (flags.enableAutoCalc || flags.disableAutoCalc === false) return namedTeamWinnerRefusal();
-  if (!view.teamWinnerFromLines || !matchUpId || !drawDefinition || flags.disableAutoCalc) return;
+  if (flags.enableAutoCalc) return namedTeamWinnerRefusal();
+  if (!matchUpId || !drawDefinition || flags.disableAutoCalc) return;
+  if (!view.teamWinnerFromLines) {
+    if (flags.disableAutoCalc !== false) return;
+    const { matchUp } = findDrawMatchUp({ matchUpId, drawDefinition, matchUpsMap, event, inContext: false });
+    return matchUp && manualScoring(matchUp) ? namedTeamWinnerRefusal() : undefined;
+  }
+  // On an automatic match disableAutoCalc false leaves the scoring source alone.
   if ((!matchUpStatus || matchUpStatus === COMPLETED) && isDecidedOutsideScore(score)) {
     const { matchUp, structure } = findDrawMatchUp({ matchUpId, drawDefinition, matchUpsMap, event, inContext: false });
     if (matchUp && decidesLevelTeamMatch(score, { matchUp, drawDefinition, structure, event, matchUpsMap })) return;

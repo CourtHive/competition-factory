@@ -73,7 +73,7 @@ type TeamContext<T extends MatchUp = HydratedMatchUp> = {
   matchUpsMap?: MatchUpsMap;
 };
 
-function manualScoring(matchUp: MatchUp & { _disableAutoCalc?: boolean }) {
+export function manualScoring(matchUp: MatchUp & { _disableAutoCalc?: boolean }) {
   return (
     firstClassOrExtension({ element: matchUp, attribute: 'disableAutoCalc', name: DISABLE_AUTO_CALC }) ??
     matchUp._disableAutoCalc
