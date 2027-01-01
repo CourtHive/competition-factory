@@ -1,4 +1,4 @@
-import { onlyUnassignedCallOffs } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import { heldByPlayedLine, onlyUnassignedCallOffs } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { findOwed } from '@Mutate/matchUps/matchUpStatus/forwardWork';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { enteredFrom, enteredWhereCarried } from './plan/heldByEnteredResult';
@@ -32,6 +32,7 @@ import {
   carriedFeederRefusal,
   refuseOutcome,
   refuseSubmittedResult,
+  refuseSubmittedBye,
   refuseTeamWinner,
   heldTeams,
   refuse,
@@ -59,6 +60,7 @@ import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { lineValidToScore, recordsLineAlone } from './plan/teamPlan';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
@@ -318,7 +320,28 @@ function unresolvedFeed(args: BuildViewArgs, view: OutcomeView, route: Route | u
       };
     }
   }
-  if (view.line) return;
+  if (view.line) {
+    // Reopening a BYE on a line would withdraw its team from an open
+    // linked match. Keep the refusal the played line there gave on
+    // that withdrawal, without first making it on a copy.
+    if (
+      request.matchUpStatus === BYE &&
+      !request.flags.propagatingExit &&
+      view.line.dualMatchUpStatus === BYE &&
+      !view.line.autoCalcDisabled &&
+      view.line.projectedStatus === TO_BE_PLAYED &&
+      targets.winnerLink &&
+      winner.matchUpStatus === TO_BE_PLAYED &&
+      heldByPlayedLine(winner) &&
+      !onlyUnassignedCallOffs(winner)
+    ) {
+      const dual = indexed(view, view.line.dualMatchUpId);
+      const sent = dual?.sides?.find((side) => side.participantId)?.participantId;
+      if (sent && winner.sides?.some((side) => side.participantId === sent))
+        return toResult(heldTeams(request, view, winner.matchUpId), args);
+    }
+    return;
+  }
   if (
     route === 'noop' &&
     isDoubleExit(existing.matchUpStatus) &&
@@ -889,9 +912,12 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   else if (!refusal) replacement = clearWhereByeWon(args, view);
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
   if (fields?.failure) return { refused: fields.failure };
-  // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
-  const decision = replacement ?? planCall(args, view);
+  const bye = refuseSubmittedBye(submitted);
+  // Keep a refusal the plan already gives. A submitted BYE cannot
+  // reach the recorder, even when the plan declines the call.
+  const decision = replacement ?? planCall(bye ? { ...args, writeOnCopy: undefined } : args, view);
   if (decision.refused) return { refused: decision.refused };
+  if (bye) return { refused: toResult(bye, args) };
   const { outcome, phases, route, refusedOnCopy } = decision;
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
   if (refusedOnCopy) return { refusedOnCopy };
@@ -1038,15 +1064,24 @@ function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route):
   const enableWithPositions = request.flags.enableAutoCalc && view.participants.required;
   const playedWinner =
     route === 'winner' && request.winningSide && (!request.matchUpStatus || request.matchUpStatus === COMPLETED);
+  // Points on a hand-scored line still require assignments. A tally
+  // alone does not turn off automatic scoring on the stored dual.
+  const byeWithPoints =
+    request.matchUpStatus === BYE &&
+    !request.flags.propagatingExit &&
+    request.flags.disableAutoCalc !== false &&
+    checkScoreHasValue({ score: request.score });
+  const dual = byeWithPoints ? indexed(view, view.line.dualMatchUpId) : undefined;
+  const manualBye = dual?.disableAutoCalc ?? dual?._disableAutoCalc;
   // With a team still to come, the status or the vacant winner's seat
   // can give a more specific refusal before the players are checked.
-  if (
+  const missingPlayers =
     view.line.autoCalcDisabled &&
     view.line.teamsSeated &&
     !view.participants.count &&
     view.participants.requireForScoring &&
-    (playedWinner || (manualScore && (enableWithPositions || !lineValidToScore(view, request))))
-  ) {
+    (playedWinner || (manualScore && (enableWithPositions || !lineValidToScore(view, request))));
+  if (missingPlayers || (manualBye && !lineValidToScore(view, request))) {
     return refuse(33, MISSING_ASSIGNMENTS, {
       extra: { stack: ['attemptToModifyScore', 'noDownStreamDependencies', 'setMatchUpStatus'] },
     });
