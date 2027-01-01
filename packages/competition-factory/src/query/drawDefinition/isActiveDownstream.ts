@@ -160,6 +160,23 @@ function holdsTeam(walk: Walk, match?: HydratedMatchUp) {
   return heldByPlayedLine(match) && !(walk.releasesUnassignedLines && onlyUnassignedCallOffs(match));
 }
 
+// An exit entered between two numbered positions belongs to that match even when
+// the winning position has no player yet. A carried exit still belongs to its source.
+function enteredOnPositions(walk: Walk, source?: HydratedMatchUp, receiver?: HydratedMatchUp): boolean {
+  if (
+    walk.requireForScoring !== false ||
+    !source?.winningSide ||
+    !receiver ||
+    source.structureId !== receiver.structureId
+  )
+    return false;
+  const { matchUpStatus, winningSide } = receiver;
+  if (!(winningSide && isExit(matchUpStatus)) && !isDoubleExit(matchUpStatus)) return false;
+  const from = source.sides?.find((side) => side.sideNumber === source.winningSide)?.drawPosition;
+  const positions = receiver.drawPositions?.filter(Boolean);
+  return !!from && positions?.length === 2 && positions.includes(from) && !carriedHere(receiver);
+}
+
 function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
   // relevantLink is passed in iterative calls (see below)
   const { inContextDrawMatchUps, targetData, drawDefinition, relevantLink } = params;
@@ -382,7 +399,8 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
       (!isExit(winnerMatchUp?.matchUpStatus) || winnerSideResolved)) ||
     inPlay(walk, winnerMatchUp);
   if (loserSideActive) return blocksClear(walk, loserMatchUp);
-  if (recordedWinnerExit || winnerSideActive) return blocksClear(walk, winnerMatchUp);
+  if (recordedWinnerExit || winnerSideActive || enteredOnPositions(walk, targetData.matchUp, winnerMatchUp))
+    return blocksClear(walk, winnerMatchUp);
 
   // the loser's targets are already in hand — the checks above read them. The walk is a pure read,
   // so an active loser branch answers the question and the winner branch is not walked at all; the

@@ -515,14 +515,22 @@ export function lineUpCarry({
   };
 }
 
+// Only a team can bring a line-up. A position can advance while its team is still unknown.
+function winningTeam(direction?: DirectionPlan) {
+  const winner = direction?.winner;
+  if (winner?.participantId) return { matchUpId: winner.matchUpId, participantId: winner.participantId };
+  return undefined;
+}
+
 /** Assignment unwinds from a BYE to the immediate recipient. Only a seat identified on entry gets the draw's line-up. */
 export function winnerAssignmentLineUps(
   dual: DualCall,
   drawDefinition: DrawDefinition,
   winningSide: 1 | 2,
 ): OutcomeOp[] {
-  const winner = dual.direction?.winner;
-  if (!winner?.participantId) return [];
+  const winner = winningTeam(dual.direction);
+  if (!winner) return [];
+  const { participantId } = winner;
   const matches = dual.view.inContextDrawMatchUps;
   const source = matches?.find((matchUp) => matchUp.matchUpId === dual.request.matchUpId);
   const position = source?.sides?.find((side) => side.sideNumber === winningSide)?.drawPosition;
@@ -532,7 +540,7 @@ export function winnerAssignmentLineUps(
   return targets.flatMap((matchUpId) => {
     const target = matches?.find((matchUp) => matchUp.matchUpId === matchUpId);
     return target?.structureId === source?.structureId
-      ? seatedLineUp(drawDefinition, target, position, winner.participantId)
+      ? seatedLineUp(drawDefinition, target, position, participantId)
       : [];
   });
 }
@@ -843,7 +851,7 @@ function awardedLineUp(
  */
 function winnerLineUpOps(args: PlanArgs & { drawDefinition: DrawDefinition }): OutcomeOp[] {
   const { view, write, direction, drawDefinition, request } = args;
-  const next = direction?.winner;
+  const next = winningTeam(direction);
   if (!next) return [];
   const arrival = write && !view.existing.winningSide && linkedArrivalSeat(view, write);
   if (arrival) {

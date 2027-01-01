@@ -1,4 +1,5 @@
 import { bareResultRequest, cleanWinnerTarget, indexed, sideDrawPosition } from './plan/planShared';
+import { awaitedSides } from './plan/awaitedOpponent';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { standingMatchUp } from '../drawPositions/relabelLoserExit';
 import { objShallowEqual } from '@Tools/objects';
@@ -25,8 +26,8 @@ import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
  *
  * On the `winner` route a decided matchUp sends its winner to the matchUp `positionTargets` names,
  * unless it is a line of a dual (the dual directs, not the line), an AD_HOC matchUp (nothing is
- * directed), a lucky draw's pre-feed round, or an exit whose winning side is empty (nobody to
- * send). The loser's half is entangled with exit propagation and is planned with it.
+ * directed), or a round awaiting selection. A numbered position travels within its structure even
+ * before its occupant is known. The loser's half is planned with exit propagation.
  */
 export function planDirection(request: OutcomeRequest, view: OutcomeView, route: Route): DirectionPlan | undefined {
   // a lucky draw's double exit produces nothing (v1's `doubleExitAdvancement` returns at once there)
@@ -42,10 +43,17 @@ export function planDirection(request: OutcomeRequest, view: OutcomeView, route:
   const matchUpId = view.targets.winnerMatchUpId;
   const loser = planLoser(request, view, winningSide === 1 ? 2 : 1);
   const decider = planDecider(view, winningSide);
-  const settled = decider ? { decider } : {};
-  if (!matchUpId) return loser ? { loser, ...settled } : settled;
-  if (!participantId) return isExit(request.matchUpStatus) ? { ...(loser ? { loser } : {}), ...settled } : undefined;
-  return { winner: { matchUpId, participantId }, ...(loser ? { loser } : {}), ...settled };
+  const settled = { ...(loser ? { loser } : {}), ...(decider ? { decider } : {}) };
+  if (!matchUpId) return settled;
+  if (
+    !participantId &&
+    (view.participants.requireForScoring ||
+      !sideDrawPosition(view, winningSide) ||
+      view.targets.loserMatchUpId ||
+      awaitedSides(view, request.matchUpId).includes(winningSide))
+  )
+    return settled;
+  return { winner: { matchUpId, participantId }, ...settled };
 }
 
 /**
