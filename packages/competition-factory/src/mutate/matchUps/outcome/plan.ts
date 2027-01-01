@@ -4530,10 +4530,10 @@ function clearByePlan(args: PlanArgs): OutcomePlan | undefined {
 }
 
 function plansManualLine({ view, request, route }: PlanArgs) {
-  // Asking a manual line to resume scoring cannot turn a repeated
-  // double exit into another score entry. Let the repeat keep its result.
-  const manualRepeat =
-    view.line?.autoCalcDisabled && request.flags.disableAutoCalc === false && satisfiedDoubleExit(view, request, route);
+  // Only the manual repeat keeps the line untouched. Under an automatic
+  // team's own award the line still returns the standing team tally.
+  const resume = request.flags.enableAutoCalc || request.flags.disableAutoCalc === false;
+  const manualRepeat = view.line?.autoCalcDisabled && resume && satisfiedDoubleExit(view, request, route);
   return !manualRepeat && (view.line?.autoCalcDisabled || recordsLineAlone(view));
 }
 
