@@ -83,7 +83,14 @@ import {
 } from '@Query/matchUp/missingDrawPositionsRefusal';
 
 // constants and types
-import { BYE, COMPLETED, IN_PROGRESS, TO_BE_PLAYED, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  COMPLETED,
+  IN_PROGRESS,
+  NOT_PLAYED,
+  TO_BE_PLAYED,
+  completedMatchUpStatuses,
+} from '@Constants/matchUpStatusConstants';
 import type { BuildViewArgs, OutcomeRequest, OutcomeScore, OutcomeView, Reservation, ThroughBye } from './types';
 import type { ByePassage, ByeWalk, CarryLevel, WinnerLinkSeat, WinnerLoserSeat } from './types';
 import { ABANDONED, DOUBLE_DEFAULT, DEFAULTED, WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
@@ -1809,7 +1816,12 @@ function tallyGroup({
       drawDefinition,
       event: args.event,
     });
-    return tieFormat?.scoreSource === TieScoreSourceEnum.REPORTED ? { ...entry, tieFormat } : entry;
+    // Even on a line call, a manual games tally elsewhere in the group
+    // needs its inherited format to count the team score instead of the lines.
+    const scoredTeam = args.request.matchUpStatus === NOT_PLAYED && args.request.score;
+    return tieFormat?.scoreSource === TieScoreSourceEnum.REPORTED || (scoredTeam && tieFormat)
+      ? { ...entry, tieFormat }
+      : entry;
   });
   if (matchUps.some((candidate) => !candidate)) return undefined;
   const inputs = (matchUps as HydratedMatchUp[]).filter((candidate) => !team || candidate.matchUpType === TEAM);
@@ -2478,11 +2490,24 @@ function lineViewOf({
     const dualMatchUp = inContextDrawMatchUps?.find((candidate) => candidate.matchUpId === matchUpTieId);
     if (dualMatchUp) {
       const tieFormat = resolveTieFormat({ matchUp: dualMatchUp, drawDefinition, structure, event })?.tieFormat;
+      // a reported score is the team match's own: its lines do not change it, as with automatic scoring off
+      const scoreSource = resolveTieScoreSource({ matchUp: dualMatchUp, drawDefinition, structure, event });
+      const autoCalcDisabled =
+        !!(dualMatchUp.disableAutoCalc ?? dualMatchUp._disableAutoCalc) || scoreSource === TieScoreSourceEnum.REPORTED;
+      // Only a line left unplayed discards its sets. With a winner the
+      // line is completed and its games count, including on a replacement.
+      // A held team decision reads the submitted line for its receipt.
+      const discardSet =
+        !autoCalcDisabled &&
+        request.matchUpStatus === NOT_PLAYED &&
+        !request.winningSide &&
+        request.score?.sets?.length &&
+        !teamDecisionStands(dualMatchUp.matchUpStatus);
       const { projectedWinningSide, projectedScore, projectedTieMatchUps, projectsByeWinner } =
         getProjectedDualWinningSide({
           matchUpStatus: request.matchUpStatus,
           winningSide: request.winningSide,
-          score: request.score,
+          score: discardSet ? undefined : request.score,
           drawDefinition,
           dualMatchUp,
           matchUpsMap,
@@ -2491,10 +2516,6 @@ function lineViewOf({
           matchUp,
           event,
         });
-      // a reported score is the team match's own: its lines do not change it, as with automatic scoring off
-      const scoreSource = resolveTieScoreSource({ matchUp: dualMatchUp, drawDefinition, structure, event });
-      const autoCalcDisabled =
-        !!(dualMatchUp.disableAutoCalc ?? dualMatchUp._disableAutoCalc) || scoreSource === TieScoreSourceEnum.REPORTED;
       // v1's own read (`resolveTieMatchUpContext`): a dual decided by its own exit or call keeps its winner while its
       // lines project none, and that winner is the projected one (class 4)
       const { keepsDecision: keepsDualDecision, lineDecided: dualLineDecided } = dualKeepsOwnDecision({
@@ -2626,6 +2647,7 @@ function teamResults(
   let dualProjection: OutcomeView['dualProjection'];
   if (team && request.flags.enableAutoCalc) {
     dualProjection = projectTeamOutcome({ matchUp: team, ...context }, request);
+    if (submitted && request.matchUpStatus === NOT_PLAYED) dualProjection.submittedScore = request.score;
     // Enabling without a result releases the hand decision just as a clear
     // with enable would. A standing line can leave an active 0-0 tally.
     const enableOnly =

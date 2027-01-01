@@ -182,6 +182,8 @@ export type OutcomeOp =
         keepsDecision?: true;
         /** A line can return a 0–0 tally without storing a score on its unplayed team match. */
         unplayedReply?: { score: Score; tieFormatRemoved?: true };
+        /** Defer the team's changed result before the line that changed it. */
+        teamFirst?: true;
         sides?: unknown[];
         tieFormat?: unknown;
         clearsTieFormatId?: true;

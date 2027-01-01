@@ -150,6 +150,7 @@ import {
   changedWinnerReason,
   directionReason,
   bareTeamNotPlayed,
+  scoredTeamNotPlayed,
   localReason,
   localUnplayedSet,
   reenteredReason,
@@ -4459,9 +4460,14 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
   if (!write || !view.line || !matchUpId || !structureId) return { abstain: 'route' };
   const result = ownResultOps(args, write, matchUpId);
   const { dualMatchUpId, dualRewrite } = view.line;
+  // A request to resume scoring keeps the usual winner or withdrawal reply.
+  // Only the standing team score can be reported. No team moves on a line call.
+  const resume = request.flags.disableAutoCalc === false;
+  const direction = (recordsLineAlone(view) || resume) && args.route === 'winner';
   if (result[0].op === 'setMatchUpResult') {
     result[0].manualDualId = dualMatchUpId;
-    if (dualRewrite.scoreReported || recordsLineAlone(view)) result[0].reportsDualScore = true;
+    if (dualRewrite.scoreReported || recordsLineAlone(view) || direction || (resume && args.route === REMOVE_DIRECTED))
+      result[0].reportsDualScore = true;
   }
   const refresh = args.route === APPLY_VALUES || args.route === LINE_SCORE || args.route === ONLY_SCORE;
   if (refresh && !recordsLineAlone(view) && dualRewrite.sides) {
@@ -4507,7 +4513,7 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
       { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
       { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
     ],
-    shape: recordsLineAlone(view) && args.route === 'winner' ? 'direction' : 'local',
+    shape: direction ? 'direction' : 'local',
   };
 }
 
@@ -4548,6 +4554,14 @@ function clearByePlan(args: PlanArgs): OutcomePlan | undefined {
   return { ops, shape: 'local' };
 }
 
+function plansManualLine({ view, request, route }: PlanArgs) {
+  // Only the manual repeat keeps the line untouched. Under an automatic
+  // team's own award the line still returns the standing team tally.
+  const resume = request.flags.enableAutoCalc || request.flags.disableAutoCalc === false;
+  const manualRepeat = view.line?.autoCalcDisabled && resume && satisfiedDoubleExit(view, request, route);
+  return !manualRepeat && (view.line?.autoCalcDisabled || recordsLineAlone(view));
+}
+
 /** the call's plan as ops, or the reason it is v1's */
 function planOps(args: PlanArgs): OutcomePlan {
   if (args.view.targets.winnerLink && args.route === 'winner') args = linkedLoserTarget(args);
@@ -4564,7 +4578,7 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
   if (!drawDefinition) return { abstain: 'no-record' };
-  if (view.line?.autoCalcDisabled || recordsLineAlone(view)) return manualLinePlan(args, drawDefinition);
+  if (plansManualLine(args)) return manualLinePlan(args, drawDefinition);
   if (args.dual) {
     const plan = lineDualOps({ ...args, dual: args.dual, drawDefinition });
     return plan.ops ? { ...plan, ops: [...plan.ops, ...playedExitOps(args.dual)] } : plan;
@@ -4780,6 +4794,11 @@ function ownResultOps(
   if (view.line) dropsLineScore(result);
   else if (result.op === 'setMatchUpResult' && bareTeamNotPlayed(args) && noScoreSubmitted(view.existing.score))
     result.initializesScore = true;
+  if (result.op === 'setMatchUpResult' && view.isTeam && scoredTeamNotPlayed(args)) {
+    const dual = indexed(view, matchUpId);
+    const ids = dual && exitScoreLines(dual);
+    if (ids) result.exitScoreLines = ids;
+  }
   if (result.op === 'setMatchUpResult' && view.clearsInheritedTieFormat) result.clearsInheritedTieFormat = true;
   if (
     result.op === 'setMatchUpResult' &&
@@ -4805,14 +4824,21 @@ function lineTallyOps(args: PlanArgs) {
   if (!line) return [];
   // A discarded set cannot start the dual. Count the other lines and
   // the score this line actually stores, as the group tally does.
-  if (line.projectedStatus === IN_PROGRESS && write && request.matchUpId && localUnplayedSet(args)) {
+  const scored = scoredTeamNotPlayed(args);
+  if (write && request.matchUpId && (localUnplayedSet(args) || scored)) {
+    const projectedTieMatchUps = writtenLine(
+      line.projectedTieMatchUps,
+      request.matchUpId,
+      writtenScore(request, write),
+    );
     const active = isActiveMatchUp({
-      tieMatchUps: writtenLine(line.projectedTieMatchUps, request.matchUpId, writtenScore(request, write)),
+      tieMatchUps: projectedTieMatchUps,
       matchUpStatus: line.dualMatchUpStatus,
       score: line.projectedScore as Score,
       winningSide: line.dualWinningSide,
     });
-    if (!active) return dualTallyOps({ ...line, projectedStatus: TO_BE_PLAYED }, route);
+    const projectedStatus = !active && line.projectedStatus === IN_PROGRESS ? TO_BE_PLAYED : line.projectedStatus;
+    return dualTallyOps({ ...line, projectedTieMatchUps, projectedStatus }, route, { scored, returnUnplayed: scored });
   }
   return dualTallyOps(line, route, {
     schedulesOnly: schedulesUnplayed(args),
