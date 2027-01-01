@@ -5,6 +5,7 @@ import { withdrawsEarlierCarry } from './pendingCarry';
 import { isDoubleExit } from '@Validators/isExit';
 import { doubleExitKeepsFirstMatchBye, firstMatchBye, reservedFirstMatchBye } from './firstMatchBye';
 import { holdsReasons } from '../reasons';
+import { sharedLoserBye } from '../view';
 import {
   claimAssignment,
   otherLossStands,
@@ -724,7 +725,8 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
   const { draw, linkedRepeat } = state;
   if (!match.loserMatchUpId || match.loserMatchUpId === match.winnerMatchUpId) return true;
   if (match.matchUpStatus === TO_BE_PLAYED || (match.matchUpStatus === BYE && !removingBye)) return true;
-  const targets = winnerClaimEdge(draw, match)?.targetMatchUps;
+  const edges = winnerClaimEdge(draw, match);
+  const targets = edges?.targetMatchUps;
   const receiver = targets?.loserMatchUp;
   const position = targets?.loserTargetDrawPosition;
   if (!receiver) return closedLoss(draw, match);
@@ -734,6 +736,7 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
   const carries = Object.values(receiver.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId === match.matchUpId);
   if (seat.bye) {
     if (keepsLoserBye(state, match)) return true;
+    if (removingBye && state.replacedDouble && sharedLoserBye(draw, match, edges)) return true;
     // The losing side stays empty until its own double exit dissolves.
     const producer = emptyLoser(draw.inContextDrawMatchUps, match, !!linkedRepeat, state);
     if (
@@ -751,6 +754,18 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
     state.deferredByes.push({ match: receiver, position });
     return true;
   }
+  return settleLinkedLoss(state, match, receiver, position, seat, carries);
+}
+
+function settleLinkedLoss(
+  state: Withdrawal,
+  match: HydratedMatchUp,
+  receiver: HydratedMatchUp,
+  position: number,
+  seat: NonNullable<ReturnType<typeof claimAssignment>>,
+  carries: boolean,
+): boolean {
+  const { draw, linkedRepeat } = state;
   if (!carries && (!seat.participantId || (state.crossed && otherLossStands(draw, match, receiver, position))))
     return true;
   if (!linkedRepeat || receiver.structureId === match.structureId) return false;

@@ -765,7 +765,7 @@ function unwoundLevelSeatOps(
   clearOnly = false,
 ): OutcomeOp[] | undefined {
   const { loserSeat } = level;
-  if (!loserSeat) return [];
+  if (!loserSeat || (at.first && view.targets.sharedLoserBye && loserSeat.seat?.byeFromPropagation)) return [];
   const byeHeld = loserSeat.matchUpStatus === BYE;
   // a convergence re-derived still sends its seat nobody: the BYE it placed there stands (v1 withdraws the claim and
   // `propagateUnfillableLoserBye` claims it back, `settleRederivedDoubleExit`), nothing written. Under
