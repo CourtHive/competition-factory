@@ -1,4 +1,5 @@
 import { isDoubleExit } from '@Validators/isExit';
+import { reservedForArrival, earnedWhenOpen } from './placementClaims';
 import { indexed } from './planShared';
 
 // constants and types
@@ -11,11 +12,31 @@ const filled = (side?: HydratedSide) => !!side?.participantId || !!side?.bye;
 const sideOf = (matchUp: HydratedMatchUp, sideNumber: number) =>
   matchUp.sides?.find((side) => side.sideNumber === sideNumber);
 
-/** Whether a matchUp can still send somebody on. A BYE sends the participant it holds: it waits while none is there. */
-const sendsLater = (matchUp: HydratedMatchUp) => {
+// A name can still be missing after a BYE has sent a numbered winner.
+// Follow the position only inside the same structure. A number reserved
+// by a link must first have been won here.
+function throughBye(view: OutcomeView, from: HydratedMatchUp, target: HydratedMatchUp) {
+  if (
+    view.participants.requireForScoring ||
+    from.structureId !== target.structureId ||
+    from.winnerMatchUpId !== target.matchUpId
+  )
+    return false;
+  const other = from.sides?.find((s) => !s.bye);
+  const position = other?.drawPosition;
+  return !!(
+    position &&
+    !other.qualifier &&
+    target.drawPositions?.includes(position) &&
+    (!reservedForArrival(view, target, position) || earnedWhenOpen(view, from, position))
+  );
+}
+
+function sendsLater(view: OutcomeView, matchUp: HydratedMatchUp, target: HydratedMatchUp) {
   if (matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus)) return false;
-  return matchUp.matchUpStatus !== BYE || ![1, 2].every((sideNumber) => filled(sideOf(matchUp, sideNumber)));
-};
+  if (matchUp.matchUpStatus !== BYE) return true;
+  return ![1, 2].every((side) => filled(sideOf(matchUp, side))) && !throughBye(view, matchUp, target);
+}
 
 /**
  * The sides of a matchUp whose participant still has to come from another matchUp: a qualifier not yet known, or the
@@ -31,7 +52,7 @@ export function awaitedSides(view: OutcomeView, matchUpId?: string, settled?: (e
   const sendsHere = (m: HydratedMatchUp) =>
     !m.collectionId &&
     (m.winnerMatchUpId === matchUp.matchUpId || m.loserMatchUpId === matchUp.matchUpId) &&
-    sendsLater(m);
+    sendsLater(view, m, matchUp);
   if (view.inContextDrawMatchUps?.some(sendsHere)) return empty;
   return empty.filter((sideNumber) => sideOf(matchUp, sideNumber)?.qualifier);
 }

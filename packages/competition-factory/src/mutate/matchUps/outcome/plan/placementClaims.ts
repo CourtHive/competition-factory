@@ -74,6 +74,30 @@ export function claimEdges(draw: ClaimDraw, matchUp: HydratedMatchUp) {
   return positionTargets({ ...draw, matchUpId: matchUp.matchUpId, inContextMatchUp: matchUp, asReferences: true });
 }
 
+// A BYE can carry an empty reservation through several rounds. Check the
+// link at the place where the position entered, not just the last feeder.
+export function reservedForArrival(view: OutcomeView, entry: HydratedMatchUp, position: number): boolean {
+  const { drawDefinition, inContextDrawMatchUps } = view;
+  if (!drawDefinition || !inContextDrawMatchUps) return true;
+  if (!drawDefinition.links?.some((link) => link.target.structureId === entry.structureId)) return false;
+  const path = new Set(
+    inContextDrawMatchUps
+      .filter((m) => !m.collectionId && m.structureId === entry.structureId && m.drawPositions?.includes(position))
+      .map((m) => m.matchUpId),
+  );
+  return inContextDrawMatchUps.some((from) => {
+    if (from.collectionId || from.structureId === entry.structureId) return false;
+    const loser = from.loserMatchUpId && path.has(from.loserMatchUpId);
+    const winner = from.winnerMatchUpId && path.has(from.winnerMatchUpId);
+    if (!loser && !winner) return false;
+    const { targetMatchUps } = claimEdges({ drawDefinition, inContextDrawMatchUps }, from);
+    return !!(
+      (loser && targetMatchUps?.loserTargetDrawPosition === position) ||
+      (winner && targetMatchUps?.winnerTargetDrawPosition === position)
+    );
+  });
+}
+
 // A position a winner brought from the same structure belongs to that
 // side even while its participant is missing. A vacant link seat does not.
 export function earnedPosition(draw: ClaimDraw, match: HydratedMatchUp, position: number, feeder?: HydratedMatchUp) {

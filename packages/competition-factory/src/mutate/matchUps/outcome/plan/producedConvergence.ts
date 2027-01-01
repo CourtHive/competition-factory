@@ -2,7 +2,7 @@ import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/match
 import { SINGLE_EXITS, indexed, pairedFeeder, onwardFrom } from './planShared';
 import { ownByeChain, unfillableByeChain, walkChain } from './byeChain';
 import { convergedLoser, type LandingService } from './directionOps';
-import { claimEdges } from './placementClaims';
+import { reservedForArrival } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { convergedWrite } from './convergedWrite';
 import { releaseWalk } from '../unwindWalk';
@@ -284,30 +284,6 @@ export function eligiblePeer(
   if (other.participantId) return { kind: 'entrant', participantId: other.participantId };
   if (!unnamedMayWin || other.qualifier || reservedForArrival(view, entry, other.drawPosition)) return undefined;
   return { kind: 'position' };
-}
-
-// A BYE can carry an empty reservation through several rounds. Check the
-// link at the place where the position entered, not just the last feeder.
-function reservedForArrival(view: OutcomeView, entry: HydratedMatchUp, position: number): boolean {
-  const { drawDefinition, inContextDrawMatchUps } = view;
-  if (!drawDefinition || !inContextDrawMatchUps) return true;
-  if (!drawDefinition.links?.some((link) => link.target.structureId === entry.structureId)) return false;
-  const path = new Set(
-    inContextDrawMatchUps
-      .filter((m) => !m.collectionId && m.structureId === entry.structureId && m.drawPositions?.includes(position))
-      .map((m) => m.matchUpId),
-  );
-  return inContextDrawMatchUps.some((from) => {
-    if (from.collectionId || from.structureId === entry.structureId) return false;
-    const loser = from.loserMatchUpId && path.has(from.loserMatchUpId);
-    const winner = from.winnerMatchUpId && path.has(from.winnerMatchUpId);
-    if (!loser && !winner) return false;
-    const { targetMatchUps } = claimEdges({ drawDefinition, inContextDrawMatchUps }, from);
-    return !!(
-      (loser && targetMatchUps?.loserTargetDrawPosition === position) ||
-      (winner && targetMatchUps?.winnerTargetDrawPosition === position)
-    );
-  });
 }
 
 export function producedExitOps(

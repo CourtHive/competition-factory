@@ -1,3 +1,4 @@
+import { awaitedSides } from '@Mutate/matchUps/outcome/plan/awaitedOpponent';
 import { eligiblePeer } from '@Mutate/matchUps/outcome/plan/producedConvergence';
 import { claimEdges } from '@Mutate/matchUps/outcome/plan/placementClaims';
 import { buildOutcomeView } from '@Mutate/matchUps/outcome/view';
@@ -48,6 +49,41 @@ it('a side cannot earn an award before the feeder has a result', () => {
   expect(eligiblePeer(view, true, entry, won, side)).toStrictEqual({ kind: 'entrant', participantId: 'player' });
 });
 
+it('waits unless the same position arrived from a BYE in this structure by the winner link', () => {
+  const entry = match('target', 'home', 2);
+  entry.drawPositions = [2, 3];
+  entry.sides = [
+    { sideNumber: 1, drawPosition: 2 },
+    { sideNumber: 2, drawPosition: 3, participantId: 'other' },
+  ];
+  const feeder: HydratedMatchUp = {
+    ...match('origin', 'home', 1),
+    matchUpStatus: BYE,
+    winnerMatchUpId: entry.matchUpId,
+    sides: [
+      { sideNumber: 1, drawPosition: 1, bye: true },
+      { sideNumber: 2, drawPosition: 2 },
+    ],
+  };
+  const drawDefinition: DrawDefinition = { drawId: 'draw', structures: [] };
+  function waiting(change: Partial<HydratedMatchUp>) {
+    const view = { ...emptyView(), drawDefinition, inContextDrawMatchUps: [{ ...feeder, ...change }, entry] };
+    view.participants.requireForScoring = false;
+    return awaitedSides(view, entry.matchUpId);
+  }
+
+  expect(waiting({})).toStrictEqual([]);
+  expect(waiting({ structureId: 'away' })).toStrictEqual([1]);
+  expect(waiting({ winnerMatchUpId: undefined, loserMatchUpId: entry.matchUpId })).toStrictEqual([1]);
+  expect(waiting({ matchUpStatus: TO_BE_PLAYED })).toStrictEqual([1]);
+
+  // Two empty slots are not evidence that the same position arrived.
+  entry.drawPositions = [];
+  entry.drawPositions[1] = 3;
+  entry.sides[0] = { sideNumber: 1 };
+  expect(waiting({ sides: [{ sideNumber: 1, drawPosition: 1, bye: true }, { sideNumber: 2 }] })).toStrictEqual([1]);
+});
+
 it.each([WINNER, LOSER] as const)('only the position reserved by a %s link waits for another structure', (linkType) => {
   const from = {
     ...match('source', 'away', 1),
@@ -80,4 +116,34 @@ it.each([WINNER, LOSER] as const)('only the position reserved by a %s link waits
   const view = { ...emptyView(), ...draw };
   expect(eligiblePeer(view, true, entry, gate, { drawPosition: 1 })).toBeUndefined();
   expect(eligiblePeer(view, true, entry, gate, { drawPosition: 2 })).toStrictEqual({ kind: 'position' });
+
+  view.participants.requireForScoring = false;
+  gate.sides = [
+    { sideNumber: 1, drawPosition: 1 },
+    { sideNumber: 2, drawPosition: 2, bye: true },
+  ];
+  entry.sides = [
+    { sideNumber: 1, drawPosition: 1 },
+    { sideNumber: 2, drawPosition: 3, participantId: 'other' },
+  ];
+  entry.drawPositions = [1, 3];
+  expect(awaitedSides(view, entry.matchUpId)).toStrictEqual([1]);
+  gate.sides = [
+    { sideNumber: 1, drawPosition: 1, bye: true },
+    { sideNumber: 2, drawPosition: 2 },
+  ];
+  entry.sides = [
+    { sideNumber: 1, drawPosition: 2 },
+    { sideNumber: 2, drawPosition: 3, participantId: 'other' },
+  ];
+  entry.drawPositions = [2, 3];
+  expect(awaitedSides(view, entry.matchUpId)).toStrictEqual([]);
+  entry.drawPositions = [3];
+  expect(awaitedSides(view, entry.matchUpId)).toStrictEqual([1]);
+  entry.drawPositions = [2, 3];
+  gate.sides[1].qualifier = true;
+  expect(awaitedSides(view, entry.matchUpId)).toStrictEqual([1]);
+  delete gate.sides[1].qualifier;
+  view.participants.requireForScoring = true;
+  expect(awaitedSides(view, entry.matchUpId)).toStrictEqual([1]);
 });
