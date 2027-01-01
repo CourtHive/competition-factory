@@ -2077,7 +2077,7 @@ export function buildOutcomeView(
       matchUpId: matchUpTieId || request.matchUpId,
       // A correction can withdraw its winner privately before putting the
       // same winner back. Only the submitted change can displace them.
-      winnerBySelection:
+      advancesBySelection:
         submitted &&
         !matchUpTieId &&
         !!matchUp.winningSide &&
