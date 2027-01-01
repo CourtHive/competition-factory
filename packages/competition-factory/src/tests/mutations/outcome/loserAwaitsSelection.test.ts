@@ -4,12 +4,16 @@ import {
   drawId,
   enter,
   generate,
+  generateTeams,
+  lines,
+  win,
   loserGoesTo,
   loserOf,
   played,
   players,
   standing,
 } from './ruleExamples/standingDraw';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -23,6 +27,7 @@ import { setClock } from '@Tools/clock';
 
 // constants
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
+import { DEFAULTED, DOUBLE_WALKOVER, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { ADAPTIVE } from '@Constants/drawDefinitionConstants';
 
 afterEach(() => {
@@ -53,10 +58,21 @@ function choose(keep: boolean) {
 }
 
 const initial = played(1, '6-1 6-2');
+function submit(matchUpId: string, outcome: object, copies: number) {
+  const prepared = structuredClone(storedRecord());
+  const copy = vi.spyOn(recording, 'recordWholeCall').mockClear();
+  const oldWrite = vi.spyOn(writer, 'setMatchUpState').mockClear();
+  const call = playCall({ prepared, params: { drawId, matchUpId, outcome } });
+  expect(call.arrayStack).toBe(true);
+  expect.soft(copy).toHaveBeenCalledTimes(copies);
+  expect.soft(oldWrite).toHaveBeenCalledTimes(copies);
+  assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+  return call;
+}
+
 const corrections = [
   ['clear', clear, { success: true, connectedStructures: undefined }],
   ['correct the score', played(1), { success: true, context: {} }],
-  ['change the winner', played(2), { success: true, context: {} }],
 ] as const;
 
 for (const eventType of [SINGLES, DOUBLES]) {
@@ -78,14 +94,8 @@ for (const eventType of [SINGLES, DOUBLES]) {
     const { matchUpId } = first();
     expect(players(receiver).filter(Boolean)).toHaveLength(0);
     const waiting = structuredClone(stored(receiver().matchUpId));
-    const copy = vi.spyOn(recording, 'recordWholeCall');
-    const oldWrite = vi.spyOn(writer, 'setMatchUpState');
-    const { result, arrayStack, notices } = playCall({
-      prepared: structuredClone(storedRecord()),
-      params: { drawId, matchUpId, outcome },
-    });
+    const { result, notices } = submit(matchUpId, outcome, 0);
     expect(result).toStrictEqual(reply);
-    expect(arrayStack).toBe(true);
     expect(notices.map((notice) => notice.split(' ')[0])).toStrictEqual([
       'modifyDrawDefinition',
       'modifyMatchUp',
@@ -95,11 +105,9 @@ for (const eventType of [SINGLES, DOUBLES]) {
     expect(stored(receiver().matchUpId)).toStrictEqual(waiting);
     expect(standing()).toStrictEqual(expected);
     expect(snapshot().record).toStrictEqual(fresh);
-    expect(copy).not.toHaveBeenCalled();
-    expect(oldWrite).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])(`${eventType} seats the first loser only at advancement (selected %s)`, (keep) => {
+  it.each([true, false])(`${eventType} clears a result after advancement (selected %s)`, (keep) => {
     open(eventType);
     enter(first, initial);
     const loser = defined(loserOf(first));
@@ -110,9 +118,81 @@ for (const eventType of [SINGLES, DOUBLES]) {
     choose(keep);
     expect(players(keep ? next : receiver)).toContain(loser);
     expect(players(keep ? receiver : next)).not.toContain(loser);
-    if (!keep) {
-      enter(first, clear);
-      expect(players(receiver)).not.toContain(loser);
-    }
+
+    // When the loser went on with the winners, another player holds the
+    // linked seat. The ordinary pre-selection clear cannot take it back.
+    const { matchUpId } = first();
+    const occupied = players(receiver);
+    const { result } = submit(matchUpId, clear, keep ? 1 : 0);
+    expect(result).toStrictEqual({ success: true, connectedStructures: undefined });
+    expect(stored(matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(stored(matchUpId)).not.toHaveProperty('winningSide');
+    if (keep) expect(players(receiver)).toStrictEqual(occupied);
+    else expect(players(receiver)).not.toContain(loser);
   });
 }
+
+function waitingBesideBye() {
+  setClock(now);
+  generate({ drawType: ADAPTIVE, drawSize: 6, eventType: SINGLES });
+  enter(first, { matchUpStatus: DOUBLE_WALKOVER });
+  return at('East', 1, 2);
+}
+
+it.each([WALKOVER, DEFAULTED, RETIRED])(
+  'the same winner by %s before selection has no blank score',
+  (matchUpStatus) => {
+    const outcome = { matchUpStatus, winningSide: 1, score: { scoreStringSide1: '', scoreStringSide2: '' } };
+    const fresh = waitingBesideBye();
+    enter(fresh, outcome);
+    expect(stored(fresh.matchUpId)).not.toHaveProperty('score');
+    const expected = snapshot().record;
+    const positions = standing();
+
+    const target = waitingBesideBye();
+    enter(target, initial);
+    expect(stored(target.matchUpId).score).toStrictEqual(initial.score);
+    const { result, notices } = submit(target.matchUpId, outcome, 0);
+    expect(result).toStrictEqual({ success: true, context: {} });
+    expect(stored(target.matchUpId)).not.toHaveProperty('score');
+    expect(stored(target.matchUpId)).toMatchObject({ matchUpStatus, winningSide: 1 });
+    expect(notices.map((item) => item.split(' ')[0])).toStrictEqual([
+      'modifyDrawDefinition',
+      'modifyMatchUp',
+      'updateInContextMatchUp',
+    ]);
+    expect(standing()).toStrictEqual(positions);
+    expect(snapshot().record).toStrictEqual(expected);
+  },
+);
+
+it('repeating only the winner before selection keeps the score', () => {
+  open(SINGLES);
+  enter(first, initial);
+  const before = snapshot().record;
+  const { result } = submit(first().matchUpId, { winningSide: 1 }, 0);
+  expect(result).toStrictEqual({ success: true, context: {} });
+  expect(snapshot().record).toStrictEqual(before);
+});
+
+it('the private clear of a changed winner beside a bye has to wait for the whole replacement', () => {
+  const fresh = waitingBesideBye();
+  enter(fresh, played(2));
+  const expected = standing();
+  const target = waitingBesideBye();
+  enter(target, initial);
+  const { result } = submit(target.matchUpId, played(2), 1);
+  expect(result).toStrictEqual({ success: true, context: {} });
+  expect(standing()).toStrictEqual(expected);
+});
+
+it('a team clear before selection must also clear its lines', () => {
+  setClock(now);
+  generateTeams({ drawType: ADAPTIVE, drawSize: 6 });
+  const expected = standing();
+  win(first, 1);
+  const { result } = submit(first().matchUpId, clear, 1);
+  expect(result).toStrictEqual({ success: true, connectedStructures: undefined });
+  for (const line of lines(first)) expect(stored(line.matchUpId)).not.toHaveProperty('winningSide');
+  expect(standing()).toStrictEqual(expected);
+});
