@@ -190,12 +190,9 @@ for (const [drawSize, peer, receiver, other] of [
           expect(seat()).toMatchObject({ bye: true, byeFromPropagation: true });
           expect(stored(target.matchUpId).matchUpStatus).toBe(BYE);
         }
-        const result =
-          action === 'replace'
-            ? submit(source.matchUpId, won)
-            : previous
-              ? submit(source.matchUpId, { ...clear, matchUpStatus: TO_BE_PLAYED })
-              : undefined;
+        let result: ReturnType<typeof submit> | undefined;
+        if (action === 'replace') result = submit(source.matchUpId, won);
+        else if (previous) result = submit(source.matchUpId, { ...clear, matchUpStatus: TO_BE_PLAYED });
         if (result) expect(result.success).toBe(true);
         if (reverse) expect(second().success).toBe(true);
         expect.soft(seat()).toMatchObject({ bye: true, byeFromPropagation: true });

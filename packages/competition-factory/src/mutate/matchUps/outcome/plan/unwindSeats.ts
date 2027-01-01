@@ -916,20 +916,61 @@ function pendingCarrier(singleClear: boolean, placedBye: true | 'returningCarrie
   return placedBye === 'returningCarrier' ? placedBye : undefined;
 }
 
-function unwoundSeatProgram(
+function withdrawBesideBye(
   view: OutcomeView,
   loserSeat: WinnerLoserSeat,
-  placedBye: boolean | 'returningCarrier',
-  withdrawn: Set<string> = new Set(),
-  released: Set<number> = new Set(),
-  cascaded = false,
+  byeMatchUp: HydratedMatchUp,
+  withdraw: OutcomeOp,
+  withdrawn: Set<string>,
+  released: Set<number>,
+  singleClear: boolean,
+  linkedClear: boolean,
   relay?: UnwindRelay,
-  clearing = false,
-  clearOnly = false,
 ): OutcomeOp[] | undefined {
-  const { structureId, drawPosition, matchUpId, seat } = loserSeat;
+  // The standing BYE advances the freed seat. At the end of the path there is only the seat to release.
+  if (
+    linkedClear &&
+    !byeMatchUp.winnerMatchUpId &&
+    !byeMatchUp.loserMatchUpId &&
+    !Object.keys(byeMatchUp.sideExitProvenance ?? {}).length &&
+    !byeMatchUp.winningSide &&
+    scoreless(byeMatchUp) &&
+    !holdsReasons(byeMatchUp)
+  )
+    return [withdraw];
+  const ops =
+    doubleByeSeatOps(view, loserSeat, byeMatchUp, withdraw, linkedClear) ??
+    relayedDoubleByeSeatOps(
+      view,
+      loserSeat,
+      byeMatchUp,
+      withdraw,
+      withdrawn,
+      singleClear,
+      linkedClear,
+      relay?.advances,
+    );
+  const next = indexed(view, byeMatchUp.winnerMatchUpId);
+  // Only a match that reopens gives up the BYE on its own loser link.
+  if (
+    !ops ||
+    !next?.loserMatchUpId ||
+    !ops.some((op) => op.op === 'clearMatchUpBye' && op.matchUpId === next.matchUpId)
+  )
+    return ops;
+  if (!linkedClear || loserSeat.advancedLoser?.matchUpId !== next.loserMatchUpId) return undefined;
+  const cascade = cascadedSeatOps(view, loserSeat.advancedLoser, withdrawn, released, linkedClear);
+  return cascade && [...ops, ...cascade];
+}
+
+function withdrawByeOp(
+  view: OutcomeView,
+  loserSeat: WinnerLoserSeat,
+  cascaded: boolean,
+): Extract<OutcomeOp, { op: 'withdrawBye' }> {
+  const { structureId, drawPosition } = loserSeat;
   // a BYE the round-1 loser cascade takes back: v1 announces no assignments for it (`drawPositionRemovals`)
-  const withdraw: OutcomeOp = {
+  return {
     op: 'withdrawBye',
     structureId,
     drawPosition,
@@ -944,6 +985,21 @@ function unwoundSeatProgram(
       .map(({ matchUpId }) => matchUpId),
     ...(cascaded ? { announcesAssignments: false as const } : {}),
   };
+}
+
+function unwoundSeatProgram(
+  view: OutcomeView,
+  loserSeat: WinnerLoserSeat,
+  placedBye: boolean | 'returningCarrier',
+  withdrawn: Set<string> = new Set(),
+  released: Set<number> = new Set(),
+  cascaded = false,
+  relay?: UnwindRelay,
+  clearing = false,
+  clearOnly = false,
+): OutcomeOp[] | undefined {
+  const { drawPosition, matchUpId, seat } = loserSeat;
+  const withdraw = withdrawByeOp(view, loserSeat, cascaded);
   // a BYE this double exit placed went in behind a FIRST_MATCHUP link too (`advanceByeToLoserMatchUp` asks no condition),
   // and comes out the same way; a seat further on behind one may hold a standing reservation, not this double
   // exit's to take back: v1's
@@ -975,42 +1031,18 @@ function unwoundSeatProgram(
     !view.targets.winnerMatchUpId &&
     (cascaded || view.targets.loserMatchUpId === matchUpId);
   if (byeMatchUp.matchUpStatus !== BYE) return undefined;
-  if (seat.opponentBye) {
-    // The standing BYE advances the freed seat. At the end of the path there is only the seat to release.
-    if (
-      linkedClear &&
-      !byeMatchUp.winnerMatchUpId &&
-      !byeMatchUp.loserMatchUpId &&
-      !Object.keys(byeMatchUp.sideExitProvenance ?? {}).length &&
-      !byeMatchUp.winningSide &&
-      scoreless(byeMatchUp) &&
-      !holdsReasons(byeMatchUp)
-    )
-      return [withdraw];
-    const ops =
-      doubleByeSeatOps(view, loserSeat, byeMatchUp, withdraw, linkedClear) ??
-      relayedDoubleByeSeatOps(
-        view,
-        loserSeat,
-        byeMatchUp,
-        withdraw,
-        withdrawn,
-        singleClear,
-        linkedClear,
-        relay?.advances,
-      );
-    const next = indexed(view, byeMatchUp.winnerMatchUpId);
-    // Only a match that reopens gives up the BYE on its own loser link.
-    if (
-      !ops ||
-      !next?.loserMatchUpId ||
-      !ops.some((op) => op.op === 'clearMatchUpBye' && op.matchUpId === next.matchUpId)
-    )
-      return ops;
-    if (!linkedClear || loserSeat.advancedLoser?.matchUpId !== next.loserMatchUpId) return undefined;
-    const cascade = cascadedSeatOps(view, loserSeat.advancedLoser, withdrawn, released, linkedClear);
-    return cascade && [...ops, ...cascade];
-  }
+  if (seat.opponentBye)
+    return withdrawBesideBye(
+      view,
+      loserSeat,
+      byeMatchUp,
+      withdraw,
+      withdrawn,
+      released,
+      singleClear,
+      linkedClear,
+      relay,
+    );
   // the BYE matchUp links its own loser on: to be played again, it takes back the BYE it had sent to that seat
   // (`handleLoserMatchUpRemoval`): planned at a first-round seat holding a propagated BYE behind no condition
   const cascade = byeMatchUp.loserMatchUpId

@@ -754,6 +754,18 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
     state.deferredByes.push({ match: receiver, position });
     return true;
   }
+  return settleLinkedLoss(state, match, receiver, position, seat, carries);
+}
+
+function settleLinkedLoss(
+  state: Withdrawal,
+  match: HydratedMatchUp,
+  receiver: HydratedMatchUp,
+  position: number,
+  seat: NonNullable<ReturnType<typeof claimAssignment>>,
+  carries: boolean,
+): boolean {
+  const { draw, linkedRepeat } = state;
   if (!carries && (!seat.participantId || (state.crossed && otherLossStands(draw, match, receiver, position))))
     return true;
   if (!linkedRepeat || receiver.structureId === match.structureId) return false;

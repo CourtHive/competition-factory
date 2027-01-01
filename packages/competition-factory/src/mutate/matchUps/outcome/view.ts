@@ -1941,6 +1941,15 @@ function positionRequirement(submitted: boolean, check: Parameters<typeof positi
   return submitted && !positionsReadyForResult(check) ? { positionsIncomplete: true } : undefined;
 }
 
+function submittedScoreWinner(request: OutcomeRequest, incomingFormat?: string) {
+  return request.score && incomingFormat
+    ? analyzeMatchUp({
+        matchUp: { score: request.score, matchUpFormat: incomingFormat },
+        matchUpFormat: incomingFormat,
+      }).calculatedWinningSide
+    : undefined;
+}
+
 export function buildOutcomeView(
   args: BuildViewArgs,
   { submitted = false, keepCalledOffLines = false } = {},
@@ -2024,13 +2033,7 @@ export function buildOutcomeView(
     matchUp.matchUpStatus === COMPLETED &&
     !!matchUp.winningSide &&
     !!analyzeMatchUp({ matchUp, matchUpFormat: storedFormat }).validMatchUpOutcome;
-  const impliedWinningSide =
-    request.score && incomingFormat
-      ? analyzeMatchUp({
-          matchUp: { score: request.score, matchUpFormat: incomingFormat },
-          matchUpFormat: incomingFormat,
-        }).calculatedWinningSide
-      : undefined;
+  const impliedWinningSide = submittedScoreWinner(request, incomingFormat);
 
   // a malformed round link, the matchUp's own or downstream, is an error in v1: § 2 row 21
   const appliedPolicies =
