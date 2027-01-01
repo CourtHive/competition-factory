@@ -1809,19 +1809,17 @@ function tallyGroup({
   const matchUps = ordered.map((candidate) => {
     const entry = byId.get(candidate.matchUpId);
     if (!team || !entry || entry.tieFormat?.scoreSource === TieScoreSourceEnum.REPORTED) return entry;
-    // A group hydration may omit the format inherited from its draw or event.
+    // The group holds the positions. Its matches inherit the format
+    // through the container, just as they do when queried in context.
     const { tieFormat } = resolveTieFormat({
       matchUp: candidate,
-      structure: selected,
+      structure,
       drawDefinition,
       event: args.event,
     });
-    // Even on a line call, a manual games tally elsewhere in the group
-    // needs its inherited format to count the team score instead of the lines.
-    const scoredTeam = args.request.matchUpStatus === NOT_PLAYED && args.request.score;
-    return tieFormat?.scoreSource === TieScoreSourceEnum.REPORTED || (scoredTeam && tieFormat)
-      ? { ...entry, tieFormat }
-      : entry;
+    // A hand-scored team match needs its format to count games, even
+    // when a line on a different match triggered the group tally.
+    return tieFormat ? { ...entry, tieFormat } : entry;
   });
   if (matchUps.some((candidate) => !candidate)) return undefined;
   const inputs = (matchUps as HydratedMatchUp[]).filter((candidate) => !team || candidate.matchUpType === TEAM);

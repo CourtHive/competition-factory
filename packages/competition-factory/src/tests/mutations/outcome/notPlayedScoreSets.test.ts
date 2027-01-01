@@ -285,6 +285,15 @@ it('announces the group tally after a direct team correction discards the games'
   for (const m of matches()) expect(engine.disableTieAutoCalc({ drawId, matchUpId: m.matchUpId }).success).toBe(true);
   const dual = defined(matches().find((m) => m.roundNumber === 1));
   enter(defined(lines(dual)[0]), played(1, '6-1 6-2'));
+  enter(dual, {
+    matchUpStatus: COMPLETED,
+    winningSide: 1,
+    score: {
+      sets: [{ setNumber: 1, side1Score: 12, side2Score: 3, winningSide: 1 }],
+      scoreStringSide1: '12-3',
+      scoreStringSide2: '3-12',
+    },
+  });
   const games = () => {
     const group = defined(structuresOf(defined(draw().structures)[0]))[0];
     return defined(positionAssignmentsOf(group))
