@@ -175,3 +175,28 @@ it('returns the same team tally on a repeated double walkover under a team walko
   expect.soft(call.notices).toStrictEqual(plain.notices);
   expect(snapshot().record).toStrictEqual(before);
 });
+
+it('keeps a repeated double walkover unscored when both scoring flags accompany it', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  generateTeams({ drawSize: 4, tieFormat: threeSingles });
+  const dual = at('Main', 1);
+  enter(dual, { matchUpStatus: COMPLETED, winningSide: 1 }, { disableAutoCalc: true });
+  const [line] = lines(dual);
+  const outcome = { matchUpStatus: DOUBLE_WALKOVER };
+  enter(line, outcome);
+  const before = snapshot();
+  const prepared = structuredClone(storedRecord());
+  const params = {
+    drawId,
+    matchUpId: line.matchUpId,
+    outcome: { ...outcome, score: partial.score },
+    enableAutoCalc: true,
+    disableAutoCalc: false,
+  };
+  const call = playCall({ prepared, params });
+  expect(call.result).toStrictEqual({ success: true });
+  expect.soft(call.notices).toStrictEqual([]);
+  expect.soft(stored(line.matchUpId)).not.toHaveProperty('score');
+  expect.soft(snapshot()).toStrictEqual(before);
+  expect(call.v1Writes).toBe(0);
+});
