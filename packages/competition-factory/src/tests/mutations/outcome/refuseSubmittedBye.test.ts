@@ -1,4 +1,15 @@
-import { at, clear, drawId, enter, generate, lines, matches, played, standing } from './ruleExamples/standingDraw';
+import {
+  at,
+  clear,
+  drawId,
+  enter,
+  generate,
+  generateTeams,
+  lines,
+  matches,
+  played,
+  standing,
+} from './ruleExamples/standingDraw';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -18,10 +29,11 @@ import {
   INVALID_MATCHUP_STATUS,
   INVALID_MATCHUP_STATUS_BYE,
   MISSING_ASSIGNMENTS,
+  RESULTS_DOWNSTREAM,
 } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
-import { FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
-import { BYE } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
+import { BYE, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
@@ -58,6 +70,38 @@ function expectRefused(matchUpId: string, outcome: object, answer: object) {
   expect.soft(call.notices.length).toBe(0);
   expect.soft(isDeepStrictEqual(storedRecord(), prepared)).toBe(true);
 }
+
+it.each(['first exit', 'second exit', 'derived line', 'open receiver', 'automatic tally'])(
+  'checks whether a played line holds the team before refusing a submitted BYE (%s)',
+  (target) => {
+    setClock('2026-10-25T00:01:00.000Z');
+    generateTeams({ drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 6 });
+    enter(at('Main', 1, 2), { matchUpStatus: DEFAULTED, winningSide: 1 });
+    enter(at('Main', 1, 3), { matchUpStatus: DOUBLE_WALKOVER });
+    enter(at('Main', 2), { matchUpStatus: DOUBLE_DEFAULT });
+    const { matchUpId: blockingMatchUpId } = at('Main', 4);
+    if (target !== 'automatic tally') {
+      expect(engine.disableTieAutoCalc({ drawId, matchUpId: blockingMatchUpId }).success).toBe(true);
+    }
+    if (target !== 'open receiver') enter(lines(at('Main', 4))[0], played(1));
+
+    const derived = lines(at('Backdraw', 4))[0];
+    expect(derived.matchUpStatus).toBe(BYE);
+    // Nothing was played, or the team match itself has a tally and
+    // would keep both teams. Only the submitted status is refused.
+    if (target === 'open receiver' || target === 'automatic tally') {
+      expectRefused(derived.matchUpId, bye, refusal);
+      return;
+    }
+    const source = target === 'first exit' ? at('Main', 1, 3) : at('Main', 2);
+    const line = target === 'derived line';
+    const points = { ...bye, score: { sets: entered.score.sets } };
+    expectRefused(line ? derived.matchUpId : source.matchUpId, line ? bye : points, {
+      error: RESULTS_DOWNSTREAM,
+      context: { blockingMatchUpId },
+    });
+  },
+);
 
 it.each([SINGLES, DOUBLES, TEAM])('%s cannot submit a BYE with points', (eventType) => {
   open(eventType);

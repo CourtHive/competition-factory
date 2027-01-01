@@ -1,4 +1,4 @@
-import { onlyUnassignedCallOffs } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import { heldByPlayedLine, onlyUnassignedCallOffs } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { findOwed } from '@Mutate/matchUps/matchUpStatus/forwardWork';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { enteredFrom, enteredWhereCarried } from './plan/heldByEnteredResult';
@@ -320,7 +320,28 @@ function unresolvedFeed(args: BuildViewArgs, view: OutcomeView, route: Route | u
       };
     }
   }
-  if (view.line) return;
+  if (view.line) {
+    // Reopening a BYE on a line would withdraw its team from an open
+    // linked match. Keep the refusal the played line there gave on
+    // that withdrawal, without first making it on a copy.
+    if (
+      request.matchUpStatus === BYE &&
+      !request.flags.propagatingExit &&
+      view.line.dualMatchUpStatus === BYE &&
+      !view.line.autoCalcDisabled &&
+      view.line.projectedStatus === TO_BE_PLAYED &&
+      targets.winnerLink &&
+      winner.matchUpStatus === TO_BE_PLAYED &&
+      heldByPlayedLine(winner) &&
+      !onlyUnassignedCallOffs(winner)
+    ) {
+      const dual = indexed(view, view.line.dualMatchUpId);
+      const sent = dual?.sides?.find((side) => side.participantId)?.participantId;
+      if (sent && winner.sides?.some((side) => side.participantId === sent))
+        return toResult(heldTeams(request, view, winner.matchUpId), args);
+    }
+    return;
+  }
   if (
     route === 'noop' &&
     isDoubleExit(existing.matchUpStatus) &&
@@ -892,10 +913,11 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
   if (fields?.failure) return { refused: fields.failure };
   const bye = refuseSubmittedBye(submitted);
-  if (bye) return { refused: toResult(lineRefusal(submitted, view) ?? bye, args) };
-  // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
-  const decision = replacement ?? planCall(args, view);
+  // Keep a refusal the plan already gives. A submitted BYE cannot
+  // reach the recorder, even when the plan declines the call.
+  const decision = replacement ?? planCall(bye ? { ...args, writeOnCopy: undefined } : args, view);
   if (decision.refused) return { refused: decision.refused };
+  if (bye) return { refused: toResult(bye, args) };
   const { outcome, phases, route, refusedOnCopy } = decision;
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
   if (refusedOnCopy) return { refusedOnCopy };

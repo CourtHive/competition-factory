@@ -145,6 +145,8 @@ it('keeps the occupied team advanced when a caller submits the structural BYE', 
         ? engine.setMatchUpStatus(params)
         : engine.executionQueue([{ method: 'setMatchUpStatus', params }], route === 'queue-on');
     expect(result.error?.code, route).toBe('ERR_INVALID_MATCHUP_STATUS');
+    expect(result.context, route).toStrictEqual({ matchUpStatus: 'BYE' });
+    expect(result, route).not.toHaveProperty('info');
     expect(getTournamentRecords(), route).toStrictEqual(before);
     expect(structure().matchUps!.find((m) => m.matchUpId === bye.matchUpId)?.winningSide).toBeUndefined();
     expect(structure().matchUps!.find((m) => m.roundNumber === 2)?.drawPositions).toEqual([occupied]);
