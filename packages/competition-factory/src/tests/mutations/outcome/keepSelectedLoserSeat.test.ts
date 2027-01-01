@@ -42,7 +42,7 @@ const original = played(1, '6-1 6-2');
 const corrected = played(1, '6-3 6-1');
 const closer = played(1, '6-4 6-3');
 
-it.each([SINGLES, DOUBLES])('%s keeps the score and winner notice without a loser selection', (eventType) => {
+it.each([SINGLES, DOUBLES])('%s clears the score without a loser selection', (eventType) => {
   generate(
     { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, automated: false, eventType },
     { scoring: { requireParticipantsForScoring: false } },
@@ -69,9 +69,11 @@ it.each([SINGLES, DOUBLES])('%s keeps the score and winner notice without a lose
   // The winner advances on the first call. Changing how they won leaves them in place.
   expect(change(original)).toStrictEqual([matchUpId, nextId]);
   expect(stored(matchUpId).score?.scoreStringSide1).toBe('6-1 6-2');
+  expect(stored(nextId).drawPositions).toStrictEqual([1]);
   expect(change(walkover)).toStrictEqual([matchUpId]);
   expect(stored(matchUpId).matchUpStatus).toBe(WALKOVER);
-  expect(stored(matchUpId).score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
+  expect(stored(matchUpId)).not.toHaveProperty('score');
+  expect(stored(nextId).drawPositions).toStrictEqual([1]);
 });
 
 function prepare(eventType: string, position: number, selection: number, score: object) {

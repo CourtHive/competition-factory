@@ -1,6 +1,7 @@
 import { feederReceiptKey, recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
+import { earnedWhenOpen } from './placementClaims';
 import { noScoreSubmitted, omitExitScore } from '../noScoreSubmitted';
 import { bareResultRequest, CLEAR_SCORE, indexed } from './planShared';
 
@@ -35,6 +36,9 @@ export function waitsForOtherLoser(view: PlanArgs['view'], request: PlanArgs['re
   const match = indexed(view, request.matchUpId);
   const empty = match?.sides?.find((s) => s.sideNumber === request.winningSide);
   const player = match?.sides?.find((s) => s.sideNumber !== request.winningSide)?.participantId;
+  // A local winner already reached this match. An unnamed player
+  // cannot cross the next link, but is not waiting for a loser here.
+  if (view.targets.winnerLink && earnedWhenOpen(view, match, empty?.drawPosition)) return false;
   return (
     !!player &&
     !!empty &&

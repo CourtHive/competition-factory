@@ -54,11 +54,12 @@ import { replacementAfterExit } from './plan/replacedExit';
 import { firstLossAfterSwap, openSwap, swappedFeed } from './plan/swappedFeed';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { plansSourceReceipt } from './plan/sourceReceipt';
+import { unnamedLoserBye } from './plan/firstMatchBye';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { clearedMeeting } from './plan/clearedMeeting';
 import { pairedCarriers } from './plan/pairedCarriers';
-import { holdsPosition } from './plan/placementClaims';
+import { earnedWhenOpen, holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
 import {
   dissolvedConvergence,
@@ -159,6 +160,7 @@ import {
   swapReason,
 } from './plan/directionReasons';
 import {
+  clearedLoserByes,
   deciderSettleOps,
   refreshedArrivalOps,
   refreshWinnerReceipts,
@@ -4034,7 +4036,13 @@ function enterReplacement(next: PlanArgs) {
   const waiting = indexed(next.view, next.view.targets.winnerMatchUpId)?.sideExitProvenance;
   const settled = waiting && Object.keys(waiting).length ? enteredArrivals(next) : undefined;
   if (settled?.ops) return settled;
-  return enteredPlan(next);
+  const entered = enteredPlan(next);
+  // With an unnamed side there is no pair of entrants to project together.
+  // The surviving exit still supplies a BYE on its own loser link.
+  const before = next.corrected;
+  if (!entered.ops || !waiting || !before || !isDoubleExit(before.existing.matchUpStatus)) return entered;
+  const byes = clearedLoserByes(next, before);
+  return byes?.length ? { ...entered, ops: [...entered.ops, ...byes] } : entered;
 }
 
 // Withdraw both placements before replacing the decision. An independent result still blocks it.
@@ -4576,7 +4584,8 @@ function routedProducedOps(args: PlanArgs, drawDefinition: DrawDefinition, prefi
 function keptOutByeOps(args: PlanArgs, seatProgram: OutcomeOp[], loser?: DirectionPlan['loser']): OutcomeOp[] {
   const { view } = args;
   const { loserMatchUpId } = view.targets;
-  const keptOut = loser?.bye && !loser.arrives && !view.targets.loserTargetSeat?.bye ? loser.bye : undefined;
+  const reserved = !loser && args.route === 'winner' ? unnamedLoserBye(view, args.write?.winningSide) : undefined;
+  const keptOut = loser?.bye && !loser.arrives && !view.targets.loserTargetSeat?.bye ? loser.bye : reserved;
   return (
     unwoundKeptOutOps(view, seatProgram, loser, loser?.bye ? unwoundView(args)?.view : undefined) ??
     (keptOut && loserMatchUpId ? keptOutSeatOps(view, { ...keptOut, matchUpId: loserMatchUpId }) : [])
@@ -4585,7 +4594,11 @@ function keptOutByeOps(args: PlanArgs, seatProgram: OutcomeOp[], loser?: Directi
 
 /** the kept-out BYE alone in its matchUp (`seatBye`), or sending on whoever stands opposite (`keptOutByeChain`) */
 function keptOutSeatOps(view: OutcomeView, seat: { structureId: string; drawPosition: number; matchUpId: string }) {
-  if (!view.targets.loserTargetSeat?.opponentHeld) return seatBye(seat);
+  if (!view.targets.loserTargetSeat?.opponentHeld) {
+    const match = indexed(view, seat.matchUpId);
+    const other = match?.drawPositions?.find((p) => p && p !== seat.drawPosition);
+    if (!earnedWhenOpen(view, match, other)) return seatBye(seat);
+  }
   const chain = keptOutByeChain(view, seat);
   if (!chain) return [];
   const ops = [...chain.assigns, ...chain.writes];
@@ -4719,6 +4732,13 @@ function ownResultOps(
     result.op === 'setMatchUpResult' &&
     propagatesSingleExit(request) &&
     (args.keepsLoserClaim ||
+      // The local winner can advance even when there is no loser to carry.
+      (args.route === 'winner' &&
+        args.direction?.winner &&
+        !args.direction.loser &&
+        !!view.targets.loserMatchUpId &&
+        !view.targets.winnerLink &&
+        !view.targets.sideParticipantIds[write.winningSide === 1 ? 2 : 1]) ||
       heldLoserByeClaims(args) ||
       awardeePlayedOn(args) ||
       relabelKeepsReservation(args) ||

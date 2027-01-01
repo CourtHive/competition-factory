@@ -74,6 +74,47 @@ export function claimEdges(draw: ClaimDraw, matchUp: HydratedMatchUp) {
   return positionTargets({ ...draw, matchUpId: matchUp.matchUpId, inContextMatchUp: matchUp, asReferences: true });
 }
 
+// A position a winner brought from the same structure belongs to that
+// side even while its participant is missing. A vacant link seat does not.
+export function earnedPosition(draw: ClaimDraw, match: HydratedMatchUp, position: number, feeder?: HydratedMatchUp) {
+  const feeders = feeder ? [feeder] : draw.inContextDrawMatchUps;
+  return feeders.some(
+    (from) =>
+      !from.collectionId &&
+      from.structureId === match.structureId &&
+      !!from.winningSide &&
+      from.sides?.some((side) => side.sideNumber === from.winningSide && side.drawPosition === position) &&
+      (from.winnerMatchUpId ?? claimEdges(draw, from).targetMatchUps?.winnerMatchUp?.matchUpId) === match.matchUpId,
+  );
+}
+
+export function earnedWhenOpen(view: OutcomeView, match?: HydratedMatchUp, position?: number) {
+  const { drawDefinition, inContextDrawMatchUps } = view;
+  return !!(
+    match &&
+    position &&
+    !view.participants.requireForScoring &&
+    drawDefinition &&
+    inContextDrawMatchUps &&
+    earnedPosition({ drawDefinition, inContextDrawMatchUps }, match, position)
+  );
+}
+
+// A numbered position can lose without a name. A double exit supplies
+// no loser, even if the receiving structure has a number ready for one.
+export function unnamedLocalLoser({ existing, targets, drawDefinition, inContextDrawMatchUps }: OutcomeView) {
+  const side = existing.winningSide;
+  const position = side && targets.sideDrawPositions[side === 1 ? 2 : 1];
+  if (!position || targets.winnerLink || !drawDefinition || !inContextDrawMatchUps) return false;
+  return !inContextDrawMatchUps.some((from) => {
+    if (from.collectionId || !from.loserMatchUpId || !isDoubleExit(from.matchUpStatus)) return false;
+    const edges = claimEdges({ drawDefinition, inContextDrawMatchUps }, from).targetMatchUps;
+    return (
+      edges?.loserMatchUp?.structureId === targets.source.structureId && edges?.loserTargetDrawPosition === position
+    );
+  });
+}
+
 // A manually closed seat no longer receives its link. The stored
 // edge still names the match, so prove which assignment disabled it.
 export function closedLoss(draw: ClaimDraw, feeder: HydratedMatchUp) {
@@ -407,6 +448,7 @@ export function resolveReceiver(left: Claim, right: Claim, stored: Stored, polic
 }
 
 export type Feed = {
+  earnedOpponent?: number;
   provisional?: boolean;
   feeder: HydratedMatchUp;
   match: HydratedMatchUp;
@@ -590,6 +632,7 @@ function heldBehindBye(draw: ClaimDraw, feed: Feed, position: number) {
 function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number, pendingBye?: boolean): Claim | undefined {
   const { match } = feed;
   const peer = occupant(draw, match, other);
+  if (other && other === feed.earnedOpponent && peer.kind === 'open') return { kind: 'position' };
   const status = match.matchUpStatus;
   if (status === BYE && other && peer.kind === 'bye' && heldBehindBye(draw, feed, other)) return peer;
   // A losing player can be waiting on a carried exit while the match
@@ -789,7 +832,7 @@ export function crossStructurePosition(
   match: HydratedMatchUp,
   next: HydratedMatchUp,
   participantId: string,
-  { requirePriorMatch = false }: { requirePriorMatch?: boolean } = {},
+  { requirePriorMatch = false, allowEarned = false }: { requirePriorMatch?: boolean; allowEarned?: boolean } = {},
 ) {
   const source = findStructure({ drawDefinition: draw.drawDefinition, structureId: match.structureId }).structure;
   const seats = getPositionAssignments({
@@ -804,7 +847,14 @@ export function crossStructurePosition(
     !own[0]?.drawPosition ||
     own.length !== 1 ||
     next.drawPositions?.some((p) =>
-      seats.some((a) => a.drawPosition === p && !a.participantId && !a.bye && !a.qualifier),
+      seats.some(
+        (a) =>
+          a.drawPosition === p &&
+          !a.participantId &&
+          !a.bye &&
+          !a.qualifier &&
+          !(allowEarned && earnedPosition(draw, next, a.drawPosition)),
+      ),
     ) ||
     source?.seedAssignments?.some((a) => a.participantId === participantId)
   )

@@ -269,7 +269,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s advances a numbered place before ass
     expect(stored(receiver).drawPositions).toStrictEqual([4]);
     expect(reading()).toStrictEqual(empty);
   });
-  it('takes the old winner back when the other side has no position to send', () => {
+  it('replaces the old winner with the other position beside a loser link', () => {
     function start() {
       setSubscriptions({ subscriptions: {} });
       setClock('2026-10-25T00:01:00.000Z');
@@ -302,7 +302,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s advances a numbered place before ass
     score(2);
     expect(stored(receiver).drawPositions).toStrictEqual([3]);
     score(1);
-    expect(stored(receiver).drawPositions).not.toContain(3);
+    expect(stored(receiver).drawPositions).toStrictEqual([1]);
     expect(reading()).toStrictEqual(fresh);
   });
 
@@ -397,8 +397,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s advances a numbered place before ass
         const fresh = play(false);
         const corrected = play(true);
         expect(corrected.linked).toStrictEqual(fresh.linked);
-        // With nobody assigned, the winner beside the loser link still waits in the main draw.
-        if (assigned.length) expect(corrected.main).toStrictEqual(fresh.main);
+        expect(corrected.main).toStrictEqual(fresh.main);
       },
     );
   });
@@ -510,7 +509,7 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP, DOUBLE_ELIMI
   },
 );
 
-it('keeps the pending walkover at its source when the loser feeds another match', () => {
+it('advances the walkover winner even when the named loser feeds another match', () => {
   generate(
     { drawType: FIRST_MATCH_LOSER_CONSOLATION, automated: false },
     { scoring: { requireParticipantsForScoring: false } },
@@ -528,6 +527,6 @@ it('keeps the pending walkover at its source when the loser feeds another match'
   expect(call.result.success).toBe(true);
   assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
   expect(stored(matchUpId)).toMatchObject(outcome);
-  expect(stored(receiver).drawPositions).toStrictEqual([]);
+  expect(stored(receiver).drawPositions).toStrictEqual([1]);
   expect(stored(loser)).toStrictEqual(before);
 });

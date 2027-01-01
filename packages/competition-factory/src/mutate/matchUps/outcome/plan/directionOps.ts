@@ -42,6 +42,7 @@ import {
   awaitsPlacement,
   claimEdges,
   crossStructurePosition,
+  earnedPosition,
   claimAssignment,
   exitOriginRelays,
   otherLossStands,
@@ -414,9 +415,14 @@ function pendingProducedArrivalOps(
     sourceSideNumber: side,
   });
   const provenance = plannedWinnerReceipt(view, built, entry, indexed(view, sourceMatchUpId), side);
-  // When the second award ends the path, record the winning feeder in
-  // the final just as when the opposite exit is entered last.
-  const final = onward?.award && !onward.beyond && !view.isTeam && indexed(view, onward.matchUpId);
+  // When a result advances only the local position beside an unused
+  // loser link, the final keeps the receipt of the standing exit alone.
+  const unusedLink =
+    view.targets.loserMatchUpId &&
+    write.winningSide &&
+    view.targets.sideParticipantIds[write.winningSide as 1 | 2] &&
+    !view.targets.sideParticipantIds[write.winningSide === 1 ? 2 : 1];
+  const final = onward?.award && !onward.beyond && !view.isTeam && !unusedLink && indexed(view, onward.matchUpId);
   const arrival = final && onward?.award ? pairedWinnerReceipt(view, final, entry, onward.award.side) : undefined;
   return [
     {
@@ -1046,7 +1052,7 @@ function addPairedReceipt(
     return true;
   }
   if (feed.claim.kind !== 'exit' || feed.claim.participantId || feed.linked || feed.originId) return true;
-  if (peer.kind !== 'entrant' && peer.kind !== 'bye') return true;
+  if (peer.kind !== 'entrant' && peer.kind !== 'bye' && peer.kind !== 'position') return true;
   const pair = draw.inContextDrawMatchUps.filter(
     (m) => m.winnerMatchUpId === feed.match.matchUpId && m.matchUpId !== feed.feeder.matchUpId,
   );
@@ -2020,6 +2026,23 @@ function acceptsDoubleExit(view: OutcomeView, loser: HydratedMatchUp) {
   );
 }
 
+function bothPlayers(draw: ClaimDraw, view: OutcomeView, feeder: HydratedMatchUp) {
+  return player(draw, view, feeder, 1) && player(draw, view, feeder, 2);
+}
+
+function unnamedOpponent(draw: ClaimDraw, view: OutcomeView, feeder: HydratedMatchUp, target?: HydratedMatchUp) {
+  if (
+    view.participants.requireForScoring ||
+    !target ||
+    target.structureId !== feeder.structureId ||
+    target.matchUpStatus !== TO_BE_PLAYED
+  )
+    return undefined;
+  const other = target.sides?.find((side) => side.drawPosition && !side.participantId && !side.bye && !side.qualifier);
+  const position = other?.drawPosition;
+  return position && earnedPosition(draw, target, position) ? position : undefined;
+}
+
 export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined {
   const { view, request, drawDefinition, write } = args;
   const { existing, inContextDrawMatchUps } = view;
@@ -2055,16 +2078,17 @@ export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined 
   const feeder = indexed(view, request.matchUpId);
   // Both members of a pair share one draw position and one exit.
   if (!feeder || (feeder.matchUpType !== SINGLES && feeder.matchUpType !== DOUBLES && !view.isTeam)) return undefined;
-  if (!player(draw, view, feeder, 1) || !player(draw, view, feeder, 2)) return undefined;
   const edges = winnerClaimEdge(draw, feeder)?.targetMatchUps;
   if (!edges || edges.loserMatchUp?.matchUpId !== feeder.loserMatchUpId) return undefined;
+  const earnedOpponent = unnamedOpponent(draw, view, feeder, edges.winnerMatchUp);
+  if (!(earnedOpponent || bothPlayers(draw, view, feeder))) return undefined;
   const pending: Feed[] = [];
   const claim: Claim = { kind: 'exit', status: status === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER };
   // With no winner a double exit sends just its loser claim to a Decider.
   if (edges.winnerMatchUp && !feedsDecider(feeder)) {
     if (edges.winnerMatchUp.structureId !== feeder.structureId && view.drawType !== DOUBLE_ELIMINATION)
       return undefined;
-    pending.push({ feeder, match: edges.winnerMatchUp, claim, previous: status });
+    pending.push({ feeder, match: edges.winnerMatchUp, claim, previous: status, earnedOpponent });
   }
   if (
     edges.loserMatchUp &&

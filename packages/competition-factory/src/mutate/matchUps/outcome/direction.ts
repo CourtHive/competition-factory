@@ -49,7 +49,7 @@ export function planDirection(request: OutcomeRequest, view: OutcomeView, route:
     !participantId &&
     (view.participants.requireForScoring ||
       !sideDrawPosition(view, winningSide) ||
-      view.targets.loserMatchUpId ||
+      view.targets.winnerLink ||
       awaitedSides(view, request.matchUpId).includes(winningSide))
   )
     return settled;
