@@ -1772,9 +1772,9 @@ function tallyGroup({
       drawDefinition,
       event: args.event,
     });
-    // A manual games tally reads the team score, including a blank one,
-    // instead of counting the games on its lines a second time.
-    const scoredTeam = !dualId && args.request.matchUpStatus === NOT_PLAYED && args.request.score;
+    // Even on a line call, a manual games tally elsewhere in the group
+    // needs its inherited format to count the team score instead of the lines.
+    const scoredTeam = args.request.matchUpStatus === NOT_PLAYED && args.request.score;
     return tieFormat?.scoreSource === TieScoreSourceEnum.REPORTED || (scoredTeam && tieFormat)
       ? { ...entry, tieFormat }
       : entry;

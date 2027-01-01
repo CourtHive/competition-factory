@@ -10,6 +10,7 @@ import {
   played,
   standing,
 } from './ruleExamples/standingDraw';
+import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -18,14 +19,22 @@ import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { threeSingles } from './ruleExamples/teamFreshDraw';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
-import { snapshot, stored } from './clearRecord';
+import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
+import { draw, snapshot, stored } from './clearRecord';
 import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
 import { FEED_IN_CHAMPIONSHIP, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { DEFAULTED, DOUBLE_DEFAULT, IN_PROGRESS, NOT_PLAYED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import {
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  IN_PROGRESS,
+  NOT_PLAYED,
+  TO_BE_PLAYED,
+} from '@Constants/matchUpStatusConstants';
 import { UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import { TEAM } from '@Constants/eventConstants';
 import type { Score } from '@Types/tournamentTypes';
@@ -250,6 +259,45 @@ it('removes an automatic group score before switching the team to manual scoring
     return state();
   }
   expect(play(text)).toStrictEqual(play(points));
+});
+
+it('counts the other team match scored by hand in either order of two NOT_PLAYED calls', () => {
+  const score = {
+    sets: [{ setNumber: 1, side1Score: 0, side2Score: 2, winningSide: 2 }],
+    scoreStringSide1: '0-2',
+    scoreStringSide2: '2-0',
+  };
+  function group() {
+    setClock('2026-10-25T00:01:00.000Z');
+    generateTeams({ drawSize: 4, drawType: ROUND_ROBIN, tieFormat: games });
+    const [hand, other] = matches().filter((m) => m.roundNumber === 1);
+    return { hand, line: lines(other)[0] };
+  }
+
+  // The hand result stands as a completed 0-2. The unplayed line has no games.
+  const fresh = group();
+  enter(fresh.hand, { matchUpStatus: COMPLETED, winningSide: 2, score }, { disableAutoCalc: true });
+  enter(fresh.line, { matchUpStatus: NOT_PLAYED });
+  const expected = defined(tallyParticipantResults({ matchUps: matches() }).participantResults);
+  expect(
+    Object.values(expected)
+      .map((t) => t.gamesWon)
+      .sort(),
+  ).toEqual([0, 0, 0, 2]);
+
+  for (const lineFirst of [false, true]) {
+    const { hand, line } = group();
+    const decide = () => enter(hand, { matchUpStatus: NOT_PLAYED, winningSide: 2, score }, { disableAutoCalc: true });
+    const callOff = () => submit(line.matchUpId, points);
+    if (lineFirst) callOff();
+    decide();
+    if (!lineFirst) callOff();
+
+    expect(stored(hand.matchUpId)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2, score });
+    const positions = defined(positionAssignmentsOf(structuresOf(draw().structures?.[0])?.[0]));
+    const actual = Object.fromEntries(positions.map((p) => [defined(p.participantId), p.tally]));
+    expect.soft(actual).toStrictEqual(expected);
+  }
 });
 
 const decidedFormats = [
