@@ -19,7 +19,7 @@ type DownstreamArgs = {
   drawDefinition: DrawDefinition;
   targetData: ReturnType<typeof positionTargets>;
   relevantLink?: DrawLink;
-  winnerBySelection?: boolean;
+  advancesBySelection?: boolean;
 };
 
 /** one walk: the answers already given, and the first refusal met (a malformed round link downstream) */
@@ -60,7 +60,7 @@ export function getTargetsDownstream(params: {
   clearing?: boolean;
   requireForScoring?: boolean;
   releasesUnassignedLines?: boolean;
-  winnerBySelection?: boolean;
+  advancesBySelection?: boolean;
   matchUpId: string;
 }): ResultType & {
   targetData?: ReturnType<typeof positionTargets>;
@@ -76,7 +76,10 @@ export function getTargetsDownstream(params: {
     requireForScoring: params.requireForScoring,
     releasesUnassignedLines: params.releasesUnassignedLines,
   };
-  const activeDownstream = activeBelow({ ...params, targetData }, walk);
+  const below = { ...params, targetData };
+  // Preserve the winner's blocker when both entrants have played on.
+  const activeDownstream =
+    activeBelow(below, walk) || (!!params.advancesBySelection && luckyLoserActive(below, walk, true));
   if (walk.refused) return walk.refused;
   const { blockingMatchUpId } = walk;
   return { targetData, activeDownstream, ...(blockingMatchUpId ? { blockingMatchUpId } : {}) };
@@ -518,16 +521,9 @@ function beyondByes({
  * (WINNING_SIDE_WITHOUT_PARTICIPANT, EXIT_WITHOUT_LOSER); found by randomized testing. Their MAIN matchUp is asked as a
  * winner's would be, with the qualifying matchUp as its source.
  */
-function luckyLoserActive(
-  params: {
-    targetData: ReturnType<typeof positionTargets>;
-    inContextDrawMatchUps?: HydratedMatchUp[];
-    drawDefinition: DrawDefinition;
-  },
-  walk: Walk,
-): boolean {
+function luckyLoserActive(params: DownstreamArgs, walk: Walk, advancesBySelection = false): boolean {
   const { inContextDrawMatchUps, drawDefinition, targetData } = params;
-  const luckyLoserMatchUp = drawFedMatchUp({ targetData, inContextDrawMatchUps, loser: true });
+  const luckyLoserMatchUp = drawFedMatchUp({ targetData, inContextDrawMatchUps, advancesBySelection, loser: true });
   if (!luckyLoserMatchUp) return false;
   const fedTargetData = {
     targetMatchUps: { winnerMatchUp: luckyLoserMatchUp },
@@ -549,22 +545,22 @@ function luckyLoserActive(
  */
 function drawFedMatchUp({
   inContextDrawMatchUps,
-  winnerBySelection,
+  advancesBySelection,
   targetData,
   loser,
 }: {
   inContextDrawMatchUps?: HydratedMatchUp[];
   targetData: ReturnType<typeof positionTargets>;
-  winnerBySelection?: boolean;
+  advancesBySelection?: boolean;
   loser?: boolean;
 }): HydratedMatchUp | undefined {
   const source = targetData?.matchUp;
   if (!source?.winningSide) return undefined;
   const linked = targetData.targetLinks?.winnerTargetLink?.target;
   // Selection seats the winners in a new order without a fixed winner link.
-  // Ask about the match actually holding this winner, leaving placement alone.
+  // Follow each arrival to the match that holds them, leaving placement alone.
   const selected =
-    !linked && winnerBySelection && source.structureId && source.roundNumber
+    !linked && advancesBySelection && source.structureId && source.roundNumber
       ? { structureId: source.structureId, roundNumber: source.roundNumber + 1 }
       : undefined;
   const target = linked?.feedProfile === DRAW ? linked : selected;
