@@ -4502,6 +4502,14 @@ function clearByePlan(args: PlanArgs): OutcomePlan | undefined {
   return { ops, shape: 'local' };
 }
 
+function plansManualLine({ view, request, route }: PlanArgs) {
+  // Asking a manual line to resume scoring cannot turn a repeated
+  // double exit into another score entry. Let the repeat keep its result.
+  const manualRepeat =
+    view.line?.autoCalcDisabled && request.flags.disableAutoCalc === false && satisfiedDoubleExit(view, request, route);
+  return !manualRepeat && (view.line?.autoCalcDisabled || recordsLineAlone(view));
+}
+
 /** the call's plan as ops, or the reason it is v1's */
 function planOps(args: PlanArgs): OutcomePlan {
   if (args.view.targets.winnerLink && args.route === 'winner') args = linkedLoserTarget(args);
@@ -4518,7 +4526,7 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
   if (!drawDefinition) return { abstain: 'no-record' };
-  if (view.line?.autoCalcDisabled || recordsLineAlone(view)) return manualLinePlan(args, drawDefinition);
+  if (plansManualLine(args)) return manualLinePlan(args, drawDefinition);
   if (args.dual) {
     const plan = lineDualOps({ ...args, dual: args.dual, drawDefinition });
     return plan.ops ? { ...plan, ops: [...plan.ops, ...playedExitOps(args.dual)] } : plan;

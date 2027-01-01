@@ -167,3 +167,35 @@ it('keeps the assignment refusal on an unnamed line under manual scoring', () =>
   expect(call.notices).toStrictEqual([]);
   expect(storedRecord()).toStrictEqual(prepared);
 });
+
+it.each([true, false])('ignores a repeated double walkover on a manual line, score supplied %s', (scored) => {
+  const score = { sets: [{ setNumber: 1, side1Score: 1, side2Score: 3 }] };
+  const outcome = { matchUpStatus: DOUBLE_WALKOVER, ...(scored && { score }) };
+  const flags = { disableAutoCalc: false };
+  function play(repeat: boolean) {
+    setClock('2026-10-25T00:01:00.000Z');
+    const tieFormat = { ...threeSingles, winCriteria: { aggregateValue: true } };
+    generate({ drawSize: 4, eventType: TEAM, tieFormat });
+    const scoring = { requireParticipantsForScoring: true };
+    expect(engine.attachPolicies({ policyDefinitions: { scoring }, allowReplacement: true }).success).toBe(true);
+    const dual = at('Main', 1);
+    const line = lines(dual)[2];
+    const { matchUpId } = line;
+    expect(engine.disableTieAutoCalc({ drawId, matchUpId: dual.matchUpId }).success).toBe(true);
+    enter(line, repeat ? structuredClone(outcome) : { matchUpStatus: DOUBLE_WALKOVER }, flags);
+    expect(stored(matchUpId).matchUpStatus).toBe(DOUBLE_WALKOVER);
+    expect(stored(matchUpId)).not.toHaveProperty('score');
+    if (repeat) {
+      const prepared = structuredClone(storedRecord());
+      const call = playCall({ prepared, params: { drawId, matchUpId, outcome, ...flags } });
+      expect.soft(call.result).toStrictEqual({ success: true });
+      expect.soft(call.v1Writes).toBe(0);
+      expect.soft(call.notices).toStrictEqual([]);
+      expect.soft(stored(matchUpId)).not.toHaveProperty('score');
+      expect.soft(storedRecord()).toStrictEqual(prepared);
+    }
+    return state();
+  }
+  const fresh = play(false);
+  expect(play(true)).toStrictEqual(fresh);
+});
