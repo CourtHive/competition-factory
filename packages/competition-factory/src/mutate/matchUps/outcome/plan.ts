@@ -3243,7 +3243,8 @@ function enteredOnUnfinished(args: PlanArgs): OutcomePlan | undefined {
       : isDoubleExit(write.matchUpStatus));
   // A score entered with NOT_PLAYED can hide the tally. The standing lines still count.
   const tally = waiting && !view.line && matchUp.tieMatchUps ? view.reopenedTally?.(matchUp) : undefined;
-  const played = tally || matchUp.score?.sets?.length || matchUp.tieMatchUps?.some((line) => line.winningSide);
+  const played =
+    Boolean(tally) || Boolean(matchUp.score?.sets?.length) || matchUp.tieMatchUps?.some((line) => line.winningSide);
   const open: OutcomeOp[] = [
     {
       op: 'setMatchUpResult',
