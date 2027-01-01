@@ -2079,7 +2079,6 @@ export function buildOutcomeView(
       // same winner back. Only the submitted change can displace them.
       winnerBySelection:
         submitted &&
-        !isTeam &&
         !matchUpTieId &&
         !!matchUp.winningSide &&
         matchUp.winningSide !== request.winningSide &&
