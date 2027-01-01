@@ -17,6 +17,7 @@ import {
   INCOMPATIBLE_MATCHUP_STATUS,
   INVALID_MATCHUP_STATUS,
   INVALID_MATCHUP_STATUS_BYE,
+  MISSING_ASSIGNMENTS,
 } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import { FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
@@ -94,4 +95,32 @@ it('preserves the earlier errors for a missing BYE assignment and an existing wi
     info: 'Cannot have Bye with winningSide',
     context: { matchUpStatus: BYE },
   });
+});
+
+it.each([
+  [entered, undefined, true],
+  [bye, undefined, false],
+  [entered, false, false],
+] as const)('checks assignments first only for points on a manual line (%#)', (outcome, disableAutoCalc, missing) => {
+  generate(
+    { drawSize: 4, eventType: TEAM, tieFormat: threeSingles },
+    { scoring: { requireParticipantsForScoring: true } },
+  );
+  const dual = at('Main', 1);
+  const { matchUpId } = lines(dual)[0];
+  expect(engine.disableTieAutoCalc({ drawId, matchUpId: dual.matchUpId }).success).toBe(true);
+  const before = structuredClone(storedRecord());
+  const copy = vi.spyOn(recording, 'recordWholeCall');
+  const old = vi.spyOn(writer, 'setMatchUpState');
+  const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome, disableAutoCalc });
+  const expected = missing
+    ? {
+        error: MISSING_ASSIGNMENTS,
+        stack: ['attemptToModifyScore', 'noDownStreamDependencies', 'setMatchUpStatus', 'setMatchUpStatus'],
+      }
+    : { ...refusal, stack: ['setMatchUpStatus'] };
+  expect.soft(result).toStrictEqual(expected);
+  expect.soft(storedRecord()).toStrictEqual(before);
+  expect.soft(copy).not.toHaveBeenCalled();
+  expect.soft(old).not.toHaveBeenCalled();
 });

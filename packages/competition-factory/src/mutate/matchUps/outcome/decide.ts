@@ -60,6 +60,7 @@ import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { lineValidToScore, recordsLineAlone } from './plan/teamPlan';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
@@ -891,7 +892,7 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
   if (fields?.failure) return { refused: fields.failure };
   const bye = refuseSubmittedBye(submitted);
-  if (bye) return { refused: toResult(bye, args) };
+  if (bye) return { refused: toResult(lineRefusal(submitted, view) ?? bye, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const decision = replacement ?? planCall(args, view);
   if (decision.refused) return { refused: decision.refused };
@@ -1041,15 +1042,24 @@ function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route):
   const enableWithPositions = request.flags.enableAutoCalc && view.participants.required;
   const playedWinner =
     route === 'winner' && request.winningSide && (!request.matchUpStatus || request.matchUpStatus === COMPLETED);
+  // Points on a hand-scored line still require assignments. A tally
+  // alone does not turn off automatic scoring on the stored dual.
+  const byeWithPoints =
+    request.matchUpStatus === BYE &&
+    !request.flags.propagatingExit &&
+    request.flags.disableAutoCalc !== false &&
+    checkScoreHasValue({ score: request.score });
+  const dual = byeWithPoints ? indexed(view, view.line.dualMatchUpId) : undefined;
+  const manualBye = dual?.disableAutoCalc ?? dual?._disableAutoCalc;
   // With a team still to come, the status or the vacant winner's seat
   // can give a more specific refusal before the players are checked.
-  if (
+  const missingPlayers =
     view.line.autoCalcDisabled &&
     view.line.teamsSeated &&
     !view.participants.count &&
     view.participants.requireForScoring &&
-    (playedWinner || (manualScore && (enableWithPositions || !lineValidToScore(view, request))))
-  ) {
+    (playedWinner || (manualScore && (enableWithPositions || !lineValidToScore(view, request))));
+  if (missingPlayers || (manualBye && !lineValidToScore(view, request))) {
     return refuse(33, MISSING_ASSIGNMENTS, {
       extra: { stack: ['attemptToModifyScore', 'noDownStreamDependencies', 'setMatchUpStatus'] },
     });
