@@ -2,7 +2,7 @@ import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { indexed, positionsOf, scoreless } from './planShared';
 import { buildTargetIndex } from '@Query/matchUp/targetIndex';
-import { closedLoss, otherLossStands } from './placementClaims';
+import { closedLoss, earnedPosition, otherLossStands } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
@@ -34,8 +34,31 @@ function keepsIndirectSeat(
   );
 }
 
-/** An award recorded by the source's own exit, with both original participants still
- * in place. The withdrawn seat must not already have sent either into the other structure. */
+// The opposing exit is checked by the caller. When only that receipt
+// stands, the other local feeder must still prove the winner's position.
+// If an arrival receipt exists, the feeder must be the one it names.
+function unnamedAward(view: OutcomeView, award: HydratedMatchUp, drawDefinition: DrawDefinition) {
+  const { inContextDrawMatchUps } = view;
+  if (!inContextDrawMatchUps || !award.winningSide || view.participants.requireForScoring) return false;
+  const winning = award.sides?.find((side) => side.sideNumber === award.winningSide);
+  if (!winning?.drawPosition || winning.qualifier || winning.bye) return false;
+  const receipt = award.sideExitProvenance?.[award.winningSide];
+  const count = Object.keys(award.sideExitProvenance ?? {}).length;
+  if (!receipt)
+    return count === 1 && earnedPosition({ drawDefinition, inContextDrawMatchUps }, award, winning.drawPosition);
+  const from = indexed(view, receipt.sourceMatchUpId);
+  return (
+    !!from?.winningSide &&
+    count === 2 &&
+    !receipt?.matchUpStatus &&
+    from.winnerMatchUpId === award.matchUpId &&
+    receipt?.previousMatchUpStatus === from.matchUpStatus &&
+    earnedPosition({ drawDefinition, inContextDrawMatchUps }, award, winning.drawPosition, from)
+  );
+}
+
+/** The source's exit gave the award. No entrant on that source
+ * can have reached the other structure through the withdrawn seat. */
 export function liveWinnerAward(
   view: OutcomeView,
   source: HydratedMatchUp,
@@ -75,20 +98,17 @@ export function liveWinnerAward(
     award.matchUpStatus !== status
   )
     return undefined;
-  const participantId = award.sides?.find((s) => s.sideNumber === award.winningSide)?.participantId;
-  if (!participantId || positionsOf(award).length !== 1) return undefined;
+  const winning = award.sides?.find((s) => s.sideNumber === award.winningSide);
+  const participantId = winning?.participantId;
+  if (positionsOf(award).length !== 1) return undefined;
+  if (!participantId && !unnamedAward(view, award, drawDefinition)) return undefined;
   const { positionAssignments, error } = getPositionAssignments({ drawDefinition, structureId: own.structureId });
   const { 1: first, 2: second } = targets.sideParticipantIds;
-  if (
-    error ||
-    !first ||
-    !second ||
-    first === second ||
-    first === participantId ||
-    second === participantId ||
-    positionAssignments.some((p) => p.participantId === first || p.participantId === second)
-  )
-    return undefined;
+  const entrants = [first, second].filter((id): id is string => !!id);
+  if (error || (participantId && entrants.length !== 2)) return undefined;
+  if (new Set(entrants).size !== entrants.length) return undefined;
+  if (participantId && entrants.includes(participantId)) return undefined;
+  if (positionAssignments.some((p) => p.participantId && entrants.includes(p.participantId))) return undefined;
 
   // A saved draw can be missing just one edge. Following the remaining ids alone
   // can stop before a linked release or omit the final's score reset.

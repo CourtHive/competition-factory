@@ -266,7 +266,7 @@ function directAward(
 
 // A number carried through a win or a bye has earned its place even before
 // assignment. Feed-round and qualifier reservations are still waiting.
-function eligiblePeer(
+export function eligiblePeer(
   view: OutcomeView,
   unnamedMayWin: boolean,
   entry: HydratedMatchUp,

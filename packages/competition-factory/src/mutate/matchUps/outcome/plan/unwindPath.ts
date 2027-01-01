@@ -5,6 +5,7 @@ import { standingReservationPrograms } from './standingReservation';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { retractStandingAward } from './standingAward';
 import { liveWinnerAward } from './awardedWinner';
+import { eligiblePeer } from './producedConvergence';
 import { producedTarget } from './producedTarget';
 import { pendingFinal } from '../pendingFinal';
 import { unwindWalk } from '../unwindWalk';
@@ -82,7 +83,7 @@ type ProducedAward = {
   target: ProducedTarget;
   paired: HydratedMatchUp;
   drawPosition: number;
-  participantId: string;
+  participantId?: string;
 };
 
 /** a matchUp on a cleared double exit's path, with the writes v1's unwind makes at the seat its loser link feeds */
@@ -606,7 +607,13 @@ function unwoundProducedPath(
   // matchUp and `awardedReason` refuses it; a feed matchUp has one feeder, so no convergence forms there)
   const start = [source.matchUpId, ...(converged?.map((level) => level.matchUpId) ?? [entry.matchUpId])];
   const pendingRemovals = new Map<string, PendingRemoval>();
-  const walked = unwoundWinnerPath(view, structureId, start, clearOnly ? pendingRemovals : undefined);
+  const walked = unwoundWinnerPath(
+    view,
+    structureId,
+    start,
+    clearOnly ? pendingRemovals : undefined,
+    awardee?.drawPosition,
+  );
   if (!walked) return undefined;
   const rederived = new Map(
     converged?.flatMap((level): [string, Rederived][] => (level.rederived ? [[level.matchUpId, level.rederived]] : [])),
@@ -639,6 +646,7 @@ function unwoundWinnerPath(
   structureId: string,
   start: string[],
   pendingRemovals?: Map<string, PendingRemoval>,
+  awardedPosition?: number,
 ): { path: string[]; takenBack: Map<string, number> } | undefined {
   const path = [...start];
   const takenBack = new Map<string, number>();
@@ -665,7 +673,7 @@ function unwoundWinnerPath(
     // A standing award keeps its own receipt. Follow the released player's local
     // advance so the next level also gives up that position.
     if (pendingRemovals?.size === 0 && !crossed && next.winningSide && !path.includes(next.matchUpId)) {
-      const release = retractStandingAward(view, before.matchUpId, next.matchUpId, new Set(path));
+      const release = retractStandingAward(view, before.matchUpId, next.matchUpId, new Set(path), awardedPosition);
       if (!release || release.onward?.linked) return undefined;
       pendingRemovals.set(next.matchUpId, { ops: release.ops, standing: true });
       path.push(next.matchUpId);
@@ -736,7 +744,7 @@ function awardedReason(
   const arrival = provenance[awardedSide];
   const paired = pairedFeeder(view);
   const held = (entry.drawPositions ?? []).filter(Boolean);
-  if (entry.winningSide !== awardedSide || !awarded?.participantId || !awarded.drawPosition) return false;
+  if (entry.winningSide !== awardedSide || !awarded?.drawPosition) return false;
   // the awardee's arrival entry: none of a status where they won the paired matchUp, or the BYE-origin pair the produced
   // exit wrote opposite itself where they came through the paired matchUp's BYE (family 5: the one entry of
   // BYE status, naming the BYE matchUp, which the paired read below asks)
@@ -745,6 +753,15 @@ function awardedReason(
   if (arrival?.sourceMatchUpId !== paired.matchUpId) return false;
   if (held.length !== 1 || !scoreless(entry) || holdsReasons(entry)) return false;
   if (entry.sides?.some((side) => side.bye)) return false;
+  // The same numbered place that could take this award can give it back.
+  // Both receipts must still identify its feeders and the position must have arrived here.
+  if (!awarded.participantId) {
+    // When the loser link carries an exit its own withdrawal keeps the linked BYEs.
+    if (source.loserMatchUpId && !view.draw.propagatesByeOnDoubleExit) return false;
+    if (paired.winnerMatchUpId !== entry.matchUpId || !positionsOf(paired).includes(awarded.drawPosition)) return false;
+    const peer = eligiblePeer(view, !view.participants.requireForScoring, entry, paired, awarded);
+    if (peer?.kind !== 'position') return false;
+  }
   return { target, paired, drawPosition: awarded.drawPosition, participantId: awarded.participantId };
 }
 

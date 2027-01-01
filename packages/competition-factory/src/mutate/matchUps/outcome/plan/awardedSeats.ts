@@ -203,7 +203,10 @@ export function awardedSeats(
     return undefined;
   }
   if (!indirect) return undefined;
-  return pairedPassage(view, own, indirect, home) ?? linkedRelease(view, drawDefinition, own, indirect, participantId);
+  return (
+    pairedPassage(view, own, indirect, home) ??
+    (participantId ? linkedRelease(view, drawDefinition, own, indirect, participantId) : undefined)
+  );
 }
 
 /** The new loser replaces the returning carrier. Use the positions left by

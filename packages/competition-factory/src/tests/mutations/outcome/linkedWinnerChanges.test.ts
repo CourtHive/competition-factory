@@ -377,6 +377,44 @@ describe.each([SINGLES, DOUBLES, TEAM])('results beside a linked loser, %s', (ev
     expect(call.notices).toStrictEqual([]);
     expect(storedRecord()).toStrictEqual(prepared);
   });
+
+  it.each([
+    { named: [1, 3, 5, 7], side: 2, loss: DEFAULTED, carry: true },
+    { named: [2, 4, 6, 8], side: 1, loss: WALKOVER, carry: false },
+  ] as const)('meets a carried $loss when a double exit is replaced', ({ named, side, loss, carry }) => {
+    function play(replace: boolean) {
+      const { first } = setup(named);
+      if (replace) first(1, double);
+      else first(1, walk(side), carry);
+      first(2, { matchUpStatus: loss, winningSide: side }, true);
+      if (replace) first(1, walk(side), carry);
+      return reading();
+    }
+    expect(play(true)).toStrictEqual(play(false));
+  });
+
+  it('restores the award when a walkover changes back to a double exit', () => {
+    const { first } = setup([]);
+    first(1, double);
+    first(2, score(2));
+    const before = reading();
+    first(1, walk(1));
+    first(1, double);
+    expect(reading()).toStrictEqual(before);
+  });
+
+  it('awards the played winner when the other double exit changes', () => {
+    const { first } = setup([]);
+    first(1, double);
+    first(2, bothDefaulted);
+    first(1, score(1));
+    first(2, double);
+    const actual = reading();
+    const replay = setup([]);
+    replay.first(1, score(1));
+    replay.first(2, double);
+    expect(actual).toStrictEqual(reading());
+  });
 });
 
 describe.each([SINGLES, DOUBLES])('results meeting a return, %s', (eventType) => {
