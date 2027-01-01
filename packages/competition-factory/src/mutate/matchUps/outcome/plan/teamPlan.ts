@@ -429,13 +429,17 @@ const lineClears = (dual?: MatchUp): OutcomeOp[] =>
 export function dualTallyOps(
   line?: OutcomeView['line'],
   route?: Route,
-  { schedulesOnly, returnUnplayed }: { schedulesOnly?: boolean; returnUnplayed?: boolean } = {},
+  {
+    schedulesOnly,
+    returnUnplayed,
+    scored,
+  }: { schedulesOnly?: boolean; returnUnplayed?: boolean; scored?: boolean } = {},
 ): OutcomeOp[] {
   const matchUpStatus = line?.keepsDualDecision ? line.dualMatchUpStatus : line?.projectedStatus;
   if (!line?.projectedScore || !matchUpStatus) return [];
   const { dualMatchUpId: matchUpId, dualRewrite } = line;
   // With no line left holding a result the dual is unplayed. It keeps no 0-0 and no copy of its inherited format.
-  const unplayed = matchUpStatus === TO_BE_PLAYED;
+  const unplayed = matchUpStatus === TO_BE_PLAYED && !(scored && linesHoldResult(line.projectedTieMatchUps));
   const tally = line.keepsDualDecision
     ? { keepsDecision: true as const }
     : {
@@ -459,11 +463,15 @@ export function dualTallyOps(
       matchUpStatus,
       ...(unplayed && { initializesScore: true as const }),
       // a schedule on a line that held no result takes nothing from its dual
-      ...(unplayed && !schedulesOnly && { restoreDualSides: true as const }),
+      ...(unplayed && !schedulesOnly && !scored && { restoreDualSides: true as const }),
       ...(unplayed && dualRewrite.inheritsTieFormat && { clearsInheritedTieFormat: true as const }),
       ...(line.projectedWinningSide && { winningSide: line.projectedWinningSide as 1 | 2 }),
       ...(!line.keepsDualDecision && !unplayed && { score: line.projectedScore as Score }),
-      dualTally: { ...tally, ...(unreturned && { unreturned: true as const }) },
+      dualTally: {
+        ...tally,
+        ...(scored && { teamFirst: true as const }),
+        ...(unreturned && { unreturned: true as const }),
+      },
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
   ];
