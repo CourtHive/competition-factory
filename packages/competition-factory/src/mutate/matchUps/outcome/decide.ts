@@ -1037,12 +1037,12 @@ function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route):
     (route === 'winner' || (route === REMOVE_DIRECTED && !isExit(view.line.dualMatchUpStatus)));
   const enableWithPositions = request.flags.enableAutoCalc && view.participants.required;
   const playedWinner =
-    route === 'winner' &&
-    view.line.teamsSeated &&
-    request.winningSide &&
-    (!request.matchUpStatus || request.matchUpStatus === COMPLETED);
+    route === 'winner' && request.winningSide && (!request.matchUpStatus || request.matchUpStatus === COMPLETED);
+  // With a team still to come, the status or the vacant winner's seat
+  // can give a more specific refusal before the players are checked.
   if (
     view.line.autoCalcDisabled &&
+    view.line.teamsSeated &&
     !view.participants.count &&
     view.participants.requireForScoring &&
     (playedWinner || (manualScore && (enableWithPositions || !lineValidToScore(view, request))))

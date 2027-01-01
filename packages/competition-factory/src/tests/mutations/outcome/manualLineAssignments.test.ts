@@ -8,6 +8,7 @@ import {
   generateTeams,
   lines,
   matches,
+  played,
   standing,
   winnerGoesTo,
 } from './ruleExamples/standingDraw';
@@ -24,9 +25,9 @@ import { setClock } from '@Tools/clock';
 
 // constants
 import { CANCELLED, COMPLETED, DEFAULTED, NOT_PLAYED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { AD_HOC, SWISS } from '@Constants/drawDefinitionConstants';
+import { AD_HOC, FIRST_MATCH_LOSER_CONSOLATION, SWISS } from '@Constants/drawDefinitionConstants';
 import { INVALID_MATCHUP_STATUS, MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
-import { TEAM } from '@Constants/eventConstants';
+import { DOUBLES, TEAM } from '@Constants/eventConstants';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
@@ -117,4 +118,75 @@ it.each(['assigned', 'optional'])('allows a retirement when the players are %s',
     ).toBe(true);
   enter(line, retirement);
   expect(stored(winnerGoesTo(dual).matchUpId).drawPositions).toStrictEqual([]);
+});
+
+// A line on a manual dual waiting for a team has its own status and winner checks.
+const singles = { ...threeSingles.collectionDefinitions[0], matchUpCount: 2 };
+const doubles = {
+  ...singles,
+  collectionId: 'doubles',
+  collectionName: 'Doubles',
+  matchUpType: DOUBLES,
+  matchUpCount: 1,
+};
+const mixedLines = { ...threeSingles, collectionDefinitions: [singles, doubles] };
+
+function expectUntouched(
+  dual: ReturnType<typeof at>,
+  line: ReturnType<typeof lines>[number],
+  outcome: object,
+  flags: object,
+  reply: object,
+) {
+  expect(dual.sides?.filter((side) => side.participantId)).toHaveLength(1);
+  expect(engine.disableTieAutoCalc({ drawId, matchUpId: dual.matchUpId }).success).toBe(true);
+  const previous = standing();
+  const before = structuredClone(storedRecord());
+  const original = structuredClone(stored(line.matchUpId));
+  const notice = vi.fn();
+  deleteNotices();
+  setSubscriptions({ subscriptions: Object.fromEntries(TOPICS.map((topic) => [topic, notice])) });
+  const result = attempt(line, outcome, flags);
+  expect(notice).not.toHaveBeenCalled();
+  expect(stored(line.matchUpId)).toStrictEqual(original);
+  expect(storedRecord()).toStrictEqual(before);
+  expect(standing()).toStrictEqual(previous);
+  expect(result).toStrictEqual(reply);
+}
+
+it.each([
+  { outcome: award, flags: {} },
+  { outcome: { matchUpStatus: DEFAULTED, winningSide: 2 }, flags: enable },
+  { outcome: { ...award, ...points }, flags: { disableAutoCalc: true } },
+])(
+  'keeps an unassigned singles line untouched after one team advances past a bye ($outcome.matchUpStatus, $flags)',
+  ({ outcome, flags }) => {
+    generate({ drawSize: 8, participantsCount: 5, eventType: TEAM, tieFormat: mixedLines });
+    const dual = at('Main', 2, 2);
+    expectUntouched(dual, lines(dual)[0], outcome, flags, {
+      error: INVALID_MATCHUP_STATUS,
+      info: 'matchUpStatus requires assigned participants',
+      context: { matchUpStatus: outcome.matchUpStatus, requiredParticipants: false },
+      stack: ['setMatchUpStatus'],
+    });
+  },
+);
+
+it('names the vacant team side when its doubles line is awarded in consolation', () => {
+  generate({ drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, eventType: TEAM, tieFormat: mixedLines });
+  enter(at('Main', 1, 2), played(1), { disableAutoCalc: true });
+  const dual = at('Consolation', 1);
+  const line = lines(dual).find((entry) => entry.collectionId === 'doubles')!;
+  expectUntouched(
+    dual,
+    line,
+    award,
+    {},
+    {
+      error: MISSING_ASSIGNMENTS,
+      info: 'a TEAM line is won by a team: its winningSide names a side of the dual holding none',
+      context: { winningSide: 1 },
+      stack: ['setMatchUpStatus', 'setMatchUpStatus'],
+    },
+  );
 });
