@@ -19,6 +19,7 @@ type DownstreamArgs = {
   drawDefinition: DrawDefinition;
   targetData: ReturnType<typeof positionTargets>;
   relevantLink?: DrawLink;
+  winnerBySelection?: boolean;
 };
 
 /** one walk: the answers already given, and the first refusal met (a malformed round link downstream) */
@@ -59,6 +60,7 @@ export function getTargetsDownstream(params: {
   clearing?: boolean;
   requireForScoring?: boolean;
   releasesUnassignedLines?: boolean;
+  winnerBySelection?: boolean;
   matchUpId: string;
 }): ResultType & {
   targetData?: ReturnType<typeof positionTargets>;
@@ -214,8 +216,7 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
     targetMatchUps: { loserMatchUp },
     targetLinks,
   } = targetData;
-  const winnerMatchUp =
-    targetData.targetMatchUps.winnerMatchUp ?? drawFedMatchUp({ targetData, inContextDrawMatchUps });
+  const winnerMatchUp = targetData.targetMatchUps.winnerMatchUp ?? drawFedMatchUp(params);
   if (luckyLoserActive(params, walk)) return true;
 
   const loserTargetData =
@@ -548,16 +549,26 @@ function luckyLoserActive(
  */
 function drawFedMatchUp({
   inContextDrawMatchUps,
+  winnerBySelection,
   targetData,
   loser,
 }: {
   inContextDrawMatchUps?: HydratedMatchUp[];
   targetData: ReturnType<typeof positionTargets>;
+  winnerBySelection?: boolean;
   loser?: boolean;
 }): HydratedMatchUp | undefined {
-  const target = targetData?.targetLinks?.winnerTargetLink?.target;
   const source = targetData?.matchUp;
-  if (target?.feedProfile !== DRAW || !source?.winningSide) return undefined;
+  if (!source?.winningSide) return undefined;
+  const linked = targetData.targetLinks?.winnerTargetLink?.target;
+  // Selection seats the winners in a new order without a fixed winner link.
+  // Ask about the match actually holding this winner, leaving placement alone.
+  const selected =
+    !linked && winnerBySelection && source.structureId && source.roundNumber
+      ? { structureId: source.structureId, roundNumber: source.roundNumber + 1 }
+      : undefined;
+  const target = linked?.feedProfile === DRAW ? linked : selected;
+  if (!target) return undefined;
   const participantId = source.sides?.find(
     (side: HydratedSide) => side?.sideNumber && (side.sideNumber === source.winningSide) !== !!loser,
   )?.participantId;
