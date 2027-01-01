@@ -127,20 +127,28 @@ function visit({ matchUpId, relevantLink, targetData, inContextDrawMatchUps, dra
 
 // Only the feeder whose loser took the exit is held. The other feeder
 // can still supply the player to whom this match was awarded.
-function lostToPendingAward(walk: Walk, source?: HydratedMatchUp, receiver?: HydratedMatchUp) {
-  if (
-    !walk.requireForScoring ||
-    !source?.winningSide ||
-    !receiver ||
-    isMatchUpEventType(TEAM)(receiver.matchUpType) ||
-    receiver.matchUpTieId ||
-    receiver.winningSide ||
-    !isExit(receiver.matchUpStatus) ||
-    !isRecordedHere(receiver)
-  )
-    return false;
+export function awardAgainstLoser(source?: HydratedMatchUp, receiver?: HydratedMatchUp) {
+  if (!source?.winningSide || !receiver || receiver.matchUpTieId || receiver.winningSide) return false;
   const loser = source.sides?.find((side) => side.sideNumber !== source.winningSide)?.participantId;
-  return !!loser && receiver.sides?.some((side) => side.participantId === loser);
+  if (!loser) return false;
+  const side = receiver.sides?.find((candidate) => candidate.participantId === loser);
+  if (!side) return false;
+  if (isExit(receiver.matchUpStatus)) return isRecordedHere(receiver);
+  // When another feeder carries in an exit, only the losing team's
+  // own seat can identify the award the director entered here.
+  if (!isDoubleExit(receiver.matchUpStatus) || !side.sideNumber) return false;
+  const receipt = receiver.sideExitProvenance?.[side.sideNumber];
+  return receipt?.sourceMatchUpId === receiver.matchUpId && isExit(receipt.matchUpStatus);
+}
+
+function lostToPendingAward(walk: Walk, source?: HydratedMatchUp, receiver?: HydratedMatchUp) {
+  return (
+    !!walk.requireForScoring &&
+    !!receiver &&
+    !isMatchUpEventType(TEAM)(receiver.matchUpType) &&
+    isExit(receiver.matchUpStatus) &&
+    awardAgainstLoser(source, receiver)
+  );
 }
 
 function holdsTeam(walk: Walk, match?: HydratedMatchUp) {

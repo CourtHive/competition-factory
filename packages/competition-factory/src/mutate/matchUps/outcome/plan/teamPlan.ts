@@ -231,8 +231,17 @@ function manualLineReason(
   route?: Route,
   dual?: DualCall,
 ): AbstainReason | undefined {
-  if (request.flags.disableAutoCalc === false || request.flags.enableAutoCalc || dual) return 'team';
-  if (route === 'winner' || route === REMOVE_DIRECTED) return lineValidToScore(view, request) ? undefined : 'team';
+  // Only a team call switches scoring back on. A line can still report the
+  // team's standing score, and a withdrawal leaves its team in place.
+  if (dual) return 'team';
+  const resume = request.flags.disableAutoCalc === false;
+  if (resume && route === REMOVE_DIRECTED) return undefined;
+  if (route === 'winner' || route === REMOVE_DIRECTED) {
+    // Enabling on an unnamed line still checks its assignments, even if both teams are seated.
+    if ((resume || request.flags.enableAutoCalc) && view.participants.requireForScoring && view.participants.count < 2)
+      return 'team';
+    return lineValidToScore(view, request) ? undefined : 'team';
+  }
   if (route === CLEAR_SCORE || (route === 'noop' && isDoubleExit(view.existing.matchUpStatus))) return undefined;
   return route === LINE_SCORE || route === APPLY_VALUES || route === 'only-score' ? undefined : 'team';
 }
@@ -420,13 +429,17 @@ const lineClears = (dual?: MatchUp): OutcomeOp[] =>
 export function dualTallyOps(
   line?: OutcomeView['line'],
   route?: Route,
-  { schedulesOnly, returnUnplayed }: { schedulesOnly?: boolean; returnUnplayed?: boolean } = {},
+  {
+    schedulesOnly,
+    returnUnplayed,
+    scored,
+  }: { schedulesOnly?: boolean; returnUnplayed?: boolean; scored?: boolean } = {},
 ): OutcomeOp[] {
   const matchUpStatus = line?.keepsDualDecision ? line.dualMatchUpStatus : line?.projectedStatus;
   if (!line?.projectedScore || !matchUpStatus) return [];
   const { dualMatchUpId: matchUpId, dualRewrite } = line;
   // With no line left holding a result the dual is unplayed. It keeps no 0-0 and no copy of its inherited format.
-  const unplayed = matchUpStatus === TO_BE_PLAYED;
+  const unplayed = matchUpStatus === TO_BE_PLAYED && !(scored && linesHoldResult(line.projectedTieMatchUps));
   const tally = line.keepsDualDecision
     ? { keepsDecision: true as const }
     : {
@@ -450,11 +463,15 @@ export function dualTallyOps(
       matchUpStatus,
       ...(unplayed && { initializesScore: true as const }),
       // a schedule on a line that held no result takes nothing from its dual
-      ...(unplayed && !schedulesOnly && { restoreDualSides: true as const }),
+      ...(unplayed && !schedulesOnly && !scored && { restoreDualSides: true as const }),
       ...(unplayed && dualRewrite.inheritsTieFormat && { clearsInheritedTieFormat: true as const }),
       ...(line.projectedWinningSide && { winningSide: line.projectedWinningSide as 1 | 2 }),
       ...(!line.keepsDualDecision && !unplayed && { score: line.projectedScore as Score }),
-      dualTally: { ...tally, ...(unreturned && { unreturned: true as const }) },
+      dualTally: {
+        ...tally,
+        ...(scored && { teamFirst: true as const }),
+        ...(unreturned && { unreturned: true as const }),
+      },
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
   ];

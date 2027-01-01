@@ -115,6 +115,41 @@ export function bareTeamNotPlayed({ request, view, route, write, step }: LocalCa
   return route === 'clear' && !!view.isTeam && !request.flags.enableAutoCalc && !request.flags.disableAutoCalc;
 }
 
+// A set takes the removal path, while score text alone may stay on the
+// line. Only the caller can choose between them from the submitted score.
+export function scoredTeamNotPlayed(args: LocalCall): boolean {
+  const { request, view, route, write, step } = args;
+  if (!step || request.matchUpStatus !== NOT_PLAYED || write?.matchUpStatus !== NOT_PLAYED) return false;
+  const score = view.dualProjection ? view.dualProjection.submittedScore : request.score;
+  if (!score?.sets?.length && !score?.scoreStringSide1 && !score?.scoreStringSide2) return false;
+  const discarded = route === REMOVE_DIRECTED && !!write.resetsScore;
+  if (view.line)
+    return (
+      !view.line.autoCalcDisabled &&
+      !view.line.dualWinningSide &&
+      !localUnplayedSet(args) &&
+      (discarded || route === 'only-score')
+    );
+  if (!view.isTeam) return false;
+  // A switch without a tally has its own clear path. Turning scoring off
+  // with score text on an automatic team also needs its existing score.
+  if (route === 'clear') {
+    if (request.flags.enableAutoCalc && !view.group) return false;
+    if (request.flags.disableAutoCalc && !indexed(view, request.matchUpId)?.disableAutoCalc) return false;
+  }
+  // A receipt from this team on a later match can need withdrawal.
+  if (
+    !view.existing.winningSide &&
+    [view.targets.winnerMatchUpId, view.targets.loserMatchUpId].some((id) =>
+      Object.values(indexed(view, id)?.sideExitProvenance ?? {}).some(
+        (mark) => mark?.sourceMatchUpId === request.matchUpId,
+      ),
+    )
+  )
+    return false;
+  return discarded || route === 'clear';
+}
+
 export function localReason(args: LocalCall): AbstainReason | undefined {
   const { route, write, view } = args;
   if (entersDrawnResult(view, route, write)) return undefined;
@@ -123,7 +158,7 @@ export function localReason(args: LocalCall): AbstainReason | undefined {
   if (!route || !write || !local) return 'route';
   // A submitted set routes NOT_PLAYED through removal. The planned
   // reset already supplies the empty score, and removal owns the reply.
-  if (localUnplayedSet(args) || bareTeamNotPlayed(args)) return;
+  if (localUnplayedSet(args) || bareTeamNotPlayed(args) || scoredTeamNotPlayed(args)) return;
   // These statuses belong to the match itself. Only a decider can be
   // marked unnecessary outside a dual.
   if (

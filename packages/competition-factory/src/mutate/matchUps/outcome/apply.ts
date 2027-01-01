@@ -24,7 +24,7 @@ import {
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import { INVALID_VALUES, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import type { BuildViewArgs, OutcomeView, PlanShape, Route } from './types';
-import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, NOT_PLAYED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -198,6 +198,8 @@ export function applyOwnedPlan({
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   const { prefix: ops, cleanup } = splitScoredTimeCleanup(completedOps);
   const stored = new Map(args.matchUpsMap?.drawMatchUps.map((matchUp) => [matchUp.matchUpId, matchUp]));
+  const first = ops.find((op): op is ResultOp => op.op === 'setMatchUpResult' && !!op.dualTally?.teamFirst);
+  const timed = first && stored.get(first.matchUpId)?.schedule?.scoredTime;
   const cleanupTargets = cleanup.flatMap(({ matchUpId }) => {
     const matchUp = stored.get(matchUpId);
     return matchUp ? [matchUp] : [];
@@ -265,7 +267,12 @@ export function applyOwnedPlan({
   const released = releasedNotices(ops);
   const advancedLast = lastAdvances(ops);
   const tallyMatchUpId = tallyNoticeTarget(ops, args);
+  // A changed tally is delivered before the changed line. The score
+  // writes themselves still announce the line first.
+  if (first) deferChangedResult(first.matchUpId);
   const settled = namedWriters(ops);
+  if (first && timed && !stored.get(first.matchUpId)?.schedule?.scoredTime)
+    settled.set(first.matchUpId, 'reconcileScoredTimes');
   for (const step of nativeNoticeSteps(ops, args.request?.matchUpId, stored, settled)) {
     if (step.kind === 'assignments') {
       announceAssignmentBoundary(step, args);
@@ -470,7 +477,14 @@ function nativeNoticeSteps(
         else if (step.kind === 'score') step.rank = -2;
       }
     }
+  // A team withdrawn from both seats releases its winner before the
+  // line-up at the loser's seat, even though line-ups are prepared first.
   let reconcileRank = ops.length * 3;
+  if (sourceFirst && sourceId && stored.get(sourceId)?.matchUpStatus === NOT_PLAYED) {
+    for (const step of ordered) {
+      if (step.kind === 'modify' && settled.get(step.matchUpId) === 'removeDirectedLoser') step.rank = reconcileRank++;
+    }
+  }
   for (const [matchUpId] of stored) {
     const notice = last.get(matchUpId);
     if (notice && settled.get(matchUpId) === 'reconcileScoredTimes') notice.rank = reconcileRank++;
