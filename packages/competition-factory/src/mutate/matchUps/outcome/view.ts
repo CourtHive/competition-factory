@@ -1616,6 +1616,19 @@ function hasResult(matchUp?: HydratedMatchUp): boolean {
   );
 }
 
+// Advancement marks the selected loser's assignment. The winners
+// went with that player, in an order chosen at the same time.
+function selectedFromRound(structure?: Structure, roundNumber?: number): boolean {
+  return (
+    !!roundNumber &&
+    !!positionAssignmentsOf(structure)?.some((assignment) =>
+      assignment.extensions?.some(
+        ({ name, value }) => name === 'luckyAdvancement' && isObject(value) && value.fromRoundNumber === roundNumber,
+      ),
+    )
+  );
+}
+
 export function luckyPreFeed(drawDefinition: DrawDefinition, matchUp: MatchUp, structure?: Structure): boolean {
   const structureMatchUps = matchUpsOf(structure);
   if (!isLuckyBasedDraw(drawDefinition?.drawType) || !matchUp.roundNumber || !structureMatchUps) return false;
@@ -2062,7 +2075,21 @@ export function buildOutcomeView(
   const targets = downstreamTargets(
     args,
     matchUp,
-    { requireForScoring, matchUpId: matchUpTieId || request.matchUpId, inContextDrawMatchUps, drawDefinition },
+    {
+      matchUpId: matchUpTieId || request.matchUpId,
+      // A correction can withdraw its winner privately before putting the
+      // same winner back. Only the submitted change can displace them.
+      winnerBySelection:
+        submitted &&
+        !isTeam &&
+        !matchUpTieId &&
+        !!matchUp.winningSide &&
+        matchUp.winningSide !== request.winningSide &&
+        selectedFromRound(structure, matchUp.roundNumber),
+      inContextDrawMatchUps,
+      requireForScoring,
+      drawDefinition,
+    },
     keepCalledOffLines,
   );
   const targetData = targets.targetData;
