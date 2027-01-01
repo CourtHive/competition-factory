@@ -144,6 +144,7 @@ import {
 } from './plan/teamPlan';
 import {
   applyValuesReason,
+  awaitsLoserSelection,
   clearedSingleExit,
   correctedSingleExit,
   relabelledExit,
@@ -451,7 +452,10 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   // a TEAM line directs nothing, its targets being its dual's: its result removed or corrected takes back and re-enters
   // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
-    const removal = view.line ? undefined : removalReason(view, direction, carryOf(args), true);
+    // A replacement's private clear has no step of its own. It must
+    // prove the whole replacement, including any new loser placement.
+    const waiting = args.step && !direction && awaitsLoserSelection(view);
+    const removal = view.line || waiting ? undefined : removalReason(view, direction, carryOf(args), true);
     if (removal) return arrivalDecision(args, removal);
   } else if (view.existing.winningSide && !view.line && !sameWinner && !reentered && !changing && !swapping)
     return heldWinner(args);

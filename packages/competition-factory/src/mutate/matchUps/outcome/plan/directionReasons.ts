@@ -255,6 +255,26 @@ function reservationReason(view: OutcomeView, winningSide: 1 | 2): boolean {
   );
 }
 
+// Before selection neither player has moved. After selection the loser can be
+// placed with the winners instead, so an empty seat on the loser link isn't enough.
+export function awaitsLoserSelection(view: OutcomeView): boolean {
+  const { targets, inContextDrawMatchUps } = view;
+  if (!targets.luckyPreFeed || view.isTeam || view.teamsAsPlayers || view.line) return false;
+  if (targets.winnerMatchUpId || targets.winnerLink || targets.winner || targets.byeTarget) return false;
+  const { source, loserStructureId, loserTargetSeat } = targets;
+  const { structureId, roundNumber } = source;
+  if (!structureId || !roundNumber || !inContextDrawMatchUps?.length) return false;
+  if (!targets.loserMatchUpId || targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit) return false;
+  if (!targets.loserLink || targets.loserLink.linkCondition || !loserStructureId || !loserTargetSeat?.free)
+    return false;
+  return !inContextDrawMatchUps.some(
+    (match) =>
+      (match.structureId === loserStructureId ||
+        (match.structureId === structureId && (match.roundNumber ?? 0) > roundNumber)) &&
+      match.sides?.some((side) => !!side.participantId),
+  );
+}
+
 // Three "a direction taken back" rules are kept apart on purpose. This one and `resultRemovalReason` (`plan.ts`) will
 // share the op builder but not their walls: this route walls `tallied` as `tallied && !group` with a dual exempt from
 // `link`, the other as `group || tallied` with no exemption, and the two name `link` and `tallied` in opposite order,
@@ -372,7 +392,7 @@ function reenteredLoserReason(
 ): AbstainReason | undefined {
   const { matchUpId: sourceId } = request;
   const { targets } = view;
-  if (!loser && !targets.loserMatchUpId) return undefined;
+  if (!loser && (!targets.loserMatchUpId || awaitsLoserSelection(view))) return undefined;
   const seat = targets.loserTargetSeat;
   if (!loser?.arrives || loser.bye || loser.carriedPast || loser.converged) return 'loser';
   if (!seat || seat.participantId !== loser.participantId) return 'loser';
