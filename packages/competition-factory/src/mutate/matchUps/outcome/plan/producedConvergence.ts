@@ -2,6 +2,7 @@ import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/match
 import { SINGLE_EXITS, indexed, pairedFeeder, onwardFrom } from './planShared';
 import { ownByeChain, unfillableByeChain, walkChain } from './byeChain';
 import { convergedLoser, type LandingService } from './directionOps';
+import { claimEdges } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { convergedWrite } from './convergedWrite';
 import { releaseWalk } from '../unwindWalk';
@@ -20,6 +21,7 @@ import type { AbstainReason, SeatObligation, DirectionPlan, MatchUpWrite, Outcom
 import { BYE, COMPLETED, IN_PROGRESS, TO_BE_PLAYED, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
 import type { ConvergedContext, ConvergedWrite } from './convergedWrite';
+import type { Claim } from './placementClaims';
 import type { ProducedTarget } from './producedTarget';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ByeChain } from './byeChain';
@@ -227,14 +229,12 @@ function directAward(
     other.drawPosition &&
     paired?.matchUpStatus === BYE &&
     paired.drawPositions?.includes(other.drawPosition);
-  if (other?.bye || (!waiting && !eligiblePeer(entry, paired, other))) return undefined;
+  if (other?.bye) return undefined;
+  const unnamedMayWin = !view.participants.requireForScoring;
+  const peer: Claim | undefined = waiting ? { kind: 'open' } : eligiblePeer(view, unnamedMayWin, entry, paired, other);
+  if (!peer) return undefined;
   const side = produced.winningSide === 1 ? 2 : 1;
-  const result = resolveProduced(
-    entry,
-    side,
-    status,
-    other?.participantId ? { kind: 'entrant', participantId: other.participantId } : { kind: 'open' },
-  );
+  const result = resolveProduced(entry, side, status, peer);
   if (!result) return undefined;
   const position = other?.drawPosition;
   const onward = position ? onwardFrom(view, entry, position) : undefined;
@@ -264,18 +264,50 @@ function directAward(
   return release && [...release, ...award];
 }
 
+// A number carried through a win or a bye has earned its place even before
+// assignment. Feed-round and qualifier reservations are still waiting.
 function eligiblePeer(
+  view: OutcomeView,
+  unnamedMayWin: boolean,
   entry: HydratedMatchUp,
   paired?: HydratedMatchUp,
-  other?: { participantId?: string; drawPosition?: number },
-) {
-  if (entry.feedRound) return !other?.participantId && !!other?.drawPosition;
-  if (!other?.participantId) return !other?.drawPosition && paired?.matchUpStatus === TO_BE_PLAYED;
-  return (
-    !!other.drawPosition &&
-    (paired?.matchUpStatus === BYE ||
-      (!!paired?.winningSide && (paired.matchUpStatus === COMPLETED || SINGLE_EXITS.has(paired.matchUpStatus))))
+  other?: { participantId?: string; drawPosition?: number; qualifier?: boolean },
+): Claim | undefined {
+  if (entry.feedRound) return !other?.participantId && other?.drawPosition ? { kind: 'open' } : undefined;
+  if (!other?.drawPosition)
+    return !other?.participantId && paired?.matchUpStatus === TO_BE_PLAYED ? { kind: 'open' } : undefined;
+  if (
+    paired?.matchUpStatus !== BYE &&
+    !(paired?.winningSide && (paired.matchUpStatus === COMPLETED || SINGLE_EXITS.has(paired.matchUpStatus)))
+  )
+    return undefined;
+  if (other.participantId) return { kind: 'entrant', participantId: other.participantId };
+  if (!unnamedMayWin || other.qualifier || reservedForArrival(view, entry, other.drawPosition)) return undefined;
+  return { kind: 'position' };
+}
+
+// A BYE can carry an empty reservation through several rounds. Check the
+// link at the place where the position entered, not just the last feeder.
+function reservedForArrival(view: OutcomeView, entry: HydratedMatchUp, position: number): boolean {
+  const { drawDefinition, inContextDrawMatchUps } = view;
+  if (!drawDefinition || !inContextDrawMatchUps) return true;
+  if (!drawDefinition.links?.some((link) => link.target.structureId === entry.structureId)) return false;
+  const path = new Set(
+    inContextDrawMatchUps
+      .filter((m) => !m.collectionId && m.structureId === entry.structureId && m.drawPositions?.includes(position))
+      .map((m) => m.matchUpId),
   );
+  return inContextDrawMatchUps.some((from) => {
+    if (from.collectionId || from.structureId === entry.structureId) return false;
+    const loser = from.loserMatchUpId && path.has(from.loserMatchUpId);
+    const winner = from.winnerMatchUpId && path.has(from.winnerMatchUpId);
+    if (!loser && !winner) return false;
+    const { targetMatchUps } = claimEdges({ drawDefinition, inContextDrawMatchUps }, from);
+    return !!(
+      (loser && targetMatchUps?.loserTargetDrawPosition === position) ||
+      (winner && targetMatchUps?.winnerTargetDrawPosition === position)
+    );
+  });
 }
 
 export function producedExitOps(

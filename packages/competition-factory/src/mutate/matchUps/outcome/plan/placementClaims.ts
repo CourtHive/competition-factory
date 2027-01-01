@@ -323,7 +323,7 @@ type Exit = typeof WALKOVER | typeof DEFAULTED;
 export type Claim =
   | { kind: 'entrant'; participantId: string }
   | { kind: 'exit'; status: Exit; participantId?: string; reason?: string }
-  | { kind: 'open' | 'bye' | 'qualifier' };
+  | { kind: 'open' | 'bye' | 'qualifier' | 'position' };
 
 export type Resolution = {
   status: MatchUpStatusUnion;
@@ -365,7 +365,8 @@ function opposed(
   if (other.kind === 'qualifier' && stored.winningSide === side && stored.matchUpStatus === status)
     return { status, winner: side };
   // A produced exit has no loser. Reserve the linked seat even while its winner is pending.
-  if (other.kind !== 'entrant') return participantId ? { status } : { status, loser: { kind: 'bye' } };
+  if (other.kind !== 'entrant' && other.kind !== 'position')
+    return participantId ? { status } : { status, loser: { kind: 'bye' } };
   if (!participantId) return { status, winner: side, onward: other, loser: { kind: 'bye' } };
   const loser: Claim = policy.propagateExitStatus ? exit : { kind: 'entrant', participantId };
   return { status, winner: side, onward: other, loser };
