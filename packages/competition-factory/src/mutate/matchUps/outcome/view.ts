@@ -64,6 +64,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { unreadableFeed } from './readOutcomeEdges';
 import { isObject } from '@Tools/objects';
+import { bareResultRequest } from './plan/planShared';
 import { holdsReasons } from './reasons';
 import { overlap } from '@Tools/arrays';
 import {
@@ -2141,6 +2142,7 @@ export function buildOutcomeView(
     inContextMatchUp,
     { drawDefinition, matchUpsMap, structure, event },
     submitted,
+    requireForScoring,
     isTeam ? (matchUp as HydratedMatchUp) : undefined,
   );
 
@@ -2621,6 +2623,16 @@ function scoreOnChangedExit(
   return tallyAfterTeamClear({ ...context, matchUp })?.score;
 }
 
+// A scored line entered by hand may lack the names automatic scoring
+// requires. Leave the existing handling of such switches alone.
+function canRestoreLines(dual: HydratedMatchUp, structure?: Structure): boolean {
+  return !dual.tieMatchUps?.some((line) => {
+    if (!line.winningSide || unplayedLine(line)) return false;
+    const named = line.sides?.filter((side) => side.participantId).length ?? 0;
+    return !named || (named === 1 && !isAdHoc({ structure }) && !isExit(line.matchUpStatus));
+  });
+}
+
 // Only the submitted clear substitutes the result earned on the lines.
 // A temporary clear inside a correction must remain a bare clear.
 function teamResults(
@@ -2628,6 +2640,7 @@ function teamResults(
   inContextMatchUp: HydratedMatchUp | undefined,
   context: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'>,
   submitted: boolean,
+  requireForScoring: boolean,
   team?: HydratedMatchUp,
 ) {
   const releasedExit = resultAfterClear(request, inContextMatchUp, context, submitted);
@@ -2635,7 +2648,32 @@ function teamResults(
   if (team && request.flags.enableAutoCalc) {
     dualProjection = projectTeamOutcome({ matchUp: team, ...context }, request);
     if (submitted && request.matchUpStatus === NOT_PLAYED) dualProjection.submittedScore = request.score;
-    if (!releasedExit && dualProjection.score)
+    // Enabling without a result releases the hand decision just as a clear
+    // with enable would. A standing line can leave an active 0-0 tally.
+    const enableOnly =
+      submitted &&
+      !request.flags.disableAutoCalc &&
+      !request.matchUpStatus &&
+      !request.winningSide &&
+      bareResultRequest(request) &&
+      !!inContextMatchUp &&
+      (!requireForScoring || canRestoreLines(inContextMatchUp, context.structure));
+    if (enableOnly) {
+      const status = projectedDualStatus({
+        dualMatchUp: { ...inContextMatchUp, matchUpStatus: TO_BE_PLAYED, winningSide: undefined },
+        projectedWinningSide: dualProjection.projectedWinningSide,
+        projectedTieMatchUps: inContextMatchUp.tieMatchUps,
+        projectedScore: dualProjection.score,
+        structure: context.structure,
+      });
+      dualProjection.switchStatus = status;
+      // A cancellation or dead rubber alone leaves no score. A line
+      // advanced by a bye can already have given the dual a 0-0 tally.
+      if (status === TO_BE_PLAYED && !team.tieMatchUps?.some((line) => line.matchUpStatus === BYE)) {
+        dualProjection.score = undefined;
+        dualProjection.unscored = true;
+      }
+    } else if (!releasedExit && dualProjection.score)
       dualProjection.onClear = resultAfterClear(request, inContextMatchUp, context, submitted, dualProjection);
   }
   return { releasedExit, dualProjection };
