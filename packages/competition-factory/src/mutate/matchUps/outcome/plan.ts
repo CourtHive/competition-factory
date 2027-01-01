@@ -1887,7 +1887,8 @@ function planResult(args: PlanArgs): OutcomePlan {
 // A team moving through the draw as an individual still owns the scoring
 // switch. Keep the placement plan and its return, and use the standing
 // lines alone for the dual's score and status.
-function switchedTeamResult({ view, request }: PlanArgs, plan: OutcomePlan): OutcomePlan | undefined {
+function switchedTeamResult(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undefined {
+  const { view, request } = args;
   const tally = view.dualProjection;
   if (!tally?.switchStatus || !plan.ops || plan.recordedResult) return;
   const matchUpStatus = tally.switchStatus;
@@ -1902,7 +1903,9 @@ function switchedTeamResult({ view, request }: PlanArgs, plan: OutcomePlan): Out
       clearsResult: tally.unscored ? true : undefined,
     };
   });
-  return { ...plan, ops };
+  // Recheck the amended operations so the final write includes the
+  // placements and line-ups settled for this result.
+  return args.settles?.(ops) ? undefined : { ...plan, ops };
 }
 
 // A clear that counts the lines uses the same team format and line-ups as a deciding line.
