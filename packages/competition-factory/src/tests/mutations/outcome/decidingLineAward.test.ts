@@ -107,6 +107,19 @@ function state({ first, other, receiver }: ReturnType<typeof start>, bye: boolea
 }
 const situations = ['waiting', 'carry cleared', 'double cleared', 'carried', 'played', 'double'] as const;
 
+function enterOther(
+  other: ReturnType<typeof start>['other'],
+  situation: (typeof situations)[number],
+  award: typeof WALKOVER | typeof DEFAULTED,
+  double: typeof DOUBLE_WALKOVER | typeof DOUBLE_DEFAULT,
+) {
+  if (situation === 'carried' || situation === 'carry cleared')
+    enter(other, { matchUpStatus: award, winningSide: 1 }, { propagateExitStatus: true });
+  if (situation === 'double' || situation === 'double cleared') enter(other, { matchUpStatus: double });
+  if (situation === 'played') enter(other, { matchUpStatus: COMPLETED, winningSide: 1 }, { disableAutoCalc: true });
+  if (situation.endsWith('cleared')) enter(other, clear);
+}
+
 for (const profile of draws) {
   for (const award of [WALKOVER, DEFAULTED] as const) {
     const double = award === WALKOVER ? DOUBLE_WALKOVER : DOUBLE_DEFAULT;
@@ -115,18 +128,15 @@ for (const profile of draws) {
       win(first, 1);
       const winningSide = players(loserGoesTo(first)).findIndex((id) => !id) + 1;
       enter(receiver, { matchUpStatus: award, winningSide });
-      if (situation === 'carried' || situation === 'carry cleared')
-        enter(other, { matchUpStatus: award, winningSide: 1 }, { propagateExitStatus: true });
-      if (situation === 'double' || situation === 'double cleared') enter(other, { matchUpStatus: double });
-      if (situation === 'played') enter(other, { matchUpStatus: COMPLETED, winningSide: 1 }, { disableAutoCalc: true });
-      if (situation.endsWith('cleared')) enter(other, clear);
+      enterOther(other, situation, award, double);
 
       const feederSides = () => [first, other].map(({ matchUpId }) => structuredClone(stored(matchUpId).sides));
       const seated = feederSides();
       const target = stored(receiver.matchUpId);
       const carried = situation === 'carried';
       const bye = situation === 'double';
-      expect(target.matchUpStatus).toBe(bye ? BYE : carried ? double : award);
+      const expectedAward = carried ? double : award;
+      expect(target.matchUpStatus).toBe(bye ? BYE : expectedAward);
       if (situation !== 'played') {
         const receipts = Object.values(target.sideExitProvenance ?? {});
         expect(receipts).toHaveLength(carried ? 2 : 1);
