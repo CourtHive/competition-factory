@@ -14,7 +14,7 @@ import { setClock } from '@Tools/clock';
 // constants
 import { COMPLETED, NOT_PLAYED } from '@Constants/matchUpStatusConstants';
 import { MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
-import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
+import { AD_HOC, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import { SINGLES } from '@Constants/eventConstants';
 
 const singles = {
@@ -125,4 +125,26 @@ it('counts no games from a played line before the hand score is entered', () => 
     expect(tally).toStrictEqual(expected[defined(participantId)]);
     expect(tally).toMatchObject({ gamesWon: 0, gamesLost: 0 });
   }
+});
+
+it('counts a hand-scored result in an ad hoc team draw with the event games format', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  const tieFormat = { collectionDefinitions: [singles], winCriteria: { aggregateValue: true } };
+  generateTeams({ drawSize: 8, drawType: AD_HOC, automated: true, roundsCount: 3, tieFormat });
+  const hand = defined(matches()[0]);
+  const prepared = structuredClone(storedRecord());
+  const params = { drawId, matchUpId: hand.matchUpId, disableAutoCalc: true, outcome };
+  const call = playCall({ prepared, params });
+  expect(call.result).toStrictEqual({ success: true, context: {} });
+  expect(call.arrayStack).toBe(true);
+  assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+  expect(call.notices.some((n) => n.startsWith(MODIFY_POSITION_ASSIGNMENTS + ' '))).toBe(true);
+  expect(stored(hand.matchUpId)).toMatchObject({ ...outcome, disableAutoCalc: true });
+  const assigned = defined(positionAssignmentsOf(draw().structures?.[0]));
+  const expected = defined(engine.tallyParticipantResults({ matchUps: matches() }).participantResults);
+  const actual = Object.fromEntries(assigned.map((p) => [defined(p.participantId), p.tally]));
+  expect(actual).toStrictEqual(expected);
+  const [first, second] = defined(hand.sides);
+  expect(actual[defined(first.participantId)]).toMatchObject({ gamesWon: 0, gamesLost: 2 });
+  expect(actual[defined(second.participantId)]).toMatchObject({ gamesWon: 2, gamesLost: 0 });
 });
