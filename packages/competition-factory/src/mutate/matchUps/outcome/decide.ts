@@ -1029,15 +1029,23 @@ function heldTeamMatchRefusal(args: BuildViewArgs, view: OutcomeView): ResultTyp
 // A line needs participants even when its result cannot change the team decision.
 function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route): Refusal | undefined {
   if (!view.line) return;
-  // A played winner on a manual line still needs players. Preserve the public failure path.
+  // A manual winner and a withdrawal both check the line's own assignments.
+  // Without assigned positions, enabling on an unplayed award still
+  // goes through its status check first.
+  const manualScore =
+    request.flags.disableAutoCalc !== false &&
+    (route === 'winner' || (route === REMOVE_DIRECTED && !isExit(view.line.dualMatchUpStatus)));
+  const enableWithPositions = request.flags.enableAutoCalc && view.participants.required;
+  const playedWinner =
+    route === 'winner' && request.winningSide && (!request.matchUpStatus || request.matchUpStatus === COMPLETED);
+  // With a team still to come, the status or the vacant winner's seat
+  // can give a more specific refusal before the players are checked.
   if (
     view.line.autoCalcDisabled &&
     view.line.teamsSeated &&
     !view.participants.count &&
-    route === 'winner' &&
-    request.winningSide &&
-    (!request.matchUpStatus || request.matchUpStatus === COMPLETED) &&
-    !lineValidToScore(view, request)
+    view.participants.requireForScoring &&
+    (playedWinner || (manualScore && (enableWithPositions || !lineValidToScore(view, request))))
   ) {
     return refuse(33, MISSING_ASSIGNMENTS, {
       extra: { stack: ['attemptToModifyScore', 'noDownStreamDependencies', 'setMatchUpStatus'] },
