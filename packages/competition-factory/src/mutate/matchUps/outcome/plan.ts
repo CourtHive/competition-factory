@@ -1882,7 +1882,31 @@ function planResult(args: PlanArgs): OutcomePlan {
   const done = wholeCarry(args, ordered);
   const resumed = done.ops && !done.recordedResult ? { ...done, ops: decidedAfterWithdrawal(args, done.ops) } : done;
   const kept = seatCalledOffWinner(args, keepsLineUps(args, resumed));
-  return releasedTeamResult(args, kept) ?? withPlayedExits(args, kept);
+  return switchedTeamResult(args, kept) ?? releasedTeamResult(args, kept) ?? withPlayedExits(args, kept);
+}
+
+// A team moving through the draw as an individual still owns the scoring
+// switch. Keep the placement plan and its return, and use the standing
+// lines alone for the dual's score and status.
+function switchedTeamResult(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undefined {
+  const { view, request } = args;
+  const tally = view.dualProjection;
+  if (!tally?.switchStatus || !plan.ops || plan.recordedResult) return;
+  const matchUpStatus = tally.switchStatus;
+  const ops = plan.ops.map((op): OutcomeOp => {
+    if (op.op !== 'setMatchUpResult' || op.matchUpId !== request.matchUpId) return op;
+    return {
+      ...op,
+      matchUpStatus,
+      disableAutoCalc: autoCalcWrite(request, view),
+      score: tally.score,
+      resetsScore: undefined,
+      clearsResult: tally.unscored ? true : undefined,
+    };
+  });
+  // Recheck the amended operations so the final write includes the
+  // placements and line-ups settled for this result.
+  return args.settles?.(ops) ? undefined : { ...plan, ops };
 }
 
 // A clear that counts the lines uses the same team format and line-ups as a deciding line.

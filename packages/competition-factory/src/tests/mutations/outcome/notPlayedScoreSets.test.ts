@@ -30,6 +30,7 @@ import {
   COMPLETED,
   DEFAULTED,
   DOUBLE_WALKOVER,
+  IN_PROGRESS,
   NOT_PLAYED,
   TO_BE_PLAYED,
 } from '@Constants/matchUpStatusConstants';
@@ -240,17 +241,41 @@ it('stores both team positions when the draw has no line-ups', () => {
   ]);
 });
 
+function announcedIds(notices: string[]) {
+  return notices
+    .filter((item) => item.startsWith(UPDATE_INCONTEXT_MATCHUP + ' '))
+    .map((item) => JSON.parse(item.slice(item.indexOf(' ') + 1)).inContextMatchUp.matchUpId);
+}
+
 it('announces the dual before its unplayed line after automatic scoring resumes', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  generateTeams({ drawSize: 4 });
+  const dual = at('Main', 1);
+  const line = defined(lines(dual)[2]);
+  expect(engine.disableTieAutoCalc({ drawId, matchUpId: dual.matchUpId }).success).toBe(true);
+  enter(line, played(1));
+  expect(engine.setMatchUpStatus({ drawId, matchUpId: dual.matchUpId, enableAutoCalc: true }).success).toBe(true);
+  expect(stored(dual.matchUpId)).toMatchObject({ matchUpStatus: IN_PROGRESS, score: { scoreStringSide1: '1-0' } });
+
+  const ids = announcedIds(submitDiscarded(line.matchUpId));
+  expect(ids).toStrictEqual([dual.matchUpId, line.matchUpId]);
+  expect(stored(dual.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(stored(dual.matchUpId)).not.toHaveProperty('score');
+});
+
+it('announces only the unplayed line when its team match was already automatic and unscored', () => {
   setClock('2026-10-25T00:01:00.000Z');
   generateTeams({ drawSize: 4 });
   const dual = at('Main', 1);
   expect(engine.setMatchUpStatus({ drawId, matchUpId: dual.matchUpId, enableAutoCalc: true }).success).toBe(true);
   const line = defined(lines(dual)[2]);
-  const notices = submitDiscarded(line.matchUpId);
-  const ids = notices
-    .filter((item) => item.startsWith(UPDATE_INCONTEXT_MATCHUP + ' '))
-    .map((item) => JSON.parse(item.slice(item.indexOf(' ') + 1)).inContextMatchUp.matchUpId);
-  expect(ids).toStrictEqual([dual.matchUpId, line.matchUpId]);
+  expect(stored(dual.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+  expect.soft(stored(dual.matchUpId)).not.toHaveProperty('score');
+
+  const ids = announcedIds(submitDiscarded(line.matchUpId));
+  expect(ids).toStrictEqual([line.matchUpId]);
+  expect(stored(dual.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(stored(dual.matchUpId)).not.toHaveProperty('score');
 });
 
 it('announces the group tally after a direct team correction discards the games', () => {

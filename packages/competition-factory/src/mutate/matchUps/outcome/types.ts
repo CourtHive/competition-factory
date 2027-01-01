@@ -257,6 +257,8 @@ export type OutcomeView = {
   dualProjection?: {
     /** Automatic scoring may replace the caller's score with no score. */
     submittedScore?: Score;
+    /** Only the scoring switch was submitted. The lines supply the result. */
+    switchStatus?: MatchUpStatusUnion;
     /** A clear restoring automatic scoring takes the line tally after checking the submitted call. */
     onClear?: OutcomeView['releasedExit'];
     projectedWinningSide?: number;
