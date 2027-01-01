@@ -673,7 +673,8 @@ export function unwindLoserSeats(
 }
 
 export function loserSeatOf(draw: DrawContext, matchUpId: string, depth = 0): WinnerLoserSeat | undefined {
-  const { targetMatchUps, targetLinks } = positionTargets({ ...draw, matchUpId }) ?? {};
+  const targets = positionTargets({ ...draw, matchUpId });
+  const { targetMatchUps, targetLinks } = targets;
   const matchUp = targetMatchUps?.loserMatchUp;
   const drawPosition = targetMatchUps?.loserTargetDrawPosition;
   if (!matchUp || !drawPosition) return undefined;
@@ -684,8 +685,16 @@ export function loserSeatOf(draw: DrawContext, matchUpId: string, depth = 0): Wi
       : undefined;
   const seat = loserTargetSeat(draw.drawDefinition, matchUp.structureId, drawPosition, matchUp.drawPositions);
   const standingBye = inactiveStandingBye(draw, matchUp, drawPosition, seat);
+  // Two BYEs can also make the next match a BYE. Read its own loser
+  // link so a clear can take back just the reservation that it made.
+  const advancedLoser =
+    seat?.opponentBye && seat.byeFromPropagation && !depth && matchUp.winnerMatchUpId
+      ? loserSeatOf(draw, matchUp.winnerMatchUpId, depth + 1)
+      : undefined;
   return {
+    ...(advancedLoser && { advancedLoser }),
     ...(beyond ? { beyond } : {}),
+    ...(depth && seat?.bye && sharedLoserBye(draw, targets.matchUp, targets) ? { sharedBye: true } : {}),
     seat: seat && { ...seat, ...(standingBye ? { standingBye } : {}) },
     foreignProducedSeat: foreignProducedSeat(draw, matchUp),
     drawPositions: (matchUp.drawPositions ?? []).filter((position): position is number => !!position),
@@ -1343,6 +1352,40 @@ function swapRelabels({
   return eligibility === true ? { relabels } : { changedFeed: { ...eligibility, relabels } };
 }
 
+// Two matches can feed the same loser seat when neither advances a winner.
+// The claim can come directly from a double exit or through its linked BYE.
+export function sharedLoserBye(
+  draw: DrawContext,
+  source: HydratedMatchUp | undefined,
+  targets?: PositionTargetsResult,
+) {
+  if (!source || source.winnerMatchUpId || source.tieMatchUps || source.collectionId) return false;
+  const throughBye = source.matchUpStatus === BYE;
+  if (!throughBye && !isDoubleExit(source.matchUpStatus)) return false;
+  const { loserMatchUp, loserTargetDrawPosition } = targets?.targetMatchUps ?? {};
+  if (!loserMatchUp || !loserTargetDrawPosition || loserMatchUp.matchUpStatus !== BYE) return false;
+  return draw.inContextDrawMatchUps.some((peer) => {
+    if (
+      peer.matchUpId === source.matchUpId ||
+      peer.loserMatchUpId !== loserMatchUp.matchUpId ||
+      peer.winnerMatchUpId ||
+      peer.winningSide
+    )
+      return false;
+    if (throughBye ? peer.matchUpStatus !== BYE : !isDoubleExit(peer.matchUpStatus)) return false;
+    const { targetMatchUps } = positionTargets({
+      ...draw,
+      matchUpId: peer.matchUpId,
+      inContextMatchUp: peer,
+      asReferences: true,
+    });
+    return (
+      targetMatchUps?.loserMatchUp?.structureId === loserMatchUp.structureId &&
+      targetMatchUps?.loserTargetDrawPosition === loserTargetDrawPosition
+    );
+  });
+}
+
 /** whether a stored matchUp holds reasons and exit provenance */
 function storedSideRecord(matchUpsMap: MatchUpsMap, matchUpId?: string): OutcomeView['targets']['loserMatchUpRecord'] {
   const stored = matchUpId ? matchUpsMap.drawMatchUps.find((m) => m.matchUpId === matchUpId) : undefined;
@@ -1899,6 +1942,15 @@ function positionRequirement(submitted: boolean, check: Parameters<typeof positi
   return submitted && !positionsReadyForResult(check) ? { positionsIncomplete: true } : undefined;
 }
 
+function submittedScoreWinner(request: OutcomeRequest, incomingFormat?: string) {
+  return request.score && incomingFormat
+    ? analyzeMatchUp({
+        matchUp: { score: request.score, matchUpFormat: incomingFormat },
+        matchUpFormat: incomingFormat,
+      }).calculatedWinningSide
+    : undefined;
+}
+
 export function buildOutcomeView(
   args: BuildViewArgs,
   { submitted = false, keepCalledOffLines = false } = {},
@@ -1982,13 +2034,7 @@ export function buildOutcomeView(
     matchUp.matchUpStatus === COMPLETED &&
     !!matchUp.winningSide &&
     !!analyzeMatchUp({ matchUp, matchUpFormat: storedFormat }).validMatchUpOutcome;
-  const impliedWinningSide =
-    request.score && incomingFormat
-      ? analyzeMatchUp({
-          matchUp: { score: request.score, matchUpFormat: incomingFormat },
-          matchUpFormat: incomingFormat,
-        }).calculatedWinningSide
-      : undefined;
+  const impliedWinningSide = submittedScoreWinner(request, incomingFormat);
 
   // a malformed round link, the matchUp's own or downstream, is an error in v1: § 2 row 21
   const appliedPolicies =
@@ -2008,6 +2054,7 @@ export function buildOutcomeView(
     keepCalledOffLines,
   );
   const targetData = targets.targetData;
+  const preFeed = luckyPreFeed(drawDefinition, matchUp, structure);
   const qualifying = qualifyingTarget(structure, inContextMatchUp, targetData?.targetLinks?.winnerTargetLink);
   const drawView = {
     activeDownstream: targets.activeDownstream,
@@ -2241,7 +2288,8 @@ export function buildOutcomeView(
     targets: {
       winnerMatchUpId: targetData?.targetMatchUps?.winnerMatchUp?.matchUpId,
       loserMatchUpId: targetData?.targetMatchUps?.loserMatchUp?.matchUpId,
-      luckyPreFeed: luckyPreFeed(drawDefinition, matchUp, structure),
+      luckyPreFeed: preFeed,
+      sharedLoserBye: preFeed && !isTeam && !matchUpTieId && sharedLoserBye(draw, inContextMatchUp, targetData),
       sideParticipantIds: {
         1: inContextMatchUp?.sides?.find((side) => side.sideNumber === 1)?.participantId,
         2: inContextMatchUp?.sides?.find((side) => side.sideNumber === 2)?.participantId,
