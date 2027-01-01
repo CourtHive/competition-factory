@@ -84,7 +84,7 @@ describe('row 28: a BYE on a matchUp without a bye seat', () => {
       INVALID_MATCHUP_STATUS_BYE.code,
     );
   });
-  it('CONTROL: the matchUp holding the bye is not refused', () => {
+  it('a matchUp holding a bye refuses the submitted result after the seat check', () => {
     mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawId: 'd', drawSize: 8, participantsCount: 7 }],
       nonRandom: 1,
@@ -93,12 +93,18 @@ describe('row 28: a BYE on a matchUp without a bye seat', () => {
     const bye = tournamentEngine
       .allDrawMatchUps({ drawId: 'd' })
       .matchUps.find((matchUp: any) => matchUp.matchUpStatus === BYE);
-    const result: any = tournamentEngine.setMatchUpStatus({
+    const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+    const result = tournamentEngine.setMatchUpStatus({
       drawId: 'd',
       matchUpId: bye.matchUpId,
       outcome: { matchUpStatus: BYE },
     });
-    expect(result.error).toBeUndefined();
+    expect(result).toStrictEqual({
+      error: INVALID_MATCHUP_STATUS,
+      context: { matchUpStatus: BYE },
+      stack: ['setMatchUpStatus'],
+    });
+    expect(tournamentEngine.getTournament().tournamentRecord).toStrictEqual(before);
   });
 });
 

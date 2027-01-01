@@ -32,6 +32,7 @@ import {
   carriedFeederRefusal,
   refuseOutcome,
   refuseSubmittedResult,
+  refuseSubmittedBye,
   refuseTeamWinner,
   heldTeams,
   refuse,
@@ -889,6 +890,8 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   else if (!refusal) replacement = clearWhereByeWon(args, view);
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
   if (fields?.failure) return { refused: fields.failure };
+  const bye = refuseSubmittedBye(submitted);
+  if (bye) return { refused: toResult(bye, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const decision = replacement ?? planCall(args, view);
   if (decision.refused) return { refused: decision.refused };

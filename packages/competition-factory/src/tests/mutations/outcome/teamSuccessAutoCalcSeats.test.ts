@@ -122,7 +122,7 @@ describe.each(profiles)('%s explicit TEAM auto-calculation', (profile) => {
   });
 });
 
-it('advances the occupied team past a structural BYE', () => {
+it('keeps the occupied team advanced when a caller submits the structural BYE', () => {
   for (const route of routes) {
     engine.reset();
 
@@ -137,12 +137,15 @@ it('advances the occupied team past a structural BYE', () => {
       structure().positionAssignments!.some((a) => a.drawPosition === position && a.participantId),
     );
     expect(occupied).toBeTruthy();
+    expect(structure().matchUps!.find((m) => m.roundNumber === 2)?.drawPositions).toEqual([occupied]);
+    const before = structuredClone(getTournamentRecords());
     const params = { drawId, matchUpId: bye.matchUpId, outcome: { matchUpStatus: 'BYE' as const } };
     const result =
       route === 'direct'
         ? engine.setMatchUpStatus(params)
         : engine.executionQueue([{ method: 'setMatchUpStatus', params }], route === 'queue-on');
-    expect(result.success).toBe(true);
+    expect(result.error?.code, route).toBe('ERR_INVALID_MATCHUP_STATUS');
+    expect(getTournamentRecords(), route).toStrictEqual(before);
     expect(structure().matchUps!.find((m) => m.matchUpId === bye.matchUpId)?.winningSide).toBeUndefined();
     expect(structure().matchUps!.find((m) => m.roundNumber === 2)?.drawPositions).toEqual([occupied]);
   }

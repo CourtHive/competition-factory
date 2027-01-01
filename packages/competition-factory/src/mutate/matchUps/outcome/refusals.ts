@@ -796,6 +796,13 @@ function namedTeamWinnerRefusal() {
   });
 }
 
+// Only placement can give a match a BYE. Check the caller's status
+// after the existing guards, even when the line already holds a BYE.
+export function refuseSubmittedBye({ matchUpStatus, flags }: OutcomeRequest): Refusal | undefined {
+  if (matchUpStatus !== BYE || flags.propagatingExit) return undefined;
+  return refuse(6, INVALID_MATCHUP_STATUS, { context: { matchUpStatus } });
+}
+
 // Check the submitted clear and its origin before testing the result that will stand in its place.
 export function refuseSubmittedResult(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   return refuseCall(request, view) ?? refuseStatus(request, view) ?? refuseAgainstExisting(request, view);
