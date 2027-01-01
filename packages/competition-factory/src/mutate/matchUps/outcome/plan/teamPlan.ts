@@ -231,8 +231,17 @@ function manualLineReason(
   route?: Route,
   dual?: DualCall,
 ): AbstainReason | undefined {
-  if (request.flags.disableAutoCalc === false || request.flags.enableAutoCalc || dual) return 'team';
-  if (route === 'winner' || route === REMOVE_DIRECTED) return lineValidToScore(view, request) ? undefined : 'team';
+  // Only a team call switches scoring back on. A line can still report the
+  // team's standing score, and a withdrawal leaves its team in place.
+  if (dual) return 'team';
+  const resume = request.flags.disableAutoCalc === false;
+  if (resume && route === REMOVE_DIRECTED) return undefined;
+  if (route === 'winner' || route === REMOVE_DIRECTED) {
+    // Enabling on an unnamed line still checks its assignments, even if both teams are seated.
+    if ((resume || request.flags.enableAutoCalc) && view.participants.requireForScoring && view.participants.count < 2)
+      return 'team';
+    return lineValidToScore(view, request) ? undefined : 'team';
+  }
   if (route === CLEAR_SCORE || (route === 'noop' && isDoubleExit(view.existing.matchUpStatus))) return undefined;
   return route === LINE_SCORE || route === APPLY_VALUES || route === 'only-score' ? undefined : 'team';
 }
