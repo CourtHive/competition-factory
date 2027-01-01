@@ -392,9 +392,21 @@ function reenteredLoserReason(
 ): AbstainReason | undefined {
   const { matchUpId: sourceId } = request;
   const { targets } = view;
-  if (!loser && (!targets.loserMatchUpId || awaitsLoserSelection(view))) return undefined;
+  if (!loser) {
+    if (!targets.loserMatchUpId || awaitsLoserSelection(view)) return undefined;
+    // Selection owns those seats. An exit already sent by this match still
+    // belongs to the result and may need to change or be withdrawn.
+    if (
+      targets.selectionMade &&
+      sourceId &&
+      view.inContextDrawMatchUps &&
+      !hasSourceOrigin(view.inContextDrawMatchUps, sourceId)
+    )
+      return undefined;
+    return 'loser';
+  }
   const seat = targets.loserTargetSeat;
-  if (!loser?.arrives || loser.bye || loser.carriedPast || loser.converged) return 'loser';
+  if (!loser.arrives || loser.bye || loser.carriedPast || loser.converged) return 'loser';
   if (!seat || seat.participantId !== loser.participantId) return 'loser';
   // The same loser can keep a seat beside a BYE. An exit issued by this source can have
   // travelled beyond that BYE and still need withdrawal, even if the seat itself is unchanged.

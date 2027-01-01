@@ -1618,8 +1618,11 @@ function hasResult(matchUp?: HydratedMatchUp): boolean {
 
 // Advancement marks the selected loser's assignment. The winners
 // went with that player, in an order chosen at the same time.
-function selectedFromRound(structure?: Structure, roundNumber?: number): boolean {
+function selectedFromRound(structure: Structure | undefined, matchUp: MatchUp, matchUpTieId?: string): boolean {
+  const { roundNumber, winningSide } = matchUp;
   return (
+    !matchUpTieId &&
+    !!winningSide &&
     !!roundNumber &&
     !!positionAssignmentsOf(structure)?.some((assignment) =>
       assignment.extensions?.some(
@@ -2070,6 +2073,7 @@ export function buildOutcomeView(
   if (isObject(policyDefinitions)) Object.assign(appliedPolicies, policyDefinitions);
   const requireForScoring = appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring !== false;
 
+  const selectionMade = selectedFromRound(structure, matchUp, matchUpTieId);
   const targets = downstreamTargets(
     args,
     matchUp,
@@ -2077,12 +2081,7 @@ export function buildOutcomeView(
       matchUpId: matchUpTieId || request.matchUpId,
       // A correction can withdraw its winner privately before putting the
       // same winner back. Only the submitted change can displace them.
-      advancesBySelection:
-        submitted &&
-        !matchUpTieId &&
-        !!matchUp.winningSide &&
-        matchUp.winningSide !== request.winningSide &&
-        selectedFromRound(structure, matchUp.roundNumber),
+      advancesBySelection: submitted && matchUp.winningSide !== request.winningSide && selectionMade,
       inContextDrawMatchUps,
       requireForScoring,
       drawDefinition,
@@ -2325,6 +2324,7 @@ export function buildOutcomeView(
       winnerMatchUpId: targetData?.targetMatchUps?.winnerMatchUp?.matchUpId,
       loserMatchUpId: targetData?.targetMatchUps?.loserMatchUp?.matchUpId,
       luckyPreFeed: preFeed,
+      selectionMade,
       sharedLoserBye: preFeed && !isTeam && !matchUpTieId && sharedLoserBye(draw, inContextMatchUp, targetData),
       sideParticipantIds: {
         1: inContextMatchUp?.sides?.find((side) => side.sideNumber === 1)?.participantId,

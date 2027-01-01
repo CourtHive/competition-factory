@@ -274,6 +274,8 @@ export type OutcomeView = {
     directLoserSeat?: { matchUpId: string; sideNumber: 1 | 2; key: string };
     /** a lucky draw's pre-feed round: nobody advances from it */
     luckyPreFeed: boolean;
+    /** A separate advancement has already placed the players from this round. */
+    selectionMade?: boolean;
     /** A standing double exit on another feeder reserves this same loser seat. */
     sharedLoserBye?: boolean;
     sideParticipantIds: { 1?: string; 2?: string };
