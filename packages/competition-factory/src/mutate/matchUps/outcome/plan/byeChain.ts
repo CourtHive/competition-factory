@@ -4,7 +4,7 @@ import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
-import { calledOffTeamWaits, indexed, lowerFirst, onwardFrom, sideOf } from './planShared';
+import { calledOffTeamWaits, indexed, lowerFirst, onwardFrom, seatBye, sideOf } from './planShared';
 import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { plannedWinnerReceipt } from './producedTarget';
@@ -28,6 +28,7 @@ import type {
   OutcomeRequest,
   OutcomeView,
   ProjectOutcome,
+  Reservation,
   WinnerLoserSeat,
 } from '../types';
 
@@ -419,6 +420,25 @@ const throughByeOps = (onward: { matchUpId: string; drawPositions: number[] }): 
   },
   { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
 ];
+
+// A score can close the reservation after the opposite position won its way here.
+// Follow that winner just as when the BYE arrived first. An empty seat alone is no win.
+export function firstMatchReservationOps(view: OutcomeView, seat: Extract<Reservation, { kind: 'reserve' }>) {
+  const ops = seatBye(seat);
+  if (view.participants.requireForScoring) return ops;
+  const position = seat.drawPositions.find((p) => p !== seat.drawPosition);
+  const target = indexed(view, seat.matchUpId);
+  if (!position || !target) return ops;
+  const arrived = view.inContextDrawMatchUps?.some(
+    (source) =>
+      source.structureId === seat.structureId &&
+      source.winnerMatchUpId === seat.matchUpId &&
+      source.winningSide &&
+      sideOf(source, position) === source.winningSide,
+  );
+  const onward = arrived && onwardFrom(view, target, position);
+  return onward ? [...ops, ...throughByeOps(onward)] : ops;
+}
 
 type DoubleExitSeats = {
   /** this matchUp's loser seat across its link: a BYE there and what it sends on */

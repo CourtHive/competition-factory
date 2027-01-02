@@ -3,8 +3,9 @@ import { awardeePlayedOn, retirementClaimsStand, uncarriedRetirementEdit } from 
 import { standingLoserAward, standingLinkedWinner, standingReservation } from './settledWinnerReentry';
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { linkedArrivalSeat, linkedDepartureSeat } from './linkedWinner';
-import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
+import { awaitsPlacement, hasSourceOrigin, holdsPosition, unnamedLocalLoser } from './placementClaims';
 import { relabelKeepsReservation } from './standingReservation';
+import { firstMatchBye } from './firstMatchBye';
 import { firstMatchRemoval } from './firstMatchRemoval';
 import { heldLoserByeClaims } from './heldLoserBye';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
@@ -23,9 +24,11 @@ import {
   LOCAL_STATUSES,
   cleanWinnerTarget,
   awardedArrival,
+  openWinnerTarget,
   plainByeArrival,
   heldByeLoser,
   directedBothSides,
+  enteredLoserExit,
   entersDrawnResult,
   directsElsewhere,
   producedLoserArrival,
@@ -188,11 +191,12 @@ export function plainLoserReason(
 ): AbstainReason | undefined {
   const { targets } = view;
   const loser = direction.loser;
-  if (!loser && !targets.loserMatchUpId) return undefined;
-  if (loser?.bye && !loser.arrives) return keptOutReason(view, loser.bye, propagating);
+  // A local winner needs no placement for an unnamed loser. A linked winner still needs both edges checked.
+  if (!loser) return targets.loserMatchUpId && targets.winnerLink ? 'loser' : undefined;
+  if (loser.bye && !loser.arrives) return keptOutReason(view, loser.bye, propagating);
   // a carried exit reaches here only as `exitReason` admits it (`carriedReason`), a convergence (`convergedReason`)
-  if (loser?.arrives && loser.converged) return undefined;
-  if (!loser?.arrives || loser.converged || loser.carriedPast || loser.bye || loser.withdrawn) return 'loser';
+  if (loser.arrives && loser.converged) return undefined;
+  if (!loser.arrives || loser.carriedPast || loser.bye || loser.withdrawn) return 'loser';
   if (targets.byeTarget) return 'loser';
   if (!targets.loserStructureId || !targets.loserTargetDrawPosition || !targets.loserTargetSeat?.free) return 'loser';
   if (targets.seededParticipantIds?.includes(loser.participantId) && !arrivalSeed(view, loser)) return 'loser';
@@ -317,15 +321,15 @@ export function removalReason(
 function removedLoserReason(view: OutcomeView, carry?: CarrySource): AbstainReason | undefined {
   const { targets } = view;
   if (!targets.loserMatchUpId && !targets.loserLink) return undefined;
+  const loserId = storedLoserId(view);
+  if (!loserId) return unnamedLocalLoser(view) && !firstMatchBye(view) ? undefined : 'loser';
   if (!targets.loserMatchUpId) return 'loser';
   if (targets.loserLink?.linkCondition) {
     const left = firstMatchRemoval(view, carry);
     if (left !== 'vacated') return left === 'reserved' ? undefined : 'loser';
   }
-  const loserId = storedLoserId(view);
   const seat = targets.loserTargetSeat;
-  if (!loserId || !targets.loserStructureId || !targets.loserTargetDrawPosition || seat?.participantId !== loserId)
-    return 'loser';
+  if (!targets.loserStructureId || !targets.loserTargetDrawPosition || seat?.participantId !== loserId) return 'loser';
   if (seat.opponentBye || targets.loserMatchUpStatus !== TO_BE_PLAYED) {
     if (heldByeLoser(view)) return undefined;
     // C28: the carry the loser took through the held BYE, pending where it landed, withdrawn with it (`withPendingCarry`)
@@ -394,6 +398,11 @@ function reenteredLoserReason(
   const { targets } = view;
   if (!loser) {
     if (!targets.loserMatchUpId || awaitsLoserSelection(view)) return undefined;
+    // An unnamed loser cannot use the link. Where a winning team is already
+    // seated, the repeat must also preserve the line-up that stands there.
+    const winner = view.existing.winningSide;
+    const winningTeam = view.isTeam && (winner === 1 || winner === 2) && targets.sideParticipantIds[winner];
+    if (!winningTeam && !targets.selectionMade && !targets.winnerLink && !storedLoserId(view)) return undefined;
     // Selection owns those seats. An exit already sent by this match still
     // belongs to the result and may need to change or be withdrawn.
     if (
@@ -421,6 +430,19 @@ function reenteredLoserReason(
       hasSourceOrigin(view.inContextDrawMatchUps, sourceId))
   )
     return 'loser';
+  // A result entered on the loser link stands when the same player
+  // keeps that seat and the correction sends no exit down the link.
+  if (
+    !loser.exit &&
+    !loser.withdrawn &&
+    !propagatesSingleExit(request) &&
+    sourceId &&
+    view.inContextDrawMatchUps &&
+    enteredLoserExit(view) === loser.matchUpId &&
+    holdsPosition(indexed(view, loser.matchUpId), loser.participantId, targets.loserTargetDrawPosition) &&
+    !hasSourceOrigin(view.inContextDrawMatchUps, sourceId)
+  )
+    return undefined;
   if (loser.withdrawn) {
     const withdrawn = withdrawnReason(view, loser.withdrawn);
     if (withdrawn) return withdrawn;
@@ -458,9 +480,13 @@ export function changedWinnerReason(
   if (targets.winner ? !direction?.winner : direction?.winner) return 'route';
   if (!targets.loserMatchUpId) return undefined;
   const loser = direction?.loser;
+  // A missing direction does not prove the new loser is unnamed. A named
+  // loser must also take their line-up to the seat the old loser leaves.
+  if (!loser)
+    return targets.winnerLink || targets.sideParticipantIds[write.winningSide === 1 ? 2 : 1] ? 'loser' : undefined;
   // the new loser had won before too: kept out, as the old one was, by the BYE that stands
-  if (loser?.bye && firstMatchRemoval(view, carry) === 'reserved') return undefined;
-  if (!loser?.arrives || loser.exit || loser.bye || loser.carriedPast || loser.withdrawn || loser.converged)
+  if (loser.bye && firstMatchRemoval(view, carry) === 'reserved') return undefined;
+  if (!loser.arrives || loser.exit || loser.bye || loser.carriedPast || loser.withdrawn || loser.converged)
     return 'loser';
   // v1's `propagateLoserSeed` writes a seeded loser's seed into the structure they are placed in: not an op yet
   if (!loser.participantId || targets.seededParticipantIds?.includes(loser.participantId)) return 'loser';
@@ -680,6 +706,16 @@ export function directionReason(args: {
   // a Decider seated plainly is planned with its settlement (BATCH 1, A2); a produced exit or convergence is not
   if (directsElsewhere(direction)) return deciderReason(view, write, direction);
   if (final || unreached) return undefined;
+  return winnerTargetReason(view, args.request, write, unwound);
+}
+
+function winnerTargetReason(
+  view: OutcomeView,
+  request: OutcomeRequest,
+  write: MatchUpWrite,
+  unwound: boolean,
+): AbstainReason | undefined {
+  const { targets } = view;
   const target = targets.winner;
   if (!target || target.structureId !== targets.source.structureId) return linkedWinnerReason(view, write);
   if (reservationReason(view, write.winningSide as 1 | 2)) return 'cascade';
@@ -692,6 +728,9 @@ export function directionReason(args: {
   const waits = teamWaits(indexed(view, targets.winnerMatchUpId));
   if ((target.hasBye && !through) || (target.holdsResult && !unwound && !waits)) return 'cascade';
   if (!unwound && (target.carriesExit || target.carriedStatuses.length)) return 'cascade';
+  // An entered double exit has no winner to change. Seat the position
+  // without replacing that decision or the exits it sent on.
+  if (isDoubleExit(target.matchUpStatus) && openWinnerTarget(view, request)) return undefined;
   // a target generated with no status (LUCKY_DRAW, adaptive) is written TO_BE_PLAYED by v1 as the winner arrives
   if (target.matchUpStatus !== TO_BE_PLAYED && !unstatusedTarget(target) && !through && !unwound && !waits)
     return 'route';

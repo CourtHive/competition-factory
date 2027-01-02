@@ -4,7 +4,7 @@ import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { cleanByeHome, indexed, positionsOf, seatBye, unwoundClean } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
-import { winnerClaimEdge } from './placementClaims';
+import { claimAssignment, earnedPosition, winnerClaimEdge } from './placementClaims';
 import { projectArrivals } from './directionOps';
 
 // constants and types
@@ -104,6 +104,18 @@ export function withoutOwnSeatWrite(
     (op) => op.op === matchUpOp && (!original.isTeam || op.matchUpId === matchUpId),
   );
   if (writes !== 2 || !change || extra) return;
+  // The unwind can reset the same match again after clearing its BYE.
+  // A reservation that never moved had no result to reset.
+  if (expected === 'BYE' && cleanByeHome(indexed(original, matchUpId))) {
+    const reset = planned.find(
+      (op) =>
+        op.op === 'setMatchUpResult' &&
+        op.matchUpId === matchUpId &&
+        op.resetsScore &&
+        op.matchUpStatus === TO_BE_PLAYED,
+    );
+    if (reset) planned = withoutStampedWrite(planned, reset, matchUpId);
+  }
   const kept = withoutStampedWrite(planned, change, matchUpId).filter((op) => !own(op));
   // the structure's assignments are announced only where another of the plan's writes still changes them, and the
   // structure is stamped only where one of them still writes in it
@@ -193,6 +205,22 @@ function reservationHeld(working: WorkingView, structureId: string, target: Matc
   );
 }
 
+// A winning position can pass through the reserved BYE before it
+// has a name. Withdraw only the advance proved by its feeder.
+function advancedUnnamed(working: WorkingView, seat: Seat, original: OutcomeView, position?: number) {
+  if (seat.expected !== 'OPEN' || original.participants.requireForScoring || !position) return false;
+  const home = working.inContextDrawMatchUps.find((m) => m.matchUpId === seat.targetMatchUpId);
+  if (!home) return false;
+  const assignment = claimAssignment(working, home, position);
+  return (
+    !!assignment &&
+    !assignment.bye &&
+    !assignment.participantId &&
+    !assignment.qualifier &&
+    earnedPosition(working, home, position)
+  );
+}
+
 function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
   const { targetStructureId: structureId, targetDrawPosition: drawPosition, targetMatchUpId: matchUpId } = seat;
   if (!matchUpId) return undefined;
@@ -209,11 +237,13 @@ function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
     ? working.matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === target.winnerMatchUpId)
     : undefined;
   let onward: Move | undefined;
-  if (others.some(occupied)) {
+  const earned = advancedUnnamed(working, seat, original, others[0]);
+  if (earned || others.some(occupied)) {
     // A prior carry may have awarded this position. Its withdrawal must be
     // planned before a new reservation can send the player on.
     if (original.targets.loserMatchUpCarriesSourceExit && !original.isTeam) return;
     const [position, extra] = others;
+    const player = assignments.some((a) => a.drawPosition === position && a.participantId && !a.bye && !a.qualifier);
     const receiver = next && working.inContextDrawMatchUps.find((m) => m.matchUpId === next.matchUpId);
     // A newly placed reservation can itself feed another BYE.
     const lastBye = seat.expected === 'BYE' && canAdvanceThrough(receiver, original);
@@ -223,7 +253,7 @@ function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
       !target.drawPositions?.includes(drawPosition) ||
       target.score ||
       target.sideExitProvenance ||
-      !assignments.some((a) => a.drawPosition === position && a.participantId && !a.bye && !a.qualifier) ||
+      !(earned || player) ||
       !receiver ||
       receiver.structureId !== structureId ||
       receiver.winningSide ||

@@ -1,5 +1,5 @@
 import { isDoubleExit } from '@Validators/isExit';
-import { teamWaits } from './planShared';
+import { sideDrawPosition, teamWaits } from './planShared';
 import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
 import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
@@ -72,6 +72,72 @@ export type ClaimDraw = { drawDefinition: DrawDefinition; inContextDrawMatchUps:
 
 export function claimEdges(draw: ClaimDraw, matchUp: HydratedMatchUp) {
   return positionTargets({ ...draw, matchUpId: matchUp.matchUpId, inContextMatchUp: matchUp, asReferences: true });
+}
+
+// A BYE can carry an empty reservation through several rounds. Check the
+// link at the place where the position entered, not just the last feeder.
+export function reservedForArrival(view: OutcomeView, entry: HydratedMatchUp, position: number): boolean {
+  const { drawDefinition, inContextDrawMatchUps } = view;
+  if (!drawDefinition || !inContextDrawMatchUps) return true;
+  if (!drawDefinition.links?.some((link) => link.target.structureId === entry.structureId)) return false;
+  const path = new Set(
+    inContextDrawMatchUps
+      .filter((m) => !m.collectionId && m.structureId === entry.structureId && m.drawPositions?.includes(position))
+      .map((m) => m.matchUpId),
+  );
+  return inContextDrawMatchUps.some((from) => {
+    if (from.collectionId || from.structureId === entry.structureId) return false;
+    const loser = from.loserMatchUpId && path.has(from.loserMatchUpId);
+    const winner = from.winnerMatchUpId && path.has(from.winnerMatchUpId);
+    if (!loser && !winner) return false;
+    const { targetMatchUps } = claimEdges({ drawDefinition, inContextDrawMatchUps }, from);
+    return !!(
+      (loser && targetMatchUps?.loserTargetDrawPosition === position) ||
+      (winner && targetMatchUps?.winnerTargetDrawPosition === position)
+    );
+  });
+}
+
+// A position a winner brought from the same structure belongs to that
+// side even while its participant is missing. A vacant link seat does not.
+export function earnedPosition(draw: ClaimDraw, match: HydratedMatchUp, position: number, feeder?: HydratedMatchUp) {
+  const feeders = feeder ? [feeder] : draw.inContextDrawMatchUps;
+  return feeders.some(
+    (from) =>
+      !from.collectionId &&
+      from.structureId === match.structureId &&
+      !!from.winningSide &&
+      from.sides?.some((side) => side.sideNumber === from.winningSide && side.drawPosition === position) &&
+      (from.winnerMatchUpId ?? claimEdges(draw, from).targetMatchUps?.winnerMatchUp?.matchUpId) === match.matchUpId,
+  );
+}
+
+export function earnedWhenOpen(view: OutcomeView, match?: HydratedMatchUp, position?: number) {
+  const { drawDefinition, inContextDrawMatchUps } = view;
+  return !!(
+    match &&
+    position &&
+    !view.participants.requireForScoring &&
+    drawDefinition &&
+    inContextDrawMatchUps &&
+    earnedPosition({ drawDefinition, inContextDrawMatchUps }, match, position)
+  );
+}
+
+// A numbered position can lose without a name. A double exit supplies
+// no loser, even if the receiving structure has a number ready for one.
+export function unnamedLocalLoser(view: OutcomeView) {
+  const { existing, targets, drawDefinition, inContextDrawMatchUps } = view;
+  const side = existing.winningSide;
+  const position = side && sideDrawPosition(view, side === 1 ? 2 : 1);
+  if (!position || targets.winnerLink || !drawDefinition || !inContextDrawMatchUps) return false;
+  return !inContextDrawMatchUps.some((from) => {
+    if (from.collectionId || !from.loserMatchUpId || !isDoubleExit(from.matchUpStatus)) return false;
+    const edges = claimEdges({ drawDefinition, inContextDrawMatchUps }, from).targetMatchUps;
+    return (
+      edges?.loserMatchUp?.structureId === targets.source.structureId && edges?.loserTargetDrawPosition === position
+    );
+  });
 }
 
 // A manually closed seat no longer receives its link. The stored
@@ -323,7 +389,7 @@ type Exit = typeof WALKOVER | typeof DEFAULTED;
 export type Claim =
   | { kind: 'entrant'; participantId: string }
   | { kind: 'exit'; status: Exit; participantId?: string; reason?: string }
-  | { kind: 'open' | 'bye' | 'qualifier' };
+  | { kind: 'open' | 'bye' | 'qualifier' | 'position' };
 
 export type Resolution = {
   status: MatchUpStatusUnion;
@@ -365,7 +431,8 @@ function opposed(
   if (other.kind === 'qualifier' && stored.winningSide === side && stored.matchUpStatus === status)
     return { status, winner: side };
   // A produced exit has no loser. Reserve the linked seat even while its winner is pending.
-  if (other.kind !== 'entrant') return participantId ? { status } : { status, loser: { kind: 'bye' } };
+  if (other.kind !== 'entrant' && other.kind !== 'position')
+    return participantId ? { status } : { status, loser: { kind: 'bye' } };
   if (!participantId) return { status, winner: side, onward: other, loser: { kind: 'bye' } };
   const loser: Claim = policy.propagateExitStatus ? exit : { kind: 'entrant', participantId };
   return { status, winner: side, onward: other, loser };
@@ -406,6 +473,7 @@ export function resolveReceiver(left: Claim, right: Claim, stored: Stored, polic
 }
 
 export type Feed = {
+  earnedOpponent?: number;
   provisional?: boolean;
   feeder: HydratedMatchUp;
   match: HydratedMatchUp;
@@ -589,6 +657,7 @@ function heldBehindBye(draw: ClaimDraw, feed: Feed, position: number) {
 function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number, pendingBye?: boolean): Claim | undefined {
   const { match } = feed;
   const peer = occupant(draw, match, other);
+  if (other && other === feed.earnedOpponent && peer.kind === 'open') return { kind: 'position' };
   const status = match.matchUpStatus;
   if (status === BYE && other && peer.kind === 'bye' && heldBehindBye(draw, feed, other)) return peer;
   // A losing player can be waiting on a carried exit while the match
@@ -788,7 +857,7 @@ export function crossStructurePosition(
   match: HydratedMatchUp,
   next: HydratedMatchUp,
   participantId: string,
-  { requirePriorMatch = false }: { requirePriorMatch?: boolean } = {},
+  { requirePriorMatch = false, allowEarned = false }: { requirePriorMatch?: boolean; allowEarned?: boolean } = {},
 ) {
   const source = findStructure({ drawDefinition: draw.drawDefinition, structureId: match.structureId }).structure;
   const seats = getPositionAssignments({
@@ -803,7 +872,14 @@ export function crossStructurePosition(
     !own[0]?.drawPosition ||
     own.length !== 1 ||
     next.drawPositions?.some((p) =>
-      seats.some((a) => a.drawPosition === p && !a.participantId && !a.bye && !a.qualifier),
+      seats.some(
+        (a) =>
+          a.drawPosition === p &&
+          !a.participantId &&
+          !a.bye &&
+          !a.qualifier &&
+          !(allowEarned && earnedPosition(draw, next, a.drawPosition)),
+      ),
     ) ||
     source?.seedAssignments?.some((a) => a.participantId === participantId)
   )

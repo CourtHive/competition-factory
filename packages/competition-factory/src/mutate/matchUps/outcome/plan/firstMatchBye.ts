@@ -1,4 +1,4 @@
-import { indexed } from './planShared';
+import { indexed, openSource } from './planShared';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import type { OutcomeView } from '../types';
@@ -25,12 +25,36 @@ export function firstMatchBye(view: OutcomeView) {
   );
 }
 
+/** A previous win bars a first loss even while the name is unknown.
+ * The link identifies the seat, so no participant crosses structures. */
+export function unnamedLoserBye(view: OutcomeView, winner?: number) {
+  const { targets } = view;
+  const { loserStructureId, loserTargetDrawPosition } = targets;
+  if (
+    view.line ||
+    !openSource(view) ||
+    (winner !== 1 && winner !== 2) ||
+    targets.loserLink?.linkCondition !== FIRST_MATCHUP ||
+    !targets.loserLink.targetRoundNumber ||
+    targets.loserMatchUpRoundNumber !== targets.loserLink.targetRoundNumber ||
+    !targets.loserTargetSeat?.free ||
+    !loserStructureId ||
+    !loserTargetDrawPosition
+  )
+    return;
+  const lost = winner === 1 ? 2 : 1;
+  if (!targets.sideParticipantIds[lost] && targets.priorWinsBefore[lost] > 0)
+    return { structureId: loserStructureId, drawPosition: loserTargetDrawPosition };
+  return undefined;
+}
+
 export function reservedFirstMatchBye(view: OutcomeView) {
   const { targets } = view;
   // Neither player can lose a first match here. The reserved place
   // was a BYE before this result and still has no eligible loser.
   return (
-    !view.isTeam &&
+    (!view.isTeam ||
+      (!view.participants.requireForScoring && (!targets.sideParticipantIds[1] || !targets.sideParticipantIds[2]))) &&
     !view.line &&
     targets.loserLink?.linkCondition === FIRST_MATCHUP &&
     targets.priorWinsBefore[1] > 0 &&

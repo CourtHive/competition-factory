@@ -2,6 +2,7 @@ import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/match
 import { SINGLE_EXITS, indexed, pairedFeeder, onwardFrom } from './planShared';
 import { ownByeChain, unfillableByeChain, walkChain } from './byeChain';
 import { convergedLoser, type LandingService } from './directionOps';
+import { eligiblePeer } from './eligiblePeer';
 import { isDoubleExit } from '@Validators/isExit';
 import { convergedWrite } from './convergedWrite';
 import { releaseWalk } from '../unwindWalk';
@@ -17,9 +18,10 @@ import {
 
 // constants and types
 import type { AbstainReason, SeatObligation, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView } from '../types';
-import { BYE, COMPLETED, IN_PROGRESS, TO_BE_PLAYED, RETIRED } from '@Constants/matchUpStatusConstants';
+import { BYE, IN_PROGRESS, TO_BE_PLAYED, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
 import type { ConvergedContext, ConvergedWrite } from './convergedWrite';
+import type { Claim } from './placementClaims';
 import type { ProducedTarget } from './producedTarget';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ByeChain } from './byeChain';
@@ -227,14 +229,12 @@ function directAward(
     other.drawPosition &&
     paired?.matchUpStatus === BYE &&
     paired.drawPositions?.includes(other.drawPosition);
-  if (other?.bye || (!waiting && !eligiblePeer(entry, paired, other))) return undefined;
+  if (other?.bye) return undefined;
+  const unnamedMayWin = !view.participants.requireForScoring;
+  const peer: Claim | undefined = waiting ? { kind: 'open' } : eligiblePeer(view, unnamedMayWin, entry, paired, other);
+  if (!peer) return undefined;
   const side = produced.winningSide === 1 ? 2 : 1;
-  const result = resolveProduced(
-    entry,
-    side,
-    status,
-    other?.participantId ? { kind: 'entrant', participantId: other.participantId } : { kind: 'open' },
-  );
+  const result = resolveProduced(entry, side, status, peer);
   if (!result) return undefined;
   const position = other?.drawPosition;
   const onward = position ? onwardFrom(view, entry, position) : undefined;
@@ -262,20 +262,6 @@ function directAward(
     drawPositions: held,
   });
   return release && [...release, ...award];
-}
-
-function eligiblePeer(
-  entry: HydratedMatchUp,
-  paired?: HydratedMatchUp,
-  other?: { participantId?: string; drawPosition?: number },
-) {
-  if (entry.feedRound) return !other?.participantId && !!other?.drawPosition;
-  if (!other?.participantId) return !other?.drawPosition && paired?.matchUpStatus === TO_BE_PLAYED;
-  return (
-    !!other.drawPosition &&
-    (paired?.matchUpStatus === BYE ||
-      (!!paired?.winningSide && (paired.matchUpStatus === COMPLETED || SINGLE_EXITS.has(paired.matchUpStatus))))
-  );
 }
 
 export function producedExitOps(

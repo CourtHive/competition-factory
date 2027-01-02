@@ -64,6 +64,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { unreadableFeed } from './readOutcomeEdges';
 import { isObject } from '@Tools/objects';
+import { earnedPosition } from './plan/placementClaims';
 import { bareResultRequest } from './plan/planShared';
 import { holdsReasons } from './reasons';
 import { overlap } from '@Tools/arrays';
@@ -1483,10 +1484,12 @@ function loserTargetSeat(
  * the source structure is seeded again in the target: neither is read.
  */
 function winnerLinkPosition(
-  drawDefinition: DrawDefinition,
+  draw: DrawContext,
   targetData: PositionTargetsResult | undefined,
-  winningDrawPosition?: number,
+  winningDrawPosition: number | undefined,
+  requireForScoring: boolean,
 ): number | undefined {
+  const { drawDefinition } = draw;
   const link = targetData?.targetLinks?.winnerTargetLink;
   const winnerMatchUp = targetData?.targetMatchUps?.winnerMatchUp;
   const sourceStructureId = link?.source?.structureId;
@@ -1502,11 +1505,15 @@ function winnerLinkPosition(
   if (source?.seedAssignments?.some((assignment) => assignment.participantId === participantId)) return undefined;
   const assignments = positionAssignmentsOf(target) ?? [];
   const positions = winnerMatchUp.drawPositions ?? [];
-  const unfilled = assignments.some(
-    (a) => positions.includes(a.drawPosition) && !a.participantId && !a.bye && !a.qualifier,
-  );
   const held = assignments.find((assignment) => assignment.participantId === participantId)?.drawPosition;
-  return held && !unfilled && !positions.includes(held) ? held : undefined;
+  if (!held || positions.includes(held)) return undefined;
+  // A numbered winner that came through the other feeder already owns
+  // its position. The returning winner joins it on their own number.
+  const unfilled = assignments.some((a) => {
+    if (!positions.includes(a.drawPosition) || a.participantId || a.bye || a.qualifier) return false;
+    return requireForScoring || !earnedPosition(draw, winnerMatchUp, a.drawPosition);
+  });
+  return unfilled ? undefined : held;
 }
 
 /**
@@ -2401,8 +2408,8 @@ export function buildOutcomeView(
       }),
       winner: winnerTarget(targetData?.targetMatchUps?.winnerMatchUp, request.matchUpId, draw),
       winnerLinkPositions: {
-        1: winnerLinkPosition(drawDefinition, targetData, sideDrawPosition(inContextMatchUp, 1)),
-        2: winnerLinkPosition(drawDefinition, targetData, sideDrawPosition(inContextMatchUp, 2)),
+        1: winnerLinkPosition(draw, targetData, sideDrawPosition(inContextMatchUp, 1), requireForScoring),
+        2: winnerLinkPosition(draw, targetData, sideDrawPosition(inContextMatchUp, 2), requireForScoring),
       },
       winnerLinkSeats: {
         1: winnerLinkSeat(drawDefinition, targetData, sideDrawPosition(inContextMatchUp, 1)),

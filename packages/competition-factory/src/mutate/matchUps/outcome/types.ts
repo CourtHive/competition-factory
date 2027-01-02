@@ -608,7 +608,7 @@ export type WriteOnCopy = (copy: RecordCopy, changed?: () => Iterable<MatchUp>) 
 export type WithdrawnCarry = { matchUpStatus: MatchUpStatusUnion; loserWins: boolean };
 
 export type DirectionPlan = {
-  winner?: { matchUpId: string; participantId: string };
+  winner?: { matchUpId: string; participantId?: string };
   /** the exit a double exit produces in the matchUp it feeds, in its own structure; `winningSide` is
    * the side it is awarded to once that side is occupied (pending, and unawarded, until then) */
   produced?: { matchUpId: string; matchUpStatus: MatchUpStatusUnion; winningSide: 1 | 2 };

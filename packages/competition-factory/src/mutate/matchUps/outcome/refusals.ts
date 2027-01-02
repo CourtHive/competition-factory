@@ -6,7 +6,14 @@ import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/ma
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { indexed, positionsOf, propagatesSingleExit } from './plan/planShared';
+import {
+  enteredLoserExit,
+  indexed,
+  openWinnerTarget,
+  positionsOf,
+  propagatesSingleExit,
+  storedLoserId,
+} from './plan/planShared';
 import { manualScoring } from '@Query/matchUp/lineClearBlocked';
 import { lineDirectsUnfedDual } from '@Query/matchUp/lineDirectsUnfedDual';
 import { lineWinnerSeatEmptyDetail } from '@Helpers/outcome/exitAwardable';
@@ -245,16 +252,44 @@ function heldByLoserAward(request: OutcomeRequest, view: OutcomeView) {
 
 /** `matchUpActions` asks the same function whether to offer the clear. A dual that hands its scoring back to its lines
  * is a change of winner (`resultBlockingClear`), refused as one below. */
+// An unnamed loser never occupied the free seat. The opposite feeder's
+// pending exit stays put when this result is withdrawn.
+function pendingOtherLoss(view: OutcomeView, sourceId?: string) {
+  const seat = view.targets.loserTargetSeat;
+  if (
+    !sourceId ||
+    view.activeDownstream ||
+    view.participants.requireForScoring ||
+    !view.existing.winningSide ||
+    storedLoserId(view) ||
+    !seat?.free ||
+    !seat.opponentHeld
+  )
+    return false;
+  const target = indexed(view, view.targets.loserMatchUpId);
+  if (!target || target.winningSide || !isExit(target.matchUpStatus)) return false;
+  const receipts = Object.values(target.sideExitProvenance ?? {});
+  if (receipts.length !== 1 || receipts[0].matchUpStatus !== target.matchUpStatus) return false;
+  const other = indexed(view, receipts[0].sourceMatchUpId);
+  return (
+    !!other &&
+    other.matchUpId !== sourceId &&
+    other.loserMatchUpId === target.matchUpId &&
+    other.matchUpStatus === target.matchUpStatus
+  );
+}
+
 function refuseClear(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   if (!view.line && !isClearOutcome(request, view.matchUpTieId)) return undefined;
   const resumesTally = view.isTeam && request.flags.enableAutoCalc;
+  const entered = !view.line && !view.targets.selectionMade && !resumesTally ? enteredLoserExit(view) : undefined;
   const refusal = view.line
     ? heldByLoserAward(request, view)
     : clearRefusal({
         remainingWinner: view.releasedExit?.result.winningSide,
-        activeDownstream: view.activeDownstream && !resumesTally,
-        propagatedExit: view.propagatedExitStands,
-        blockingMatchUpId: view.clearBlockedBy,
+        activeDownstream: (view.activeDownstream && !resumesTally) || !!entered,
+        propagatedExit: view.propagatedExitStands && !pendingOtherLoss(view, request.matchUpId),
+        blockingMatchUpId: view.clearBlockedBy ?? entered,
         matchUp: view.existing,
       });
   return refusal && refuse(10, refusal.error, refusal.context && { context: refusal.context });
@@ -397,6 +432,31 @@ function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal
   if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId)) {
     const held = view.correctionKindBlockedBy === view.targets.loserMatchUpId && heldBeyondDoubleExit(request, view);
     return blockedCorrection(request, held ? { ...view, correctionKindBlockedBy: held } : view);
+  }
+  const target = openWinnerTarget(view, request);
+  if (target?.winningSide && checkScoreHasValue({ score: target.score }))
+    return blockedCorrection(request, { ...view, correctionKindBlockedBy: target.matchUpId });
+  // Filling a loser's position for the first time still changes who
+  // played there. An entered exit protects it just as a score does.
+  const previous = view.existing.winningSide;
+  if (
+    winningSide &&
+    winningSide !== previous &&
+    (previous === 1 || previous === 2) &&
+    !view.line &&
+    !view.targets.selectionMade &&
+    view.targets.loserTargetSeat?.free &&
+    view.targets.sideParticipantIds[previous] &&
+    !storedLoserId(view)
+  ) {
+    const receiver = enteredLoserExit(view);
+    if (receiver && propagatesSingleExit(request) && !isExit(view.existing.matchUpStatus))
+      return blockedCorrection(request, { ...view, correctionKindBlockedBy: receiver });
+    if (receiver)
+      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
+        context: { winningSide, blockingMatchUpId: receiver },
+        namesMatchUp: true,
+      });
   }
   return undefined;
 }

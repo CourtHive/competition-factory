@@ -39,6 +39,7 @@ export function retractStandingAward(
   fromId: string,
   atId: string,
   withdrawn: ReadonlySet<string>,
+  awardedPosition?: number,
 ): Withdrawal | undefined {
   const { drawDefinition, inContextDrawMatchUps: matches } = view;
   if (view.isTeam || !drawDefinition || !matches || !withdrawn.has(fromId) || withdrawn.has(atId)) return;
@@ -56,8 +57,9 @@ export function retractStandingAward(
   const seat = at.sides?.find((s) => s.sideNumber === at.winningSide);
   const position = seat?.drawPosition;
   const participantId = seat?.participantId;
-  if (!position || !participantId || winner?.drawPosition !== position || winner.participantId !== participantId)
-    return;
+  if (!position || winner?.drawPosition !== position || winner.participantId !== participantId) return;
+  // Only the place already proved by the paired feeder can stand for a missing name.
+  if (!participantId && position !== awardedPosition) return;
   if (!source.drawPositions?.includes(position) || !award.drawPositions?.includes(position)) return;
 
   const keptSide = 3 - at.winningSide;
@@ -108,7 +110,7 @@ function continuedWinner(
   matches: HydratedMatchUp[],
   at: HydratedMatchUp,
   position: number,
-  participantId: string,
+  participantId?: string,
 ): Withdrawal['onward'] | false {
   const links =
     drawDefinition.links?.filter(
@@ -121,6 +123,8 @@ function continuedWinner(
     const later = matches.some((m) => m.structureId === at.structureId && (m.roundNumber ?? 0) > (at.roundNumber ?? 0));
     return link || later ? false : undefined;
   }
+  // Following an onward seat still requires a player.
+  if (!participantId) return false;
   const next = matches.find((m) => m.matchUpId === at.winnerMatchUpId);
   if (!next || next === at) return false;
   const raw = stored(drawDefinition, next);
