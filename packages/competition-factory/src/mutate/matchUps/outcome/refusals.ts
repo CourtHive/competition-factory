@@ -6,7 +6,7 @@ import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/ma
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { indexed, positionsOf, propagatesSingleExit, storedLoserId } from './plan/planShared';
+import { enteredLoserExit, indexed, positionsOf, propagatesSingleExit, storedLoserId } from './plan/planShared';
 import { manualScoring } from '@Query/matchUp/lineClearBlocked';
 import { lineDirectsUnfedDual } from '@Query/matchUp/lineDirectsUnfedDual';
 import { lineWinnerSeatEmptyDetail } from '@Helpers/outcome/exitAwardable';
@@ -272,25 +272,6 @@ function pendingOtherLoss(view: OutcomeView, sourceId?: string) {
   );
 }
 
-// The downstream walk treats a lone player beside an exit as a possible carry.
-// With two positions, a winner and no receipt, the result was entered here.
-// Name it on a clear already held by the exit.
-function enteredLoserExit(view: OutcomeView) {
-  if (!view.propagatedExitStands || view.participants.requireForScoring || !view.existing.winningSide) return;
-  const target = indexed(view, view.targets.loserMatchUpId);
-  if (
-    !target?.winningSide ||
-    !isExit(target.matchUpStatus) ||
-    Object.keys(target.sideExitProvenance ?? {}).length ||
-    positionsOf(target).length !== 2 ||
-    target.sides?.filter((side) => side.participantId).length !== 1
-  )
-    return;
-  if (target.sides.some((side) => side.drawPosition && !side.participantId && !side.bye && !side.qualifier))
-    return target.matchUpId;
-  return undefined;
-}
-
 function refuseClear(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   if (!view.line && !isClearOutcome(request, view.matchUpTieId)) return undefined;
   const resumesTally = view.isTeam && request.flags.enableAutoCalc;
@@ -300,7 +281,7 @@ function refuseClear(request: OutcomeRequest, view: OutcomeView): Refusal | unde
         remainingWinner: view.releasedExit?.result.winningSide,
         activeDownstream: view.activeDownstream && !resumesTally,
         propagatedExit: view.propagatedExitStands && !pendingOtherLoss(view, request.matchUpId),
-        blockingMatchUpId: view.clearBlockedBy ?? enteredLoserExit(view),
+        blockingMatchUpId: view.clearBlockedBy ?? (view.propagatedExitStands ? enteredLoserExit(view) : undefined),
         matchUp: view.existing,
       });
   return refusal && refuse(10, refusal.error, refusal.context && { context: refusal.context });

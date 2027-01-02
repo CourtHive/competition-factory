@@ -227,6 +227,49 @@ describe.each([SINGLES, DOUBLES, TEAM])('results beside a linked loser, %s', (ev
       submit(match(1, position).matchUpId, outcome, { ...options, ...(propagate && { propagateExitStatus: true }) });
     return { match, first };
   }
+  it.each([
+    { reverse: false, status: WALKOVER },
+    { reverse: true, status: WALKOVER },
+    { reverse: false, status: DEFAULTED },
+    { reverse: true, status: DEFAULTED },
+  ] as const)(
+    'keeps an entered $status when the same winner changes to a walkover, reverse $reverse',
+    ({ reverse, status }) => {
+      function play(named: number[], correct: boolean) {
+        const { first, match } = setup(named);
+        if (reverse) first(2, score(2));
+        first(1, correct ? score(1) : walk(1));
+        if (!reverse) first(2, score(2));
+        const receiver = loserGoesTo(match(1)).matchUpId;
+        submit(receiver, { winningSide: 2, matchUpStatus: status }, options);
+        const entered = structuredClone(stored(receiver));
+        expect(entered).toMatchObject({ winningSide: 2, matchUpStatus: status });
+        expect(entered.sideExitProvenance).toBeUndefined();
+        const onward = defined(entered.winnerMatchUpId);
+        if (correct) {
+          expect(stored(onward).matchUpStatus).toBe(BYE);
+          const changed = first(1, walk(1));
+          expect(changed).toContain(match(1).matchUpId);
+          expect(stored(receiver)).toStrictEqual(entered);
+        }
+        expect(stored(onward).matchUpStatus ?? TO_BE_PLAYED).toBe(TO_BE_PLAYED);
+        expect(stored(match(1).matchUpId).sideExitProvenance).toBeUndefined();
+        const scoreAfter = stored(match(1).matchUpId).score;
+        expect(scoreAfter?.sets ?? []).toStrictEqual([]);
+        expect(scoreAfter?.scoreStringSide1 || scoreAfter?.scoreStringSide2 || '').toBe('');
+        return standing();
+      }
+
+      for (const named of [
+        [1, 2, 3, 4, 5, 6, 7, 8],
+        [2, 4, 6, 8],
+      ]) {
+        const fresh = play(named, false);
+        expect(play(named, true)).toStrictEqual(fresh);
+      }
+    },
+  );
+
   const double: MatchUpOutcome = { matchUpStatus: DOUBLE_WALKOVER };
   const bothDefaulted: MatchUpOutcome = { matchUpStatus: DOUBLE_DEFAULT };
   const walk = (winningSide: number): MatchUpOutcome => ({ matchUpStatus: WALKOVER, winningSide });

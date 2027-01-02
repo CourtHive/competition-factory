@@ -1,7 +1,7 @@
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { isAnyExit, isDoubleExit } from '@Validators/isExit';
+import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
 // constants and types
@@ -604,6 +604,24 @@ export const undecided = (matchUp: HydratedMatchUp, loserLinked?: boolean) =>
  */
 export const seatKey = ({ structureId, drawPosition }: { structureId?: string; drawPosition?: number }) =>
   `${structureId}:${drawPosition}`;
+
+// The downstream walk treats a lone player beside an exit as a possible carry.
+// With two positions, a winner and no receipt, the result was entered here.
+export function enteredLoserExit(view: OutcomeView) {
+  if (view.participants.requireForScoring || !view.existing.winningSide) return;
+  const target = indexed(view, view.targets.loserMatchUpId);
+  if (
+    !target?.winningSide ||
+    !isExit(target.matchUpStatus) ||
+    Object.keys(target.sideExitProvenance ?? {}).length ||
+    positionsOf(target).length !== 2 ||
+    target.sides?.filter((side) => side.participantId).length !== 1
+  )
+    return;
+  if (target.sides.some((side) => side.drawPosition && !side.participantId && !side.bye && !side.qualifier))
+    return target.matchUpId;
+  return undefined;
+}
 
 export const positionsOf = (matchUp: HydratedMatchUp | undefined) =>
   (matchUp?.drawPositions ?? []).filter((position): position is number => !!position);

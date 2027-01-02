@@ -3,7 +3,7 @@ import { awardeePlayedOn, retirementClaimsStand, uncarriedRetirementEdit } from 
 import { standingLoserAward, standingLinkedWinner, standingReservation } from './settledWinnerReentry';
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { linkedArrivalSeat, linkedDepartureSeat } from './linkedWinner';
-import { awaitsPlacement, hasSourceOrigin, unnamedLocalLoser } from './placementClaims';
+import { awaitsPlacement, hasSourceOrigin, holdsPosition, unnamedLocalLoser } from './placementClaims';
 import { relabelKeepsReservation } from './standingReservation';
 import { firstMatchBye } from './firstMatchBye';
 import { firstMatchRemoval } from './firstMatchRemoval';
@@ -27,6 +27,7 @@ import {
   plainByeArrival,
   heldByeLoser,
   directedBothSides,
+  enteredLoserExit,
   entersDrawnResult,
   directsElsewhere,
   producedLoserArrival,
@@ -399,7 +400,7 @@ function reenteredLoserReason(
     // An unnamed loser cannot use the link. Where a winning team is already
     // seated, the repeat must also preserve the line-up that stands there.
     const winner = view.existing.winningSide;
-    const winningTeam = view.isTeam && winner && targets.sideParticipantIds[winner];
+    const winningTeam = view.isTeam && (winner === 1 || winner === 2) && targets.sideParticipantIds[winner];
     if (!winningTeam && !targets.selectionMade && !targets.winnerLink && !storedLoserId(view)) return undefined;
     // Selection owns those seats. An exit already sent by this match still
     // belongs to the result and may need to change or be withdrawn.
@@ -428,6 +429,19 @@ function reenteredLoserReason(
       hasSourceOrigin(view.inContextDrawMatchUps, sourceId))
   )
     return 'loser';
+  // A result entered on the loser link stands when the same player
+  // keeps that seat and the correction sends no exit down the link.
+  if (
+    !loser.exit &&
+    !loser.withdrawn &&
+    !propagatesSingleExit(request) &&
+    sourceId &&
+    view.inContextDrawMatchUps &&
+    enteredLoserExit(view) === loser.matchUpId &&
+    holdsPosition(indexed(view, loser.matchUpId), loser.participantId, targets.loserTargetDrawPosition) &&
+    !hasSourceOrigin(view.inContextDrawMatchUps, sourceId)
+  )
+    return undefined;
   if (loser.withdrawn) {
     const withdrawn = withdrawnReason(view, loser.withdrawn);
     if (withdrawn) return withdrawn;
