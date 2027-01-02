@@ -104,6 +104,18 @@ export function withoutOwnSeatWrite(
     (op) => op.op === matchUpOp && (!original.isTeam || op.matchUpId === matchUpId),
   );
   if (writes !== 2 || !change || extra) return;
+  // The unwind can reset the same match again after clearing its BYE.
+  // A reservation that never moved had no result to reset.
+  if (expected === 'BYE' && cleanByeHome(indexed(original, matchUpId))) {
+    const reset = planned.find(
+      (op) =>
+        op.op === 'setMatchUpResult' &&
+        op.matchUpId === matchUpId &&
+        op.resetsScore &&
+        op.matchUpStatus === TO_BE_PLAYED,
+    );
+    if (reset) planned = withoutStampedWrite(planned, reset, matchUpId);
+  }
   const kept = withoutStampedWrite(planned, change, matchUpId).filter((op) => !own(op));
   // the structure's assignments are announced only where another of the plan's writes still changes them, and the
   // structure is stamped only where one of them still writes in it

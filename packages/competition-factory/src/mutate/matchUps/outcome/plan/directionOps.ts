@@ -400,15 +400,22 @@ export const arrivalReturnOps = (arrival: OutcomeOp[]): OutcomeOp[] =>
 function pendingProducedArrivalOps(
   view: OutcomeView,
   write: MatchUpWrite,
-  {
-    entry,
-    matchUpStatus,
-    drawPosition,
-    side,
-    onward,
-    sourceMatchUpId,
-  }: NonNullable<ReturnType<typeof pendingProducedArrival>>,
+  pending: NonNullable<ReturnType<typeof pendingProducedArrival>>,
 ): OutcomeOp[] {
+  const { entry, drawPosition, onward } = pending;
+  if ('throughBye' in pending) {
+    const receipt = pairedWinnerReceipt(view, pending.throughBye, entry, pending.side);
+    return [
+      {
+        op: 'setMatchUpDrawPositions',
+        matchUpId: entry.matchUpId,
+        drawPositions: [...positionsOf(entry), drawPosition].sort((a, b) => a - b),
+      },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
+      ...onwardOps(onward, receipt),
+    ];
+  }
+  const { matchUpStatus, side, sourceMatchUpId } = pending;
   const built = buildSideExitProvenance({
     sourceMatchUpStatus: write.matchUpStatus,
     sourceMatchUpId,

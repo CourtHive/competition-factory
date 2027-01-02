@@ -1,4 +1,13 @@
-import { clear, drawId, generate, matches, played, standing, winnerGoesTo } from './ruleExamples/standingDraw';
+import {
+  clear,
+  drawId,
+  generate,
+  matches,
+  played,
+  standing,
+  loserGoesTo,
+  winnerGoesTo,
+} from './ruleExamples/standingDraw';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
@@ -11,8 +20,17 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { COMPLETED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { ADAPTIVE, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
+import { SINGLES, DOUBLES } from '@Constants/eventConstants';
+import {
+  BYE,
+  TO_BE_PLAYED,
+  COMPLETED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  RETIRED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
+import { ADAPTIVE, LUCKY_DRAW, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
@@ -32,11 +50,17 @@ function enter(matchUpId: string, outcome: MatchUpOutcome | typeof clear) {
   assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
 }
 
-function start(drawType: string, drawSize = 11, positions = [2, 4], doubleExitPropagateBye = true) {
+function start(
+  drawType: string,
+  drawSize = 11,
+  positions = [2, 4],
+  doubleExitPropagateBye = true,
+  eventType: string = SINGLES,
+) {
   setSubscriptions({ subscriptions: {} });
   setClock('2026-10-25T00:01:00.000Z');
   generate(
-    { drawType, drawSize, automated: false },
+    { drawType, drawSize, automated: false, eventType },
     {
       scoring: { requireParticipantsForScoring: false },
       progression: { doubleExitPropagateBye },
@@ -130,4 +154,56 @@ describe.each([ADAPTIVE, LUCKY_DRAW])('%s with only positions 2 and 4 named', (d
       expect(run(true)).toStrictEqual(run(false));
     },
   );
+});
+
+describe.each([SINGLES, DOUBLES])('%s with reserved consolation seats and BYE propagation off', (eventType) => {
+  it('keeps the reserved BYE when the other feeder sent an unnamed loser', () => {
+    function run(correct: boolean) {
+      const { a, b, first } = start(FIRST_MATCH_LOSER_CONSOLATION, 8, [2, 4], false, eventType);
+      const d = loserGoesTo(first(1));
+      const e = winnerGoesTo(d).matchUpId;
+      enter(a, correct ? both : played(1));
+      enter(b, played(2));
+      if (correct) {
+        expect(stored(e).matchUpStatus).toBe(BYE);
+        enter(a, played(1));
+      }
+      expect(stored(e).drawPositions).toEqual([1]);
+      expect(stored(e).matchUpStatus).toBe(BYE);
+      expect(stored(e)).not.toHaveProperty('winningSide');
+      return read();
+    }
+    expect(run(true)).toStrictEqual(run(false));
+  });
+
+  it.each([false, true])('passes the other winner through a BYE to the waiting exit, reverse %s', (reverse) => {
+    function run(correct: boolean) {
+      const { first } = start(FIRST_MATCH_LOSER_CONSOLATION, 8, [], false, eventType);
+      for (const position of [1, 2, 3, 4]) enter(first(position).matchUpId, played(1));
+      const d = loserGoesTo(first(reverse ? 3 : 1));
+      const other = loserGoesTo(first(reverse ? 1 : 3));
+      const bye = winnerGoesTo(other);
+      const last = winnerGoesTo(bye).matchUpId;
+      const position = reverse ? 3 : 5;
+      enter(d.matchUpId, correct ? both : walk);
+      enter(other.matchUpId, walk);
+      if (correct) {
+        expect(stored(bye.matchUpId).drawPositions).toContain(position);
+        expect(stored(last).drawPositions).toEqual([position]);
+        expect(stored(last).matchUpStatus).toBe(WALKOVER);
+        expect(stored(last).winningSide).toBe(reverse ? 1 : 2);
+        expect(
+          Object.values(stored(last).sideExitProvenance ?? {})
+            .map((item) => item.sourceMatchUpId)
+            .sort(),
+        ).toEqual([d.matchUpId, bye.matchUpId].sort());
+        enter(d.matchUpId, walk);
+      }
+      expect(stored(last).drawPositions).toEqual([3, 5]);
+      expect(stored(last).matchUpStatus).toBe(TO_BE_PLAYED);
+      expect(stored(last)).not.toHaveProperty('winningSide');
+      return read();
+    }
+    expect(run(true)).toStrictEqual(run(false));
+  });
 });

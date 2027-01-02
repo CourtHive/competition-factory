@@ -424,6 +424,23 @@ const sentByFeeder = (feeder: HydratedMatchUp, sourceMatchUpId?: string): boolea
     (feeder.matchUpStatus === BYE &&
       Object.values(feeder.sideExitProvenance ?? {}).some((entry) => entry?.sourceMatchUpId === sourceMatchUpId)));
 
+// The winning position passes its BYE and takes the exit sent through the other one.
+function throughReservedBye(view: OutcomeView, entry: HydratedMatchUp, drawPosition: number, side: 1 | 2) {
+  if (view.isTeam || view.participants.requireForScoring || view.targets.sideParticipantIds[side]) return;
+  if (entry.structureId !== view.targets.source.structureId || !cleanByeHome(entry)) return;
+  const held = positionsOf(entry);
+  if (held.length !== 1 || held.includes(drawPosition)) return;
+  const onward = onwardAward(view, entry, drawPosition);
+  if (!onward?.award || onward.beyond) return;
+  const final = indexed(view, onward.matchUpId);
+  const peer = pairedFeeder(view, entry);
+  if (!final || positionsOf(final).length || peer?.matchUpStatus !== BYE || peer.winnerMatchUpId !== final.matchUpId)
+    return;
+  const opposite = onward.award.side === 1 ? 2 : 1;
+  if (!sentByFeeder(peer, final.sideExitProvenance?.[opposite]?.sourceMatchUpId)) return;
+  return { entry, drawPosition, onward, throughBye: final, side: onward.award.side };
+}
+
 /**
  * C19: a winner arriving opposite a double exit's single produced exit, still pending. v1 awards the held exit to
  * the arrival, records their origin and sends them on. Only the empty arrival seat, exactly the paired feeder's
@@ -443,6 +460,9 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite, c
       matchUp.roundPosition === sourcePosition,
   );
   const drawPosition = source?.sides?.find((side) => side.sideNumber === write.winningSide)?.drawPosition;
+  if (chains && entry?.matchUpStatus === BYE && drawPosition) {
+    return throughReservedBye(view, entry, drawPosition, write.winningSide as 1 | 2);
+  }
   if (!entry || !drawPosition || !paired || !source || !sourcePosition || !paired.roundPosition) return undefined;
   if (entry.structureId !== targets.source.structureId || paired.winnerMatchUpId !== entry.matchUpId) return undefined;
   if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
