@@ -1804,8 +1804,9 @@ function releaseExchangedExit(args: PlanArgs) {
     // The exchange can preserve a winner path or a status supplied by
     // the previous result. Only withdraw the former loser's placement.
     const removal = withdrawnClaims(args, HELD_LOSER);
-    if (removal?.length) return firstResultProgram(args, [...removal, ...swapOps(view, route)], 'local', view);
-    return;
+    if (!removal?.length) return;
+    const bye = unnamedLoserByeOps(args, removal);
+    return firstResultProgram(args, [...removal, ...bye, ...swapOps(view, route)], 'local', view);
   }
   if (!args.request.matchUpStatus && !args.request.score) return;
   const source = indexed(view, args.request.matchUpId);
@@ -4658,12 +4659,29 @@ function firstPositionBye({ view, request, drawDefinition }: PlanArgs): OutcomeO
   return seatBye({ structureId: target.structureId, matchUpId: target.matchUpId, drawPosition: position });
 }
 
+/** An unnamed loser with a prior win still owes a first-loss BYE.
+ * Read the reservation after the former loser has vacated the seat. */
+function unnamedLoserByeOps(args: PlanArgs, removal: OutcomeOp[]) {
+  const view = removal.length
+    ? args.view.targets.loserMatchUpStatus === TO_BE_PLAYED && args.rebuild?.(removal, 'winner')?.view
+    : args.view;
+  if (!view) return [];
+  const seat = unnamedLoserBye(view, args.write?.winningSide);
+  const { loserMatchUpId } = view.targets;
+  return seat && loserMatchUpId ? keptOutSeatOps(view, { ...seat, matchUpId: loserMatchUpId }) : [];
+}
+
 /** a kept-out loser's BYE on the seat the link feeds (v1's `directLoser`), unless a reservation placed it already */
-function keptOutByeOps(args: PlanArgs, seatProgram: OutcomeOp[], loser?: DirectionPlan['loser']): OutcomeOp[] {
+function keptOutByeOps(
+  args: PlanArgs,
+  seatProgram: OutcomeOp[],
+  removal: OutcomeOp[],
+  loser?: DirectionPlan['loser'],
+): OutcomeOp[] {
+  if (!loser && args.route === 'winner') return unnamedLoserByeOps(args, removal);
   const { view } = args;
   const { loserMatchUpId } = view.targets;
-  const reserved = !loser && args.route === 'winner' ? unnamedLoserBye(view, args.write?.winningSide) : undefined;
-  const keptOut = loser?.bye && !loser.arrives && !view.targets.loserTargetSeat?.bye ? loser.bye : reserved;
+  const keptOut = loser?.bye && !loser.arrives && !view.targets.loserTargetSeat?.bye ? loser.bye : undefined;
   return (
     unwoundKeptOutOps(view, seatProgram, loser, loser?.bye ? unwoundView(args)?.view : undefined) ??
     (keptOut && loserMatchUpId ? keptOutSeatOps(view, { ...keptOut, matchUpId: loserMatchUpId }) : [])
@@ -4926,12 +4944,13 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   // the first direction: the winner's position joins the next matchUp's, which v1 stores ascending
   const placing = placedDirection(view, args.route, write, retainedRelayDirection(args, unwound));
   const loser = placing?.loser;
-  const keptOutBye = keptOutByeOps(args, seatPrograms[0] ?? [], loser);
+  const removal = replacedLoserOps(view, args.route, write, carryOf(args));
+  const keptOutBye = keptOutByeOps(args, seatPrograms[0] ?? [], removal, loser);
   const ops: OutcomeOp[] = [
     // a dual cleared by its own call: its lines lose their results first, as v1 clears them
     ...clearedLineOps(args, drawDefinition),
     ...swapOps(view, args.route),
-    ...replacedLoserOps(view, args.route, write, carryOf(args)),
+    ...removal,
     ...unwound,
     // a dual's own call writes its sides first; for the dual a line decides they are its line's (`dualTally`), by the
     // same rule (`ensuredDualSides`)
