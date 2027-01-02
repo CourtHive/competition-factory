@@ -1,5 +1,5 @@
 import { buildOutcomeView } from '@Mutate/matchUps/outcome/view';
-import { openSource, openWinnerTarget } from '@Mutate/matchUps/outcome/plan/planShared';
+import { calledOffArrival, openSource, openWinnerTarget } from '@Mutate/matchUps/outcome/plan/planShared';
 import { waitingOnSameFeeder } from '@Mutate/matchUps/outcome/plan/withdrawal';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
@@ -109,6 +109,20 @@ for (const eventType of [SINGLES, DOUBLES, TEAM]) {
     expect(call.notices).toStrictEqual([]);
   });
 }
+// A temporary withdrawal is part of the same loss. A different winner
+// can leave a genuine vacancy, even if a new position is written later.
+it.each([
+  ['loser', true, true, 'wait'],
+  ['loser', false, false, 'wait'],
+  ['loser', false, true, 'release'],
+  ['winner', true, false, 'keep'],
+  ['winner', false, false, 'release'],
+  [undefined, false, false, 'wait'],
+  [undefined, false, true, 'release'],
+] as const)('called off, carry %s, same winner %s, departure %s', (carry, sameWinner, leaves, action) => {
+  expect(calledOffArrival({ carry, sameWinner, leaves, occupied: true })).toBe(action);
+});
+
 it('the waiting walkover needs both the old claim and a confirmed incoming position', () => {
   const profile = { drawType: SINGLE_ELIMINATION, byes: [2] };
   const { score, put } = start(profile);

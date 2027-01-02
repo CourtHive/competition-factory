@@ -1,3 +1,4 @@
+import { unplacedDoubleExit } from '@Mutate/matchUps/outcome/plan/planShared';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
@@ -147,7 +148,9 @@ for (const kind of [SINGLES, DOUBLES, TEAM])
       const { put, score } = start(kind, LUCKY_DRAW, 6, true);
       for (const i of [1, 2, 3]) put(1, i, score);
       expect(at('Main', 2, 1).drawPositions?.filter(Boolean) ?? []).toEqual([]);
+      expect(unplacedDoubleExit(at('Main', 2, 1))).toBe(false);
       put(2, 1, { matchUpStatus: exit });
+      expect(unplacedDoubleExit(at('Main', 2, 1))).toBe(true);
       const id = at('Main', 2, 1).matchUpId;
       const previous = structuredClone(stored(id));
       expect(previous.matchUpStatus).toBe(exit);

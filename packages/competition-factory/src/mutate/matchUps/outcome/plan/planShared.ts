@@ -60,6 +60,31 @@ export function openSource(view: OutcomeView) {
   );
 }
 
+// afterNobodySentOn reopens the view. The stored match still says
+// whether this is a correction before selection or a first entry.
+export function unplacedDoubleExit(source?: HydratedMatchUp) {
+  return !!source && !source.drawPositions && isDoubleExit(source.matchUpStatus);
+}
+
+// On an open path, "wait" keeps the call-off and records the receipt,
+// "keep" allows an award through, and "release" checks for a vacancy.
+export function calledOffArrival({
+  carry,
+  sameWinner,
+  leaves,
+  occupied,
+}: {
+  carry?: 'loser' | 'winner';
+  sameWinner: boolean;
+  leaves: boolean;
+  occupied: boolean;
+}) {
+  // A team can briefly leave and retake its own seat in the same plan.
+  if (carry === 'loser') return sameWinner || !leaves ? 'wait' : 'release';
+  if (carry === 'winner') return sameWinner ? 'keep' : 'release';
+  return occupied && !leaves ? 'wait' : 'release';
+}
+
 export function submittedExitReason(request: OutcomeRequest, { winningSide }: MatchUpWrite): string | undefined {
   return winningSide ? request.statusReasons?.input.submitted?.sideStatusCodes?.[3 - winningSide] : undefined;
 }

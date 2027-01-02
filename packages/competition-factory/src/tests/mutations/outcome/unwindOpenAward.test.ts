@@ -9,13 +9,15 @@ import {
   standing,
   winnerGoesTo,
 } from './ruleExamples/standingDraw';
+import * as reservations from '@Mutate/matchUps/outcome/plan/restoredReservation';
+import { unplacedDoubleExit } from '@Mutate/matchUps/outcome/plan/planShared';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
 import { draw, stored } from './clearRecord';
 import { threeSingles } from './ruleExamples/teamFreshDraw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -40,6 +42,7 @@ import {
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
   setClock();
   engine.reset();
@@ -170,7 +173,10 @@ describe.each([SINGLES, DOUBLES, TEAM])('taking back an award before assignment,
       const { enter, target, first, assign } = start(COMPASS, false);
       const loser = assign(2);
       enter(2, win);
-      if (replace) enter(1, { matchUpStatus: previous });
+      if (replace) {
+        enter(1, { matchUpStatus: previous });
+        expect(unplacedDoubleExit(first(1))).toBe(false);
+      }
       const reply = enter(1, { matchUpStatus: status, winningSide: 1 });
       const linked = loserGoesTo(first(1));
       expect(linked.sides?.map((side) => side.participantId)).toContain(loser);
@@ -220,7 +226,11 @@ describe.each([SINGLES, DOUBLES, TEAM])('taking back an award before assignment,
       score(4);
       const read = () => [result(source), result(target(3)), result(final)];
       const before = read();
+      // The opposite award survives. With no withdrawn BYE there is
+      // no new seat to reserve elsewhere in the draw.
+      const reserve = vi.spyOn(reservations, 'reservePendingSeat').mockClear();
       const call = send(source, walk);
+      if (!assigned && correct) expect(reserve).not.toHaveBeenCalled();
       expect(stored(final).drawPositions).toStrictEqual([1, 7]);
       expect(
         call.notices.some(

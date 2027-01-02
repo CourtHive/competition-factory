@@ -428,3 +428,54 @@ for (const [eventType, lines] of [
     });
   }
 }
+
+for (const [eventType, lines] of [
+  [SINGLES, false],
+  [DOUBLES, false],
+  [TEAM, false],
+  [TEAM, true],
+] as const) {
+  for (const mode of ['open', 'named', 'default']) {
+    const named = mode !== 'open';
+    if (lines && !named) continue;
+    it.each([ABANDONED, CANCELLED])(
+      eventType + (lines ? ' by lines ' : ' ') + mode + ' same loser carries a walkover into %s',
+      (matchUpStatus) => {
+        function play(replace: boolean) {
+          const { score, put } = start({
+            drawType: FIRST_ROUND_LOSER_CONSOLATION,
+            eventType,
+            lines,
+            named,
+            required: mode === 'default',
+          });
+          const source = main(1, 2);
+          const target = at('Consolation', 1).matchUpId;
+          if (replace) score(source, 2);
+          put(target, { matchUpStatus });
+          const before = receiver(target);
+          expect(before.status).toBe(matchUpStatus);
+          expect(stored(target)).not.toHaveProperty('sideExitProvenance');
+          const call = put(source, { matchUpStatus: WALKOVER, winningSide: 2 }, { propagateExitStatus: true });
+          const after = receiver(target);
+          expect(after.receipts).toStrictEqual(receipt(2));
+          expect(after.positions).toStrictEqual(before.positions);
+          expect(after.winner).toBeUndefined();
+          expect(after.score).toBeUndefined();
+          expect(stored(source)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+          expect(at('Consolation', 1).sides?.[1]?.participantId).toBe(at('Main', 1, 2).sides?.[0]?.participantId);
+          return { reply: call.result, after, state: read() };
+        }
+        const actual = play(true);
+        const fresh = play(false);
+        expect(fresh.after.status).toBe(matchUpStatus);
+        // Fully named individuals keep dev's replacement by an automatic
+        // walkover. The decision on the open path is the same as fresh.
+        const status = named && eventType !== TEAM ? WALKOVER : matchUpStatus;
+        expect(actual.after).toStrictEqual({ ...fresh.after, status });
+        expect(actual.reply).toStrictEqual(fresh.reply);
+        if (!named) expect(actual.state).toStrictEqual(fresh.state);
+      },
+    );
+  }
+}

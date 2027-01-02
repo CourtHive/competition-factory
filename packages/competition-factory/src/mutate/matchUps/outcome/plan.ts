@@ -94,6 +94,8 @@ import {
   indexed,
   teamWaits,
   calledOffTeamWaits,
+  calledOffArrival,
+  unplacedDoubleExit,
   openSource,
   loserByeArrival,
   heldByeLoser,
@@ -2342,13 +2344,13 @@ function exchangeReturningWinner(view: OutcomeView, next: HydratedMatchUp, old: 
 
 function localCorrection(args: PlanArgs): OutcomePlan | undefined {
   const { view, request, route } = args;
-  // A double exit which sent nobody on was reopened by afterNobodySentOn.
-  // The stored exit distinguishes this correction from a first entry with no positions.
-  if (route === 'winner' && args.write?.matchUpStatus === DEFAULTED && openSource(view)) {
-    const source = indexed(view, request.matchUpId);
-    if (source && !source.drawPositions && isDoubleExit(source.matchUpStatus))
-      return firstResultProgram(args, [], 'direction');
-  }
+  if (
+    route === 'winner' &&
+    args.write?.matchUpStatus === DEFAULTED &&
+    openSource(view) &&
+    unplacedDoubleExit(indexed(view, request.matchUpId))
+  )
+    return firstResultProgram(args, [], 'direction');
   const landing = indexed(view, view.targets.loserMatchUpId);
   if (
     route === APPLY_VALUES &&
@@ -3242,7 +3244,6 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
     // A direct exchange leaves no vacancy to lift the status.
     if (target.matchUpStatus === ABANDONED || target.matchUpStatus === CANCELLED) {
       const carry = steps.some((op) => op.op === 'mergeSideExitProvenance' && op.matchUpId === matchUpId);
-      if (sameWinner && carry) return false;
       const leaves = steps.some(
         (op) =>
           op.op === 'clearPosition' &&
@@ -3253,6 +3254,7 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
       // On a named draw only a new seat keeps the label. Any result
       // arriving with it is still written.
       if (!openSource(view)) {
+        if (sameWinner && carry) return false;
         if (
           !leaves &&
           steps.some(
@@ -3270,12 +3272,15 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
           seats?.op === 'setMatchUpDrawPositions' &&
           (positionsOf(target).every((position) => seats.drawPositions.includes(position)) ||
             (replaced && seats.drawPositions.includes(replaced)));
-        // A loser's exit waits at its own receiver. After a BYE the
-        // winner link awards the next match, as it does on a named draw.
-        if (!leaves && (carry ? matchUpId === view.targets.loserMatchUpId : occupied)) {
-          waiting.add(matchUpId);
-          return false;
-        }
+        const link = matchUpId === view.targets.loserMatchUpId ? 'loser' : 'winner';
+        const action = calledOffArrival({
+          carry: carry ? link : undefined,
+          sameWinner,
+          leaves,
+          occupied: !!occupied,
+        });
+        if (action === 'wait') waiting.add(matchUpId);
+        if (action !== 'release') return false;
       }
     }
     return steps.some((op) =>
