@@ -3261,6 +3261,8 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
     // A called-off match can take a new occupant or a carried exit.
     // A direct exchange leaves no vacancy to lift the status.
     if (target.matchUpStatus === ABANDONED || target.matchUpStatus === CANCELLED) {
+      const carry = steps.some((op) => op.op === 'mergeSideExitProvenance' && op.matchUpId === matchUpId);
+      if (sameWinner && carry) return false;
       const leaves = steps.some(
         (op) =>
           op.op === 'clearPosition' &&
@@ -3268,7 +3270,6 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
           target.sides?.some((side) => side.participantId === op.participantId),
       );
       const seats = steps.findLast((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === matchUpId);
-      const carry = steps.some((op) => op.op === 'mergeSideExitProvenance' && op.matchUpId === matchUpId);
       const replaced =
         args.route === 'swap' &&
         matchUpId === view.targets.winnerMatchUpId &&
@@ -3278,14 +3279,10 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
         seats?.op === 'setMatchUpDrawPositions' &&
         (positionsOf(target).every((position) => seats.drawPositions.includes(position)) ||
           (replaced && seats.drawPositions.includes(replaced)));
-      // A first double exit can replace a cancellation with the
-      // walkover it sends along the winner path. A loser carry waits.
-      const replacesCancellation =
-        target.matchUpStatus === CANCELLED &&
-        !double &&
-        isDoubleExit(request.matchUpStatus) &&
-        matchUpId === view.targets.winnerMatchUpId;
-      if (!leaves && (occupied || (carry && !replacesCancellation))) {
+      // A new double exit sends its award along the winner path.
+      // A loser's carried exit waits behind the receiver's own status.
+      const winnerExit = !double && isDoubleExit(request.matchUpStatus) && matchUpId === view.targets.winnerMatchUpId;
+      if (!leaves && (occupied || (carry && !winnerExit))) {
         waiting.add(matchUpId);
         return false;
       }
