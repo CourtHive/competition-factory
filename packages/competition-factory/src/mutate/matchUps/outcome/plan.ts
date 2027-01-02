@@ -1797,13 +1797,18 @@ function releaseExchangedExit(args: PlanArgs) {
   )
     return;
   const source = indexed(view, args.request.matchUpId);
+  // A named loser leaves the linked seat when the other side was
+  // still unnamed. The next loser cannot inherit that player's exit.
+  const oldWinner = view.existing.winningSide as 1 | 2 | undefined;
+  const openWinner = oldWinner && !view.targets.sideParticipantIds[oldWinner];
   const retirement =
     args.write?.matchUpStatus === RETIRED && !args.request.flags.propagateRetirementAsExit && !args.request.score;
   if (
     !source?.sideStatusCodes &&
     !args.request.statusReasons?.input.submitted &&
     args.write?.matchUpStatus !== COMPLETED &&
-    !retirement
+    !retirement &&
+    !openWinner
   )
     return;
   if (
@@ -3236,29 +3241,34 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
         return op.op !== 'stampUpdatedAt' || op.entity !== 'matchUp' || !stays.has(op.id);
       })
     : entered.ops;
+  const waiting = new Set<string>();
   const reset = moving.filter(({ matchUpId }) => {
     const target = indexed(view, matchUpId)!;
-    // A new seat or a change to the carry alone does not cancel the
-    // receiver's own decision. The receipt waits until that match reopens.
+    // A called-off match can take a new occupant or a carried exit.
+    // The receipt waits for the match to reopen. Only a vacancy left
+    // by a departure can release its own status.
     if (target.matchUpStatus === ABANDONED || target.matchUpStatus === CANCELLED) {
-      if (sameWinner && steps.some((op) => op.op === 'mergeSideExitProvenance' && op.matchUpId === matchUpId))
-        return false;
-      const departs = steps.some(
+      const leaves = steps.some(
         (op) =>
           op.op === 'clearPosition' &&
           op.structureId === target.structureId &&
           target.sides?.some((side) => side.participantId === op.participantId),
       );
-      if (
-        !departs &&
-        steps.some(
-          (op) =>
-            op.op === 'setMatchUpDrawPositions' &&
-            op.matchUpId === matchUpId &&
-            op.drawPositions.length > (target.drawPositions?.length ?? 0),
-        )
-      )
+      const seats = steps.findLast((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === matchUpId);
+      const carry = steps.some((op) => op.op === 'mergeSideExitProvenance' && op.matchUpId === matchUpId);
+      const replaced =
+        args.route === 'swap' &&
+        matchUpId === view.targets.winnerMatchUpId &&
+        write?.winningSide &&
+        sideDrawPosition(view, write.winningSide as 1 | 2);
+      const occupied =
+        seats?.op === 'setMatchUpDrawPositions' &&
+        (positionsOf(target).every((position) => seats.drawPositions.includes(position)) ||
+          (replaced && seats.drawPositions.includes(replaced)));
+      if (!leaves && (carry || occupied)) {
+        waiting.add(matchUpId);
         return false;
+      }
     }
     return steps.some((op) =>
       op.op === 'clearPosition'
@@ -3269,7 +3279,7 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
   });
   if (planned && !reset.length && !stays.size) return;
 
-  const ops = [...reset, ...steps];
+  const ops = [...reset, ...steps.filter((op) => op.op !== 'setMatchUpResult' || !waiting.has(op.matchUpId))];
   return settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
@@ -4297,6 +4307,7 @@ function recordsPendingExit({ request, view, direction }: PlanArgs): boolean {
     !view.line &&
     (matchUpStatus === WALKOVER || matchUpStatus === DEFAULTED) &&
     view.participants.count === 1 &&
+    !earnedWhenOpen(view, indexed(view, request.matchUpId), sideDrawPosition(view, winningSide as 1 | 2)) &&
     (view.participants.exitAwardable || waitsForOtherLoser(view, request))
   );
 }
