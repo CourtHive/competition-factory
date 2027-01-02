@@ -750,6 +750,15 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
     if (!linkedRepeat || seat.participantId) return false;
     if (!seat.byeFromPropagation) return !carries || withdrawUnderBye(state, receiver, match.matchUpId);
     if (!producer && match.winningSide && !pendingRelay(state, match, match.winningSide)) return false;
+    // Reopening one of two BYEs leaves the other BYE in place. Its
+    // match still has to give back the exit sent by this losing feeder.
+    if (
+      removingBye &&
+      carries &&
+      receiver.sides?.some((side) => side.bye && side.drawPosition !== position) &&
+      !withdrawUnderBye(state, receiver, match.matchUpId)
+    )
+      return false;
     if (!state.deferredByes) return releaseLinkedBye(state, receiver, position, linkedRepeat);
     // Let both primary advances reach their destinations before
     // releasing the dependent BYEs, which may meet the same carrier.
