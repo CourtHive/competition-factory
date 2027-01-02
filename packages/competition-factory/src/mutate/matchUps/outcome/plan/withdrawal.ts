@@ -400,6 +400,28 @@ function leavesWithPlayer(match: HydratedMatchUp, positions: Set<number>) {
   );
 }
 
+// A departing player can take an award with them. An unnamed position
+// being exchanged for another on the same feed has no award to take.
+// Wait for the replacement plan to prove that the new position arrives.
+export function waitingOnSameFeeder(view: OutcomeView, entered: OutcomeOp[], winner?: number) {
+  const side = view.existing.winningSide;
+  if ((side !== 1 && side !== 2) || view.targets.sideParticipantIds[side] || view.targets.winnerLink) return;
+  const previous = sideDrawPosition(view, side);
+  if ((winner !== 1 && winner !== 2) || winner === side) return;
+  const incoming = sideDrawPosition(view, winner);
+  const target = indexed(view, view.targets.winnerMatchUpId);
+  if (!previous || !incoming || !target || !isRecordedHere(target) || !leavesWithPlayer(target, new Set([previous])))
+    return;
+  if (
+    entered.some(
+      (op) =>
+        op.op === 'setMatchUpDrawPositions' && op.matchUpId === target.matchUpId && op.drawPositions.includes(incoming),
+    )
+  )
+    return target.matchUpId;
+  return undefined;
+}
+
 // Withdraw once per receiver, after the two paths have met. The opposite
 // receipt stays keyed by its feeder, independently of this request's flags.
 export function removeClaims(

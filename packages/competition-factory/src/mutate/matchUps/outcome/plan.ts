@@ -22,6 +22,7 @@ import { linkedRoundResults, releaseUnearnedSeats } from './plan/linkedRoundResu
 import {
   directedPath,
   removeClaims,
+  waitingOnSameFeeder,
   reopensPlay,
   supersededLoss,
   vacantAward,
@@ -102,6 +103,7 @@ import {
   seatBye,
   scoreless,
   sideDrawPosition,
+  storedLoserId,
   structureStamps,
   positionsOf,
   winnerStandsPastUndecided,
@@ -1790,17 +1792,29 @@ function keepsLineUps(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
 // cannot become the new loser's merely because the place is reused.
 function releaseExchangedExit(args: PlanArgs) {
   const { view, route } = args;
-  if (
-    route !== 'swap' ||
-    !view.targets.loserMatchUpCarriesSourceExit ||
-    (!args.request.matchUpStatus && !args.request.score)
-  )
-    return;
-  const source = indexed(view, args.request.matchUpId);
+  if (route !== 'swap') return;
   // A named loser leaves the linked seat when the other side was
-  // still unnamed. The next loser cannot inherit that player's exit.
+  // still unnamed. There is nobody to relabel that seat to.
   const oldWinner = view.existing.winningSide as 1 | 2 | undefined;
   const openWinner = oldWinner && !view.targets.sideParticipantIds[oldWinner];
+  if (!view.targets.loserMatchUpCarriesSourceExit) {
+    const loser = openWinner && storedLoserId(view);
+    if (
+      !loser ||
+      view.targets.loserTargetSeat?.participantId !== loser ||
+      view.targets.loserMatchUpStatus !== TO_BE_PLAYED ||
+      args.direction?.decider
+    )
+      return;
+    if (!view.activeDownstream && args.request.matchUpStatus) return openSwap(args, replacedResult, relabelEffect);
+    // The exchange can preserve a winner path or a status supplied by
+    // the previous result. Only withdraw the former loser's placement.
+    const removal = withdrawnClaims(args, HELD_LOSER);
+    if (removal?.length) return firstResultProgram(args, [...removal, ...swapOps(view, route)], 'local', view);
+    return;
+  }
+  if (!args.request.matchUpStatus && !args.request.score) return;
+  const source = indexed(view, args.request.matchUpId);
   const retirement =
     args.write?.matchUpStatus === RETIRED && !args.request.flags.propagateRetirementAsExit && !args.request.score;
   if (
@@ -4121,7 +4135,8 @@ function replacedResult(args: PlanArgs, linked?: OutcomeOp[]): OutcomePlan | und
   if (!entered?.ops || (double && closesRematch(view, entered.ops))) return;
   // an exit that waits as it did before is not written again, and keeps its time
   const sameWinner = !view.isTeam && !!winningSide && winningSide === existing.winningSide;
-  const removal = publishedRemoval(view, departing, entered.ops, { sameWinner });
+  const waitingReceiver = waitingOnSameFeeder(view, entered.ops, winningSide);
+  const removal = publishedRemoval(view, departing, entered.ops, { sameWinner, waitingReceiver });
   const replaced = [...removal, ...replacesDoubleExit(entered.ops, view, request.matchUpId!)];
   // A withdrawn BYE may expose a standing exit with one open position.
   // Reserve it on the completed replacement, after both feeds have moved.
