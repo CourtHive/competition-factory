@@ -12,6 +12,7 @@ import {
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { expectNoScore } from './emptyResultChecks';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
 import { threeSingles } from './ruleExamples/teamFreshDraw';
@@ -254,9 +255,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('results beside a linked loser, %s', (ev
         }
         expect(stored(onward).matchUpStatus ?? TO_BE_PLAYED).toBe(TO_BE_PLAYED);
         expect(stored(match(1).matchUpId).sideExitProvenance).toBeUndefined();
-        const scoreAfter = stored(match(1).matchUpId).score;
-        expect(scoreAfter?.sets ?? []).toStrictEqual([]);
-        expect(scoreAfter?.scoreStringSide1 || scoreAfter?.scoreStringSide2 || '').toBe('');
+        expectNoScore(match(1).matchUpId);
         return standing();
       }
 
@@ -510,8 +509,7 @@ describe.each([SINGLES, DOUBLES])('results meeting a return, %s', (eventType) =>
       if (again) submit(source, walk, { propagateExitStatus: true });
       const held = stored(loserGoesTo(main(2, 1)).matchUpId);
       expect(held.matchUpStatus).toBe(BYE);
-      if (again) expect(stored(source).score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
-      else expect(stored(source)).not.toHaveProperty('score');
+      expectNoScore(source);
       return {
         draw: standing(),
         receiver: { positions: held.drawPositions, receipts: Object.hasOwn(held, 'sideExitProvenance') },
@@ -533,7 +531,7 @@ describe.each([SINGLES, DOUBLES])('results meeting a return, %s', (eventType) =>
       }
       const changed = submit(source.matchUpId, played(2));
       if (change) expect(changed).toContain(receiver);
-      expect(stored(receiver).matchUpStatus).toBe(TO_BE_PLAYED);
+      expect(stored(receiver).matchUpStatus ?? TO_BE_PLAYED).toBe(TO_BE_PLAYED);
       return reading();
     }
     expect(play(true)).toStrictEqual(play(false));

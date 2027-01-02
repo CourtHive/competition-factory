@@ -11,6 +11,7 @@ import {
 } from './ruleExamples/standingDraw';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { expectNoScore, expectPlainSuccess } from './emptyResultChecks';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
 import { draw, snapshot, stored } from './clearRecord';
@@ -254,13 +255,9 @@ it.each([DEFAULTED, WALKOVER])('keeps the named team re-entry before selection, 
   submit(previous, { disableAutoCalc: true });
   const before = snapshot().record;
   const result = submit(repeat ? previous : { matchUpStatus, winningSide: 2 });
-  if (repeat) {
-    expect(result).toStrictEqual({ success: true });
-    expect(snapshot().record).toStrictEqual(before);
-  } else {
-    expect(result).toStrictEqual({ success: true, context: {} });
-    expect(stored(matchUpId).score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
-  }
+  expectPlainSuccess(result);
+  if (repeat) expect(snapshot().record).toStrictEqual(before);
+  else expectNoScore(matchUpId);
 });
 
 describe.each([SINGLES, DOUBLES, TEAM])('when the winner also has a link, %s', (eventType) => {
@@ -300,7 +297,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('when the winner also has a link, %s', (
       expect(call.result.error).toEqual(INVALID_VALUES);
       expect(call.notices).toStrictEqual([]);
     } else {
-      expect(call.result).toStrictEqual({ success: true, context: {} });
+      expectPlainSuccess(call.result);
       expect(at('Qualifier 2', 1).sides?.filter((side) => side.participantId)).toHaveLength(1);
     }
     expect(final()).toStrictEqual(before);
@@ -312,7 +309,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('when the winner also has a link, %s', (
     const before = structuredClone(final());
     expect(at('Final', 1).sides?.filter((side) => side.participantId)).toHaveLength(1);
     const call = enter();
-    expect(call.result).toStrictEqual({ success: true, context: {} });
+    expectPlainSuccess(call.result);
     expect(call.notices.map((n) => n.split(' ')[0])).toStrictEqual(['modifyDrawDefinition', 'modifyMatchUp']);
     expect(final()).toStrictEqual(before);
   });

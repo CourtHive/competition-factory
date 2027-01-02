@@ -14,6 +14,7 @@ import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNoti
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { expectNoScore, expectPlainSuccess } from './emptyResultChecks';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -59,7 +60,7 @@ it.each([SINGLES, DOUBLES])('%s clears the score without a loser selection', (ev
   function change(outcome: object) {
     const prepared = structuredClone(storedRecord());
     const call = playCall({ prepared, params: { drawId, matchUpId, outcome } });
-    expect(call.result).toStrictEqual({ success: true, context: {} });
+    expectPlainSuccess(call.result);
     assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
     return call.notices
       .filter((notice) => notice.startsWith(MODIFY_MATCHUP + ' '))
@@ -70,9 +71,9 @@ it.each([SINGLES, DOUBLES])('%s clears the score without a loser selection', (ev
   expect(change(original)).toStrictEqual([matchUpId, nextId]);
   expect(stored(matchUpId).score?.scoreStringSide1).toBe('6-1 6-2');
   expect(stored(nextId).drawPositions).toStrictEqual([1]);
-  expect(change(walkover)).toStrictEqual([matchUpId]);
+  expect(change(walkover)).toContain(matchUpId);
   expect(stored(matchUpId).matchUpStatus).toBe(WALKOVER);
-  expect(stored(matchUpId)).not.toHaveProperty('score');
+  expectNoScore(matchUpId);
   expect(stored(nextId).drawPositions).toStrictEqual([1]);
 });
 

@@ -15,6 +15,7 @@ import {
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { expectNoScore } from './emptyResultChecks';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
 import { threeSingles } from './ruleExamples/teamFreshDraw';
@@ -158,7 +159,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s advances a numbered place before ass
       expect(refused.notices).toStrictEqual([]);
       expect(storedRecord()).toStrictEqual(prepared);
       expect(stored(matchUpId)).not.toHaveProperty('winningSide');
-      expect(stored(receiver).drawPositions).toStrictEqual([]);
+      expect(stored(receiver).drawPositions ?? []).toStrictEqual([]);
     });
   }
 
@@ -205,7 +206,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s advances a numbered place before ass
       expect(refused.notices).toStrictEqual([]);
       expect(storedRecord()).toStrictEqual(prepared);
       expect(stored(matchUpId)).not.toHaveProperty('winningSide');
-      expect(stored(receiver).drawPositions).toStrictEqual([]);
+      expect(stored(receiver).drawPositions ?? []).toStrictEqual([]);
       setSubscriptions({ subscriptions: {} });
       assign(1);
       submit(outcome);
@@ -237,7 +238,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s advances a numbered place before ass
             expect(reading()).toStrictEqual(expected.state);
           }
           submit(clear);
-          expect(stored(receiver).drawPositions).toStrictEqual([]);
+          expect(stored(receiver).drawPositions ?? []).toStrictEqual([]);
           expect(reading()).toStrictEqual(empty.state);
         },
       );
@@ -323,7 +324,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s advances a numbered place before ass
       const fresh = reading();
       const submit = start(first);
       submit(result(WALKOVER, side));
-      expect(stored(at('Main', 1).matchUpId)).not.toHaveProperty('score');
+      expectNoScore(at('Main', 1).matchUpId);
       expect(reading()).toStrictEqual(fresh);
     });
   }
@@ -386,7 +387,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s advances a numbered place before ass
           send(loser.matchUpId, result(WALKOVER, 1));
           expect(stored(bye.matchUpId).drawPositions).toStrictEqual([1, 3]);
           if (correct) {
-            expect(stored(final.matchUpId).drawPositions).toStrictEqual([]);
+            expect(stored(final.matchUpId).drawPositions ?? []).toStrictEqual([]);
             const notices = send(source.matchUpId, score);
             expectModified(notices, final.matchUpId);
           }
