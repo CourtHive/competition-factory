@@ -3259,8 +3259,7 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
   const reset = moving.filter(({ matchUpId }) => {
     const target = indexed(view, matchUpId)!;
     // A called-off match can take a new occupant or a carried exit.
-    // The receipt waits for the match to reopen. Only a vacancy left
-    // by a departure can release its own status.
+    // A direct exchange leaves no vacancy to lift the status.
     if (target.matchUpStatus === ABANDONED || target.matchUpStatus === CANCELLED) {
       const leaves = steps.some(
         (op) =>
@@ -3279,7 +3278,14 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
         seats?.op === 'setMatchUpDrawPositions' &&
         (positionsOf(target).every((position) => seats.drawPositions.includes(position)) ||
           (replaced && seats.drawPositions.includes(replaced)));
-      if (!leaves && (carry || occupied)) {
+      // A first double exit can replace a cancellation with the
+      // walkover it sends along the winner path. A loser carry waits.
+      const replacesCancellation =
+        target.matchUpStatus === CANCELLED &&
+        !double &&
+        isDoubleExit(request.matchUpStatus) &&
+        matchUpId === view.targets.winnerMatchUpId;
+      if (!leaves && (occupied || (carry && !replacesCancellation))) {
         waiting.add(matchUpId);
         return false;
       }
