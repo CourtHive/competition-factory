@@ -24,6 +24,7 @@ export function start({
   drawSize = 8,
   byes = [],
   named = false,
+  required = false,
   keep = (n) => n % 2 === 1,
   eventType = SINGLES,
   lines = false,
@@ -33,6 +34,7 @@ export function start({
   drawSize?: number;
   byes?: number[];
   named?: boolean;
+  required?: boolean;
   keep?: (n: number) => boolean;
   eventType?: string;
   lines?: boolean;
@@ -51,7 +53,10 @@ export function start({
       eventType,
       ...(team && { tieFormat: threeSingles }),
     },
-    { scoring: { requireParticipantsForScoring: false }, progression: { doubleExitPropagateBye } },
+    {
+      ...(!required && { scoring: { requireParticipantsForScoring: false } }),
+      progression: { doubleExitPropagateBye },
+    },
   );
   const structures = defined(draw().structures);
   const first = defined(structures[0]);

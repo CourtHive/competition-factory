@@ -1,4 +1,4 @@
-import { indexed } from './planShared';
+import { indexed, openSource } from './planShared';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import type { OutcomeView } from '../types';
@@ -32,7 +32,7 @@ export function unnamedLoserBye(view: OutcomeView, winner?: number) {
   const { loserStructureId, loserTargetDrawPosition } = targets;
   if (
     view.line ||
-    view.participants.requireForScoring ||
+    !openSource(view) ||
     (winner !== 1 && winner !== 2) ||
     targets.loserLink?.linkCondition !== FIRST_MATCHUP ||
     !targets.loserLink.targetRoundNumber ||

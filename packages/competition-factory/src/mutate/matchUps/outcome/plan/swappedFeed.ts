@@ -76,6 +76,12 @@ type Loss = NonNullable<ReturnType<typeof laterLoss>>;
 function admitLoss({ view }: PlanArgs, loss: Loss, participantId: string) {
   const { match, seat, position: drawPosition } = loss;
   if (!seat.bye || !seat.byeFromPropagation || seat.participantId || match.matchUpStatus !== BYE) return;
+  const withdrawn = withdrawFreePass(view, match, drawPosition);
+  if (!withdrawn) return;
+  return [...withdrawn, { op: 'assignPosition' as const, structureId: match.structureId, drawPosition, participantId }];
+}
+
+export function withdrawFreePass(view: PlanArgs['view'], match: Loss['match'], drawPosition: number) {
   const { structureId, matchUpId } = match;
   const ops: OutcomeOp[] = [];
   const next = indexed(view, match.winnerMatchUpId);
@@ -89,11 +95,7 @@ function admitLoss({ view }: PlanArgs, loss: Loss, participantId: string) {
       removedDrawPosition: peer,
     });
   }
-  ops.push(
-    { op: 'withdrawBye', structureId, drawPosition },
-    { op: 'clearMatchUpBye', matchUpId, drawPosition },
-    { op: 'assignPosition', structureId, drawPosition, participantId },
-  );
+  ops.push({ op: 'withdrawBye', structureId, drawPosition }, { op: 'clearMatchUpBye', matchUpId, drawPosition });
   return ops;
 }
 

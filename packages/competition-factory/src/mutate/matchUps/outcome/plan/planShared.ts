@@ -53,6 +53,13 @@ export const bareResultRequest = (request: OutcomeRequest): boolean =>
 export const feedsOnStandings = (view: OutcomeView): boolean =>
   !!view.draw.winRatio && !(view.draw.standsAlone || view.group);
 
+// Only an optional, unnamed side can send an open position along a link.
+export function openSource(view: OutcomeView) {
+  return (
+    !view.participants.requireForScoring && (!view.targets.sideParticipantIds[1] || !view.targets.sideParticipantIds[2])
+  );
+}
+
 export function submittedExitReason(request: OutcomeRequest, { winningSide }: MatchUpWrite): string | undefined {
   return winningSide ? request.statusReasons?.input.submitted?.sideStatusCodes?.[3 - winningSide] : undefined;
 }
@@ -436,7 +443,7 @@ const sentByFeeder = (feeder: HydratedMatchUp, sourceMatchUpId?: string): boolea
 
 // The winning position passes its BYE and takes the exit sent through the other one.
 function throughReservedBye(view: OutcomeView, entry: HydratedMatchUp, drawPosition: number, side: 1 | 2) {
-  if (view.participants.requireForScoring || view.targets.sideParticipantIds[side]) return;
+  if (!openSource(view) || view.targets.sideParticipantIds[side]) return;
   if (entry.structureId !== view.targets.source.structureId || !cleanByeHome(entry)) return;
   const held = positionsOf(entry);
   if (held.length !== 1 || held.includes(drawPosition)) return;
@@ -493,7 +500,7 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite, c
   if (!entry.winnerMatchUpId)
     return { entry, matchUpStatus: entry.matchUpStatus, drawPosition, side, sourceMatchUpId: source.matchUpId };
   // a second award on the way is planned by the callers that plan the waiting exit (`chains`)
-  const earned = !view.participants.requireForScoring && !targets.sideParticipantIds[winningSide];
+  const earned = openSource(view) && !targets.sideParticipantIds[winningSide];
   const onward: Onward | undefined =
     onwardFrom(view, entry, drawPosition) ?? (chains ? onwardAward(view, entry, drawPosition, earned) : undefined);
   return onward
@@ -585,7 +592,7 @@ export function openWinnerTarget(view: OutcomeView, request: OutcomeRequest) {
   const side = request.winningSide;
   if (
     view.line ||
-    view.participants.requireForScoring ||
+    !openSource(view) ||
     targets.winnerLink ||
     (side !== 1 && side !== 2) ||
     targets.sideParticipantIds[side] ||

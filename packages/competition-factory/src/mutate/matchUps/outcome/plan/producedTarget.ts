@@ -231,6 +231,8 @@ function relayPeer(entry: HydratedMatchUp, side: 1 | 2): Claim | undefined {
 // The position passed a BYE before the double exit came through the
 // other one. Trace its win into that BYE to exclude an empty reservation.
 export function earnedByePeer(view: OutcomeView, feeder: HydratedMatchUp, entry: HydratedMatchUp) {
+  // The open position arrives from the other feeder. The caller's
+  // own two sides may both have names when it relabels the double exit.
   if (entry.winnerMatchUpId || entry.loserMatchUpId || entry.matchUpStatus !== TO_BE_PLAYED) return;
   if (feeder.structureId !== entry.structureId || feeder.winnerMatchUpId !== entry.matchUpId) return;
   if (entry.drawPositions?.filter(Boolean).length !== 1) return;

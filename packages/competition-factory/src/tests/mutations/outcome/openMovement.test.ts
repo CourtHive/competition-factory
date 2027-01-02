@@ -10,10 +10,12 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants
+import { MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
 import {
   ABANDONED,
   COMPLETED,
   DEFAULTED,
+  RETIRED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
   WALKOVER,
@@ -163,5 +165,22 @@ for (const kind of [SINGLES, DOUBLES, TEAM])
       for (const i of [1, 2, 3]) opening.put(1, i, opening.score);
       const expected = standing().map((m) => (m.at === 'Main 2 1' ? { ...m, status: DEFAULTED, winner: 1 } : m));
       expect(corrected).toStrictEqual(expected);
+    });
+  }
+
+for (const kind of [SINGLES, DOUBLES])
+  for (const status of [COMPLETED, RETIRED]) {
+    it(kind + ' cannot replace a double exit before selection with ' + status, () => {
+      const { put, score } = start(kind, LUCKY_DRAW, 6, true);
+      for (const i of [1, 2, 3]) put(1, i, score);
+      put(2, 1, { matchUpStatus: DOUBLE_WALKOVER });
+      const matchUpId = at('Main', 2, 1).matchUpId;
+      expect(stored(matchUpId)).not.toHaveProperty('drawPositions');
+      const prepared = structuredClone(storedRecord());
+      const outcome = { ...played(1, status === COMPLETED ? '6-1 6-1' : '6-1 2-0'), matchUpStatus: status };
+      const call = playCall({ prepared, params: { drawId, matchUpId, outcome } });
+      expect(call.result.error?.code).toBe(MISSING_DRAW_POSITIONS.code);
+      expect(call.notices).toStrictEqual([]);
+      expect(storedRecord()).toStrictEqual(prepared);
     });
   }

@@ -102,7 +102,7 @@ export function publishedRemoval(
 ): OutcomeOp[] {
   const published = removal.filter((op) => {
     if (op.op !== 'setMatchUpResult' || op.matchUpStatus !== TO_BE_PLAYED) return true;
-    if (op.withdrawsCarry && op.matchUpId === waitingReceiver) return false;
+    if (op.matchUpId === waitingReceiver) return false;
     const prior = indexed(view, op.matchUpId);
     if (!prior || (prior.matchUpStatus !== WALKOVER && prior.matchUpStatus !== DEFAULTED)) return true;
     // A correction keeping both players can change the exit label through

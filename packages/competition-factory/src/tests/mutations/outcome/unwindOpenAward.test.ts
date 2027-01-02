@@ -97,6 +97,40 @@ describe.each([SINGLES, DOUBLES, TEAM])('taking back an award before assignment,
     return structuredClone({ ...read(match), lines: match.tieMatchUps?.map(read) });
   }
 
+  // The named TEAM final keeps dev's single receipt. The open final carries both.
+  function compareFinal(open: ReturnType<typeof result>[], named: ReturnType<typeof result>[], awardAt: 1 | 3) {
+    if (!team) {
+      expect(open).toStrictEqual(named);
+      return;
+    }
+    const feeder = (position: number) =>
+      winnerGoesTo(
+        defined(
+          matches().find(
+            (m) =>
+              m.structureId === draw().structures?.[0].structureId &&
+              m.roundNumber === 1 &&
+              m.roundPosition === position,
+          ),
+        ),
+      );
+    const award = feeder(awardAt);
+    const exit = feeder(4 - awardAt);
+    const key = (m: typeof award) => JSON.stringify(['winner', m.structureId, m.matchUpId]);
+    const one = {
+      [key(exit)]: { matchUpStatus: WALKOVER, previousMatchUpStatus: DOUBLE_WALKOVER, sourceMatchUpId: exit.matchUpId },
+    };
+    expect(named.at(-1)?.sideExitProvenance).toStrictEqual(one);
+    expect(open.at(-1)?.sideExitProvenance).toStrictEqual({
+      ...one,
+      [key(award)]: { previousMatchUpStatus: WALKOVER, sourceMatchUpId: award.matchUpId },
+    });
+    expect(open).toStrictEqual([
+      ...named.slice(0, -1),
+      { ...named.at(-1), sideExitProvenance: open.at(-1)?.sideExitProvenance },
+    ]);
+  }
+
   for (const type of [COMPASS, FEED_IN_CHAMPIONSHIP]) {
     it.each([
       ['clear', clear],
@@ -214,7 +248,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('taking back an award before assignment,
     const changed = play(false, true);
     const fresh = play(false, false);
     const named = play(true, true);
-    expect(changed.before).toStrictEqual(named.before);
+    compareFinal(changed.before, named.before, 3);
     expect(changed.after).toStrictEqual(fresh.after);
     expect(changed.reply).toStrictEqual(named.reply);
     expect(changed.draw).toStrictEqual(fresh.draw);
@@ -262,7 +296,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('taking back an award before assignment,
     const fresh = prepare(false, false);
     const assigned = prepare(true, true);
     const changed = prepare(false, true);
-    expect(changed.before).toStrictEqual(assigned.before);
+    compareFinal(changed.before, assigned.before, 1);
     expect(changed.before[1].drawPositions).toStrictEqual([3]);
     expect(changed.reply).toStrictEqual(assigned.reply);
     expect(changed.after[0].drawPositions).toStrictEqual([1, 3]);

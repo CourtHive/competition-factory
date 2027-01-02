@@ -65,16 +65,13 @@ export function planDirection(request: OutcomeRequest, view: OutcomeView, route:
 function waitsForNamedWinner(view: OutcomeView, request: OutcomeRequest) {
   if (request.matchUpStatus !== WALKOVER && request.matchUpStatus !== DEFAULTED) return false;
   const target = indexed(view, view.targets.winnerMatchUpId);
-  if (!target || target.winningSide) return false;
+  if (!target) return false;
   const status = target.matchUpStatus;
   if (status === SUSPENDED || status === IN_PROGRESS) return true;
-  if (status !== WALKOVER && status !== DEFAULTED) return false;
   // The other feeder can also have left a receipt while this match was suspended.
   return (
     isRecordedHere(target) ||
-    Object.values(target.sideExitProvenance ?? {}).some(
-      (mark) => mark.sourceMatchUpId === request.matchUpId && mark.previousMatchUpStatus === SUSPENDED,
-    )
+    Object.values(target.sideExitProvenance ?? {}).some((mark) => mark.sourceMatchUpId === request.matchUpId)
   );
 }
 
