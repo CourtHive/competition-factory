@@ -419,8 +419,8 @@ function pendingProducedArrivalOps(
   // loser link, the final keeps the receipt of the standing exit alone.
   const unusedLink =
     view.targets.loserMatchUpId &&
-    write.winningSide &&
-    view.targets.sideParticipantIds[write.winningSide as 1 | 2] &&
+    (write.winningSide === 1 || write.winningSide === 2) &&
+    view.targets.sideParticipantIds[write.winningSide] &&
     !view.targets.sideParticipantIds[write.winningSide === 1 ? 2 : 1];
   const final = onward?.award && !onward.beyond && !view.isTeam && !unusedLink && indexed(view, onward.matchUpId);
   const arrival = final && onward?.award ? pairedWinnerReceipt(view, final, entry, onward.award.side) : undefined;
