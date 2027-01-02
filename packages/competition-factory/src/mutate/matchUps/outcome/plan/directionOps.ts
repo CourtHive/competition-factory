@@ -1424,12 +1424,11 @@ function forwardClaim(
       : undefined;
   // A seat released on this path can have the same number as an unrelated player across a link.
   const closed = feeder.structureId === winnerMatchUp.structureId && closedReservation(draw, receiver);
-  const earnedOpponent =
-    relay && !position && !feed.linked && !feed.originId && isDoubleExit(feed.previous)
-      ? earnedByePeer(view, feeder, winnerMatchUp)?.position
-      : !view.isTeam && isDoubleExit(result.status)
-        ? unnamedOpponent(draw, view, feeder, winnerMatchUp)
-        : undefined;
+  let earnedOpponent: number | undefined;
+  if (relay && !position && !feed.linked && !feed.originId && isDoubleExit(feed.previous))
+    earnedOpponent = earnedByePeer(view, feeder, winnerMatchUp)?.position;
+  else if (!view.isTeam && isDoubleExit(result.status))
+    earnedOpponent = unnamedOpponent(draw, view, feeder, winnerMatchUp);
   return {
     feeder,
     released: released ?? (closed && winnerMatchUp.drawPositions?.includes(closed) ? closed : undefined),
@@ -2119,6 +2118,24 @@ function secondAwardWaiting(draw: ClaimDraw, view: OutcomeView, match?: Hydrated
   return !!next?.award && !next.beyond;
 }
 
+function doubleExitOpponent(args: PlanArgs, draw: ClaimDraw, feeder: HydratedMatchUp, target?: HydratedMatchUp) {
+  const { view } = args;
+  const { existing } = view;
+  const earnedOpponent = unnamedOpponent(draw, view, feeder, target);
+  // If two double exits meet, the resulting exit reaches the next round.
+  const landing = args.direction?.converged && target;
+  const beyond =
+    landing && !view.isTeam && unnamedOpponent(draw, view, landing, indexed(view, landing.winnerMatchUpId));
+  // A scoreless start can become this first exit too. Leave a fully
+  // seated source on its existing path.
+  const seated = bothPlayers(draw, view, feeder);
+  const waiting = !seated && waitsForAbandonedFeeder(draw, view, feeder, target);
+  if (!undecided(view) && !(waiting && existing.matchUpStatus === IN_PROGRESS && !existing.scoreHasValue))
+    return undefined;
+  if (!(earnedOpponent || beyond || seated || waiting || secondAwardWaiting(draw, view, target))) return undefined;
+  return { earnedOpponent };
+}
+
 export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined {
   const { view, request, drawDefinition, write } = args;
   const { existing, inContextDrawMatchUps } = view;
@@ -2155,19 +2172,9 @@ export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined 
   if (!feeder || (feeder.matchUpType !== SINGLES && feeder.matchUpType !== DOUBLES && !view.isTeam)) return undefined;
   const edges = winnerClaimEdge(draw, feeder)?.targetMatchUps;
   if (!edges || edges.loserMatchUp?.matchUpId !== feeder.loserMatchUpId) return undefined;
-  const earnedOpponent = unnamedOpponent(draw, view, feeder, edges.winnerMatchUp);
-  // If two double exits meet, the resulting exit reaches the next round.
-  const landing = args.direction?.converged && edges.winnerMatchUp;
-  const beyond =
-    landing && !view.isTeam && unnamedOpponent(draw, view, landing, indexed(view, landing.winnerMatchUpId));
-  // A scoreless start can become this first exit too. Leave a fully
-  // seated source on its existing path.
-  const seated = bothPlayers(draw, view, feeder);
-  const waiting = !seated && waitsForAbandonedFeeder(draw, view, feeder, edges.winnerMatchUp);
-  if (!undecided(view) && !(waiting && existing.matchUpStatus === IN_PROGRESS && !existing.scoreHasValue))
-    return undefined;
-  if (!(earnedOpponent || beyond || seated || waiting || secondAwardWaiting(draw, view, edges.winnerMatchUp)))
-    return undefined;
+  const opponent = doubleExitOpponent(args, draw, feeder, edges.winnerMatchUp);
+  if (!opponent) return undefined;
+  const { earnedOpponent } = opponent;
   const pending: Feed[] = [];
   const claim: Claim = { kind: 'exit', status: status === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER };
   // With no winner a double exit sends just its loser claim to a Decider.

@@ -268,6 +268,13 @@ function relayAttributes(depth: number, through: boolean, status: MatchUpStatusU
   };
 }
 
+function producedRelayPeer({ entry, fedSide }: ProducedTarget, depth: number) {
+  const peer = relayPeer(entry, fedSide);
+  if (!peer || (!depth && peer.kind !== 'bye')) return undefined;
+  if (depth && peer.kind === 'bye' && entry.sides?.some((s) => s.participantId)) return undefined;
+  return peer;
+}
+
 /** Through a BYE the donor stays the same. After a convergence the receiver
  * becomes a new donor. In either case the key names the immediate feeder. */
 export function relayProducedExit(view: OutcomeView, source: HydratedMatchUp, status: MatchUpStatusUnion) {
@@ -281,9 +288,8 @@ export function relayProducedExit(view: OutcomeView, source: HydratedMatchUp, st
     if (!target || (depth && target.feed)) return undefined;
     const { entry, fedSide, awardedSide } = target;
     const { matchUpId } = entry;
-    const peer = relayPeer(entry, fedSide);
-    if (!peer || (!depth && peer.kind !== 'bye')) return undefined;
-    if (depth && peer.kind === 'bye' && entry.sides?.some((s) => s.participantId)) return undefined;
+    const peer = producedRelayPeer(target, depth);
+    if (!peer) return undefined;
     const earned = depth === 1 && peer.kind === 'open' ? earnedByePeer(view, feeder, entry) : undefined;
     const result = resolveProduced(entry, fedSide, origin, earned ? { kind: 'position' } : peer);
     if (!result) return undefined;

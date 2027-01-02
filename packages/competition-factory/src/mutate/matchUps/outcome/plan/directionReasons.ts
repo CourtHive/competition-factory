@@ -706,6 +706,16 @@ export function directionReason(args: {
   // a Decider seated plainly is planned with its settlement (BATCH 1, A2); a produced exit or convergence is not
   if (directsElsewhere(direction)) return deciderReason(view, write, direction);
   if (final || unreached) return undefined;
+  return winnerTargetReason(view, args.request, write, unwound);
+}
+
+function winnerTargetReason(
+  view: OutcomeView,
+  request: OutcomeRequest,
+  write: MatchUpWrite,
+  unwound: boolean,
+): AbstainReason | undefined {
+  const { targets } = view;
   const target = targets.winner;
   if (!target || target.structureId !== targets.source.structureId) return linkedWinnerReason(view, write);
   if (reservationReason(view, write.winningSide as 1 | 2)) return 'cascade';
@@ -720,7 +730,7 @@ export function directionReason(args: {
   if (!unwound && (target.carriesExit || target.carriedStatuses.length)) return 'cascade';
   // An entered double exit has no winner to change. Seat the position
   // without replacing that decision or the exits it sent on.
-  if (isDoubleExit(target.matchUpStatus) && openWinnerTarget(view, args.request)) return undefined;
+  if (isDoubleExit(target.matchUpStatus) && openWinnerTarget(view, request)) return undefined;
   // a target generated with no status (LUCKY_DRAW, adaptive) is written TO_BE_PLAYED by v1 as the winner arrives
   if (target.matchUpStatus !== TO_BE_PLAYED && !unstatusedTarget(target) && !through && !unwound && !waits)
     return 'route';
