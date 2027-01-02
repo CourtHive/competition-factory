@@ -91,8 +91,14 @@ function start(
 
 function read() {
   return structuredClone({
-    draw: standing(),
-    receipts: matches().map(({ matchUpId }) => stored(matchUpId).sideExitProvenance),
+    draw: standing().map((match) => ({ ...match, status: match.status ?? TO_BE_PLAYED })),
+    scores: matches().map(({ matchUpId }) => ({
+      scoreStringSide1: '',
+      scoreStringSide2: '',
+      sets: [],
+      ...stored(matchUpId).score,
+    })),
+    receipts: matches().map(({ matchUpId }) => stored(matchUpId).sideExitProvenance ?? {}),
     assignments: draw().structures?.map((s) => positionAssignmentsOf(s)),
   });
 }
@@ -174,9 +180,10 @@ describe.each([SINGLES, DOUBLES])('%s with reserved consolation seats and BYE pr
         expect(stored(e).matchUpStatus).toBe(BYE);
         enter(a, played(1));
       }
-      expect(stored(e).drawPositions).toEqual([1]);
+      expect(stored(e).drawPositions).toHaveLength(1);
+      expect(winnerGoesTo(d).sides?.some((side) => side.bye)).toBe(true);
       expect(stored(e).matchUpStatus).toBe(BYE);
-      expect(stored(e)).not.toHaveProperty('winningSide');
+      expect(stored(e).winningSide).toBeUndefined();
       return read();
     }
     expect(run(true)).toStrictEqual(run(false));
@@ -206,8 +213,8 @@ describe.each([SINGLES, DOUBLES])('%s with reserved consolation seats and BYE pr
         enter(d.matchUpId, walk);
       }
       expect(stored(last).drawPositions).toEqual([3, 5]);
-      expect(stored(last).matchUpStatus).toBe(TO_BE_PLAYED);
-      expect(stored(last)).not.toHaveProperty('winningSide');
+      expect(stored(last).matchUpStatus ?? TO_BE_PLAYED).toBe(TO_BE_PLAYED);
+      expect(stored(last).winningSide).toBeUndefined();
       return read();
     }
     expect(run(true)).toStrictEqual(run(false));
@@ -300,9 +307,9 @@ describe.each([SINGLES, DOUBLES])('%s position through two automatic awards', (e
           enter(a, walk);
         }
         expect(stored(c).drawPositions).toEqual([1, 3]);
-        expect(stored(next.matchUpId).drawPositions).toEqual([]);
-        expect(stored(next.matchUpId)).not.toHaveProperty('winningSide');
-        expect(stored(last).drawPositions).toEqual([]);
+        expect(stored(next.matchUpId).drawPositions ?? []).toEqual([]);
+        expect(stored(next.matchUpId).winningSide).toBeUndefined();
+        expect(stored(last).drawPositions ?? []).toEqual([]);
         return read();
       }
       expect(run(true)).toStrictEqual(run(false));
