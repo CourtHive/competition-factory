@@ -107,10 +107,28 @@ it('removes the departing team from the stored sides of a cancelled final', () =
     }
     send(dual(3), { matchUpStatus: CANCELLED }, hand);
     const notices = send(dual(1, 3), doubleWalk, { ...hand, propagateExitStatus: true });
-    check(dual(3), 1, 5, early ? notices : undefined);
-    return standing();
+    const id = dual(3);
+    check(id, 1, 5, early ? notices : undefined);
+    const final = stored(id);
+    // With an actual departure the named final reopens and awards the
+    // remaining team a walkover. An unfilled place leaves it cancelled.
+    expect(final.matchUpStatus).toBe(early ? WALKOVER : CANCELLED);
+    expect(final.winningSide).toBe(early ? 1 : undefined);
+    expect(Object.values(final.sideExitProvenance ?? {})).toHaveLength(2);
+    expect(Object.values(final.sideExitProvenance ?? {})).toEqual(
+      expect.arrayContaining([
+        { sourceMatchUpId: dual(2), previousMatchUpStatus: WALKOVER },
+        { sourceMatchUpId: dual(2, 2), previousMatchUpStatus: DOUBLE_WALKOVER, matchUpStatus: WALKOVER },
+      ]),
+    );
+    return { draw: standing(), receipts: final.sideExitProvenance };
   }
-  expect(play(true)).toStrictEqual(play(false));
+  const actual = play(true);
+  const fresh = play(false);
+  expect(actual.receipts).toStrictEqual(fresh.receipts);
+  expect(actual.draw).toStrictEqual(
+    fresh.draw.map((m) => (m.at === 'Main 3 1' ? { ...m, status: WALKOVER, winner: 1 } : m)),
+  );
 });
 
 it('drops the former finalist when a line changes after the final was cleared', () => {
