@@ -531,8 +531,8 @@ it('resetLineUps skips sides whose drawPosition is not in target drawPositions',
       structureId: 's1',
       drawPositions: [1, 2],
       sides: [
-        { drawPosition: 1, participantId: 'p1' },
-        { drawPosition: 2, participantId: 'p2' },
+        { sideNumber: 1, drawPosition: 1, participantId: 'p1' },
+        { sideNumber: 2, drawPosition: 2, participantId: 'p2' },
       ],
     },
   ] as any;
@@ -541,12 +541,15 @@ it('resetLineUps skips sides whose drawPosition is not in target drawPositions',
     drawMatchUps: [
       {
         matchUpId,
-        sides: [{ lineUp: [{ participantId: 'ind1' }] }, { lineUp: [{ participantId: 'ind2' }] }],
+        sides: [
+          { sideNumber: 1, lineUp: [{ participantId: 'ind1' }] },
+          { sideNumber: 2, lineUp: [{ participantId: 'ind2' }] },
+        ],
       },
     ],
   } as any;
 
-  // Only drawPosition 1 is in the assignments, so side at index 1 (drawPosition 2) should be skipped
+  // Only drawPosition 1 is in the assignments, so side 2 should be skipped
   const result = resetLineUps({
     inContextDrawMatchUps,
     drawDefinition,
@@ -591,7 +594,7 @@ it('resetLineUps handles inContextMatchUp with undefined sides', () => {
   expect(result).toEqual({ ...SUCCESS });
 });
 
-it('resetLineUps skips when matchUp sides entry is missing at sideIndex', () => {
+it('resetLineUps skips a missing stored side', () => {
   const matchUpId = 'mu-4';
   const structure = { structureId: 's1' } as any;
   const drawDefinition = { drawId: 'd1' } as any;
@@ -603,18 +606,18 @@ it('resetLineUps skips when matchUp sides entry is missing at sideIndex', () => 
       structureId: 's1',
       drawPositions: [1, 2],
       sides: [
-        { drawPosition: 1, participantId: 'p1' },
-        { drawPosition: 2, participantId: 'p2' },
+        { sideNumber: 1, drawPosition: 1, participantId: 'p1' },
+        { sideNumber: 2, drawPosition: 2, participantId: 'p2' },
       ],
     },
   ] as any;
 
-  // matchUp.sides only has one entry — sideIndex 1 will be falsy
+  // Only side 1 has a stored entry.
   const matchUpsMap = {
     drawMatchUps: [
       {
         matchUpId,
-        sides: [{ lineUp: [{ participantId: 'ind1' }] }],
+        sides: [{ sideNumber: 1, lineUp: [{ participantId: 'ind1' }] }],
       },
     ],
   } as any;
@@ -628,7 +631,7 @@ it('resetLineUps skips when matchUp sides entry is missing at sideIndex', () => 
   });
 
   expect(result).toEqual({ ...SUCCESS });
-  // side at index 0 should have lineUp deleted
+  // Remove the line-up on side 1.
   expect(matchUpsMap.drawMatchUps[0].sides[0].lineUp).toBeUndefined();
 });
 
@@ -644,7 +647,7 @@ it('resetLineUps with inheritance=false skips updateTeamLineUp when tieFormat or
       matchUpType: TEAM_MATCHUP,
       structureId: 's1',
       drawPositions: [1],
-      sides: [{ drawPosition: 1 }], // no participantId
+      sides: [{ sideNumber: 1, drawPosition: 1 }], // no participantId
       tieFormat: { winCriteria: { valueGoal: 2 }, collectionDefinitions: [] },
     },
   ] as any;
@@ -653,7 +656,7 @@ it('resetLineUps with inheritance=false skips updateTeamLineUp when tieFormat or
     drawMatchUps: [
       {
         matchUpId,
-        sides: [{ lineUp: [{ participantId: 'ind1' }] }],
+        sides: [{ sideNumber: 1, lineUp: [{ participantId: 'ind1' }] }],
       },
     ],
   } as any;
