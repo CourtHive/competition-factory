@@ -275,13 +275,14 @@ function pendingOtherLoss(view: OutcomeView, sourceId?: string) {
 function refuseClear(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   if (!view.line && !isClearOutcome(request, view.matchUpTieId)) return undefined;
   const resumesTally = view.isTeam && request.flags.enableAutoCalc;
+  const entered = !view.line && !view.targets.selectionMade && !resumesTally ? enteredLoserExit(view) : undefined;
   const refusal = view.line
     ? heldByLoserAward(request, view)
     : clearRefusal({
         remainingWinner: view.releasedExit?.result.winningSide,
-        activeDownstream: view.activeDownstream && !resumesTally,
+        activeDownstream: (view.activeDownstream && !resumesTally) || !!entered,
         propagatedExit: view.propagatedExitStands && !pendingOtherLoss(view, request.matchUpId),
-        blockingMatchUpId: view.clearBlockedBy ?? (view.propagatedExitStands ? enteredLoserExit(view) : undefined),
+        blockingMatchUpId: view.clearBlockedBy ?? entered,
         matchUp: view.existing,
       });
   return refusal && refuse(10, refusal.error, refusal.context && { context: refusal.context });
@@ -439,6 +440,8 @@ function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal
     !storedLoserId(view)
   ) {
     const receiver = enteredLoserExit(view);
+    if (receiver && propagatesSingleExit(request) && !isExit(view.existing.matchUpStatus))
+      return blockedCorrection(request, { ...view, correctionKindBlockedBy: receiver });
     if (receiver)
       return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
         context: { winningSide, blockingMatchUpId: receiver },

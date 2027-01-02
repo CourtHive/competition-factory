@@ -41,7 +41,11 @@ import {
 } from '@Constants/drawDefinitionConstants';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { SINGLES, DOUBLES, TEAM } from '@Constants/eventConstants';
-import { CANNOT_CHANGE_WINNING_SIDE, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
+import {
+  CANNOT_CHANGE_OUTCOME,
+  CANNOT_CHANGE_WINNING_SIDE,
+  RESULTS_DOWNSTREAM,
+} from '@Constants/errorConditionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 afterEach(() => {
@@ -268,6 +272,53 @@ describe.each([SINGLES, DOUBLES, TEAM])('results beside a linked loser, %s', (ev
       }
     },
   );
+
+  it.each([
+    { named: [1, 3, 5, 7], side: 1 },
+    { named: [2, 4, 6, 8], side: 2 },
+  ])('holds the source of an entered consolation exit with side $side named', ({ named, side }) => {
+    function play(positions: number[], challenge: boolean) {
+      const { first, match } = setup(positions);
+      first(1, score(side));
+      first(2, score(3 - side));
+      const receiver = loserGoesTo(match(1)).matchUpId;
+      submit(receiver, walk(1), options);
+      expect(stored(receiver).winningSide).toBe(1);
+      expect(stored(receiver).sideExitProvenance).toBeUndefined();
+      if (challenge) {
+        const prepared = structuredClone(storedRecord());
+        for (const outcome of [clear, walk(3 - side)]) {
+          const call = playCall({
+            prepared: structuredClone(prepared),
+            params: {
+              drawId,
+              matchUpId: match(1).matchUpId,
+              outcome,
+              ...options,
+              ...(outcome !== clear && { propagateExitStatus: true }),
+            },
+          });
+          expect(call.result.error).toStrictEqual(outcome === clear ? RESULTS_DOWNSTREAM : CANNOT_CHANGE_OUTCOME);
+          expect(call.result.context?.blockingMatchUpId).toBe(receiver);
+          expect(storedRecord()).toStrictEqual(prepared);
+          expect(call.notices).toStrictEqual([]);
+        }
+      }
+      return reading();
+    }
+    for (const positions of [[1, 2, 3, 4, 5, 6, 7, 8], named])
+      expect(play(positions, true)).toStrictEqual(play(positions, false));
+  });
+
+  it('waits for the actual feeder of the unnamed winning side in a consolation round', () => {
+    const { first, match } = setup([1, 2, 3, 4, 5, 6, 7, 8]);
+    first(1, walk(1), true);
+    first(2, score(1));
+    const target = defined(loserGoesTo(match(1)).winnerMatchUpId);
+    const final = defined(defined(matches().find((m) => m.matchUpId === target)).winnerMatchUpId);
+    submit(target, walk(1), options);
+    expect(stored(final).drawPositions ?? []).toHaveLength(0);
+  });
 
   const changes = [
     { source: 1, status: WALKOVER, winner: 2 },
