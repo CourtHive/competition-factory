@@ -33,7 +33,7 @@ afterEach(() => {
   setClock();
 });
 
-function draw(named: number[], byLine = false, reverse = false) {
+function draw(named: number[], byLine = false, reverse = false, withLineUps = true) {
   setSubscriptions({ subscriptions: {} });
   setClock('2026-10-25T00:01:00.000Z');
   const tieFormat = {
@@ -56,7 +56,7 @@ function draw(named: number[], byLine = false, reverse = false) {
       true,
     );
   }
-  if (named.length)
+  if (named.length && withLineUps)
     expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
   function submit(matchUpId: string, outcome: MatchUpOutcome | typeof clear, manual = false) {
     const prepared = structuredClone(storedRecord());
@@ -156,7 +156,26 @@ it.each([true, false])('keeps the other side when a stored winner leaves, revers
   expect(standing()).toEqual(cleared);
 });
 
-it('reads the team at the start of a clear, before it leaves the consolation', () => {
+it.each([true, false])('a named team without a line-up leaves a suspended final, reverse %s', (reverse) => {
+  const d = draw(all, false, reverse, false);
+  d.award(1);
+  d.suspend(true);
+  const position = reverse ? 3 : 1;
+  expect(d.final().sides?.some((side) => 'drawPosition' in side && side.drawPosition === position)).toBe(true);
+  d.award(2);
+  checkPositions(d.final(), [position + 1]);
+  const changed = standing();
+  d.remove();
+  checkPositions(d.final(), []);
+  const removed = standing();
+
+  const fresh = draw(all, false, reverse, false);
+  fresh.award(2);
+  expect(standing()).toEqual(changed);
+  draw(all, false, reverse, false);
+  expect(standing()).toEqual(removed);
+});
+function consolation() {
   setClock('2026-10-25T00:01:00.000Z');
   generate(
     {
@@ -204,6 +223,10 @@ it('reads the team at the start of a clear, before it leaves the consolation', (
     assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
     return call.notices;
   }
+  return { a, b, loser, next, first, enter, walkover, scored };
+}
+it('removes a departed position from the named consolation dual and its notice', () => {
+  const { a, b, loser, next, first, enter, walkover, scored } = consolation();
   enter(a, walkover, true);
   enter(b, scored);
   enter(loser, { ...walkover, winningSide: 2 });
@@ -217,14 +240,39 @@ it('reads the team at the start of a clear, before it leaves the consolation', (
   expect(before.drawPositions).toEqual([1, 4]);
   expect(before.sides?.find((side) => side.sideNumber === 2)).toMatchObject({ drawPosition: 4, displaySideNumber: 2 });
   const notices = enter(b, { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } });
-  // A named team's prepared side follows the existing named rule even if
-  // the same plan has already removed its position assignment.
   const after = stored(next.matchUpId);
-  expect(after.drawPositions).toEqual([1]);
-  expect(after.sides).toEqual(before.sides);
+  checkPositions(after, [1]);
+  const expected = before.sides?.map((side) => {
+    if (side.sideNumber !== 2) return side;
+    const rest = { ...side };
+    if ('drawPosition' in rest) delete rest.drawPosition;
+    if ('displaySideNumber' in rest) delete rest.displaySideNumber;
+    return rest;
+  });
+  expect(after.sides).toStrictEqual(expected);
   const reported = notices
     .filter((n) => n.startsWith(MODIFY_MATCHUP + ' '))
     .map((n) => JSON.parse(n.slice(MODIFY_MATCHUP.length + 1)).matchUp)
     .find((m) => m.matchUpId === next.matchUpId);
-  expect(reported?.sides).toEqual(before.sides);
+  expect(reported?.sides).toStrictEqual(expected);
+  expect(reported?.drawPositions).toEqual([1]);
+  const readDual = (matchUpId: string) => {
+    const dual = defined(matches().find((m) => m.matchUpId === matchUpId));
+    const { matchUpStatus, winningSide, score, drawPositions } = stored(matchUpId);
+    const sides = dual.sides
+      ?.filter((s) => s.drawPosition || s.participantId)
+      .map(({ sideNumber, drawPosition, participantId }) => ({
+        sideNumber,
+        drawPosition,
+        participantId,
+      }));
+    return { matchUpStatus, winningSide, score, drawPositions, sides };
+  };
+  const cleared = readDual(next.matchUpId);
+  const fresh = consolation();
+  fresh.enter(fresh.a, fresh.scored);
+  fresh.enter(fresh.first(3), fresh.scored);
+  fresh.enter(fresh.first(4), fresh.scored);
+  fresh.enter(loserGoesTo(fresh.first(3)), fresh.scored);
+  expect(readDual(fresh.next.matchUpId)).toStrictEqual(cleared);
 });

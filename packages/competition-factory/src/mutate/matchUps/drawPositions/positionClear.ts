@@ -831,14 +831,11 @@ function handleTeamPositionRemoval({
   const inContextTargetMatchUp = inContextDrawMatchUps?.find(
     (matchUp) => matchUp.matchUpId === targetMatchUp.matchUpId,
   );
-  const sides: any[] = inContextTargetMatchUp?.sides ?? [];
-  const drawPositionSideIndex = sides.reduce(
-    (index, side, i) => (side.drawPosition === drawPosition ? i : index),
-    undefined,
-  );
-
-  if (drawPositionSideIndex !== undefined && targetMatchUp.sides?.[drawPositionSideIndex]?.lineUp) {
-    delete targetMatchUp.sides?.[drawPositionSideIndex].lineUp;
+  const sideNumber = inContextTargetMatchUp?.sides?.find((side) => side.drawPosition === drawPosition)?.sideNumber;
+  if (!sideNumber) return;
+  const stored = targetMatchUp.sides?.find((side) => side.sideNumber === sideNumber);
+  if (stored?.lineUp) {
+    delete stored.lineUp;
 
     modifyMatchUpNotice({
       tournamentId: tournamentRecord?.tournamentId,

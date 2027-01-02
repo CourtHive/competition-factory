@@ -695,7 +695,7 @@ function assignedLineUpOps(
     view.existing.matchUpStatus !== WALKOVER &&
     view.existing.matchUpStatus !== DEFAULTED &&
     view.targets.loserTargetSeat?.participantId === replacedId &&
-    storedLineUpAtIndex(view, drawDefinition, loserMatchUpId, loserTargetDrawPosition)
+    hasStoredLineUp(view, drawDefinition, loserMatchUpId, loserTargetDrawPosition)
   )
     return false;
   const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS }) ?? {};
@@ -971,15 +971,17 @@ export function ensuredArrival(
   });
 }
 
-/** whether the stored side at the index of the hydrated side holding `drawPosition` holds a line-up */
-function storedLineUpAtIndex(
+/** A line-up can be entered on side 2 first. Stored sides need not be in seat order. */
+function hasStoredLineUp(
   view: OutcomeView,
   drawDefinition: DrawDefinition,
   matchUpId: string,
   drawPosition?: number,
 ): boolean {
-  const index = indexed(view, matchUpId)?.sides?.findIndex((side) => side.drawPosition === drawPosition) ?? -1;
-  return index >= 0 && !!storedSides(drawDefinition, matchUpId)?.[index]?.lineUp;
+  const sideNumber = indexed(view, matchUpId)?.sides?.find((side) => side.drawPosition === drawPosition)?.sideNumber;
+  return (
+    !!sideNumber && !!storedSides(drawDefinition, matchUpId)?.find((side) => side.sideNumber === sideNumber)?.lineUp
+  );
 }
 
 /** a draw's matchUps as stored, in its structures and in a round robin's groups */

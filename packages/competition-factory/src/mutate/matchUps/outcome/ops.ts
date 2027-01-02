@@ -896,7 +896,7 @@ function resetResult(matchUp: MatchUp, matchUpStatus: MatchUpStatusUnion, own: b
  * holds, not `getMatchUpsMap`: the draw folded into is a shadow COPY in `differential`, so there is no map of it to
  * reuse, and the pipeline's own map (the one build `verify:hydrations` holds to v1) is not rebuilt.
  */
-function indexDraw(drawDefinition: DrawDefinition, ops: OutcomeOp[] = []) {
+function indexDraw(drawDefinition: DrawDefinition) {
   const matchUps = new Map<string, MatchUp>();
   const structureOf = new Map<string, string>();
   const structures = new Map<string, Structure>();
@@ -919,19 +919,7 @@ function indexDraw(drawDefinition: DrawDefinition, ops: OutcomeOp[] = []) {
     structures.set(structure.structureId, structure);
     visit(structure);
   }
-  // A named team can lose its assignment before its position is withdrawn
-  // from the next dual. Only seats already open on entry count as unnamed.
-  const openSeats = new Map<string, Set<number>>();
-  for (const op of ops) {
-    if (op.op !== 'setMatchUpDrawPositions') continue;
-    if (matchUps.get(op.matchUpId)?.matchUpType !== TEAM) continue;
-    const id = structureOf.get(op.matchUpId);
-    if (!id || openSeats.has(id)) continue;
-    const seats = positionAssignmentsOf(structures.get(id) ?? groups.get(id)) ?? [];
-    const open = seats.filter((seat) => !seat.participantId && !seat.bye && !seat.qualifier);
-    openSeats.set(id, new Set(open.map((seat) => seat.drawPosition)));
-  }
-  return { matchUps, structureOf, structures, groups, openSeats };
+  return { matchUps, structureOf, structures, groups };
 }
 
 type DrawIndex = ReturnType<typeof indexDraw>;
@@ -942,10 +930,9 @@ function writeDrawPositions(
   op: OpOf<'setMatchUpDrawPositions'>,
   matchUp: MatchUp,
   drawDefinition: DrawDefinition,
-  { openSeats, structureOf }: DrawIndex,
+  { structureOf }: DrawIndex,
 ) {
   const structureId = structureOf.get(op.matchUpId);
-  const open = structureId && matchUp.matchUpType === TEAM ? openSeats.get(structureId) : undefined;
   // A RELEASE TAKES A POSITION OUT; IT NEVER PUTS ONE BACK. Its positions are read from the view the plan was made
   // from, and an earlier write in the same call can already have taken another position out of the matchUp: written
   // as read, the release restored it (census FEED_IN_CHAMPIONSHIP_TO_SF 8/7 21070468: clearing `Main|1|4`'s double
@@ -955,14 +942,13 @@ function writeDrawPositions(
   const drawPositions = op.releasedDrawPosition
     ? op.drawPositions.filter((position) => !position || held.includes(position))
     : op.drawPositions;
-  // Even a suspended line can have stored its dual's position before a team
-  // was assigned. Remove that fact when the position leaves, before re-keying.
-  if (op.restoreDualSides || open?.size) {
+  // Even a suspended line can store its dual's positions without a line-up.
+  // Drop a departed position before re-keying the sides that remain.
+  if (op.restoreDualSides || matchUp.matchUpType === TEAM) {
     for (const side of matchUp.sides ?? []) {
       if (!('drawPosition' in side) || typeof side.drawPosition !== 'number') continue;
       const position = side.drawPosition;
       if (!held.includes(position) || drawPositions.includes(position)) continue;
-      if (!op.restoreDualSides && !open?.has(position)) continue;
       delete side.drawPosition;
       if ('displaySideNumber' in side && side.displaySideNumber === side.sideNumber) delete side.displaySideNumber;
     }
@@ -1327,7 +1313,7 @@ export function applyOutcomeOps(
   stampedBefore?: Set<string>,
   effects: Omit<FoldContext, 'stampedBefore'> = {},
 ): Folded {
-  const index = indexDraw(drawDefinition, ops);
+  const index = indexDraw(drawDefinition);
   if (effects.refuseUnmigrated !== undefined) {
     const refusal = plannedProvenanceRefusal(ops, index.matchUps, effects.refuseUnmigrated);
     if (refusal) return { error: refusal.info };
