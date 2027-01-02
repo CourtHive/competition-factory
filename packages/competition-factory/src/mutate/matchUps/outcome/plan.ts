@@ -59,7 +59,7 @@ import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { clearedMeeting } from './plan/clearedMeeting';
 import { pairedCarriers } from './plan/pairedCarriers';
-import { earnedWhenOpen, holdsPosition } from './plan/placementClaims';
+import { claimAssignment, claimEdges, earnedWhenOpen, holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
 import {
   dissolvedConvergence,
@@ -98,6 +98,7 @@ import {
   reentersWinner,
   relabelsWhereWinnerStands,
   satisfiedDoubleExit,
+  openWinnerTarget,
   seatBye,
   scoreless,
   sideDrawPosition,
@@ -4580,6 +4581,30 @@ function routedProducedOps(args: PlanArgs, drawDefinition: DrawDefinition, prefi
   return producedExitOps(args.view, args.request, args.write!, args.direction, context);
 }
 
+// A double exit entered before either position arrived had no loser
+// to reserve for. Its first position now leaves that linked seat a BYE.
+function firstPositionBye({ view, request, drawDefinition }: PlanArgs): OutcomeOp[] {
+  if (view.existing.matchUpStatus !== TO_BE_PLAYED || !isDoubleExit(view.targets.winner?.matchUpStatus)) return [];
+  const next = openWinnerTarget(view, request);
+  if (!next?.loserMatchUpId || positionsOf(next).length) return [];
+  if (!drawDefinition || !view.inContextDrawMatchUps) return [];
+  const draw = { drawDefinition, inContextDrawMatchUps: view.inContextDrawMatchUps };
+  const edges = claimEdges(draw, next).targetMatchUps;
+  const target = edges?.loserMatchUp;
+  const position = edges?.loserTargetDrawPosition;
+  if (
+    !position ||
+    !target?.structureId ||
+    target.matchUpId !== next.loserMatchUpId ||
+    target.matchUpStatus !== TO_BE_PLAYED ||
+    target.sides?.some((s) => s.participantId || s.bye || s.qualifier)
+  )
+    return [];
+  const seat = claimAssignment(draw, target, position);
+  if (!seat || seat.participantId || seat.bye || seat.qualifier) return [];
+  return seatBye({ structureId: target.structureId, matchUpId: target.matchUpId, drawPosition: position });
+}
+
 /** a kept-out loser's BYE on the seat the link feeds (v1's `directLoser`), unless a reservation placed it already */
 function keptOutByeOps(args: PlanArgs, seatProgram: OutcomeOp[], loser?: DirectionPlan['loser']): OutcomeOp[] {
   const { view } = args;
@@ -4931,6 +4956,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...producedLoserArrivalOps(view, loser),
     ...unwoundArrivalOps(view, unwound, loser),
     ...keptOutBye,
+    ...firstPositionBye(args),
     ...reserved,
   ];
   // two exits meeting where the loser lands (RULE 4), and what the double exit they make produces

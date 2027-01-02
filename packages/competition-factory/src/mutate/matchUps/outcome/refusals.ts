@@ -6,7 +6,14 @@ import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/ma
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { enteredLoserExit, indexed, positionsOf, propagatesSingleExit, storedLoserId } from './plan/planShared';
+import {
+  enteredLoserExit,
+  indexed,
+  openWinnerTarget,
+  positionsOf,
+  propagatesSingleExit,
+  storedLoserId,
+} from './plan/planShared';
 import { manualScoring } from '@Query/matchUp/lineClearBlocked';
 import { lineDirectsUnfedDual } from '@Query/matchUp/lineDirectsUnfedDual';
 import { lineWinnerSeatEmptyDetail } from '@Helpers/outcome/exitAwardable';
@@ -426,6 +433,9 @@ function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal
     const held = view.correctionKindBlockedBy === view.targets.loserMatchUpId && heldBeyondDoubleExit(request, view);
     return blockedCorrection(request, held ? { ...view, correctionKindBlockedBy: held } : view);
   }
+  const target = openWinnerTarget(view, request);
+  if (target?.winningSide && checkScoreHasValue({ score: target.score }))
+    return blockedCorrection(request, { ...view, correctionKindBlockedBy: target.matchUpId });
   // Filling a loser's position for the first time still changes who
   // played there. An entered exit protects it just as a score does.
   const previous = view.existing.winningSide;

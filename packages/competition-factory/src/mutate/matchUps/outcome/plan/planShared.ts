@@ -537,6 +537,36 @@ function waitingLoser(view: OutcomeView, participantId: string) {
   return { structureId: seat.structureId, matchUpId: seat.matchUpId, drawPosition: seat.drawPosition, participantId };
 }
 
+// After a double exit sent nobody on, an unnamed winner still earns
+// the local position. Its arrival can change which player won there.
+export function openWinnerTarget(view: OutcomeView, request: OutcomeRequest) {
+  const { targets } = view;
+  const side = request.winningSide;
+  if (
+    view.line ||
+    view.isTeam ||
+    view.participants.requireForScoring ||
+    targets.winnerLink ||
+    (side !== 1 && side !== 2) ||
+    targets.sideParticipantIds[side] ||
+    !isDoubleExit(indexed(view, request.matchUpId)?.matchUpStatus)
+  )
+    return;
+  const position = targets.sideDrawPositions[side];
+  const match = indexed(view, targets.winnerMatchUpId);
+  if (
+    position &&
+    match &&
+    match.structureId === targets.source.structureId &&
+    !match.sides?.some((s) => s.bye || s.qualifier) &&
+    !Object.keys(match.sideExitProvenance ?? {}).length &&
+    positionsOf(match).length < 2 &&
+    !positionsOf(match).includes(position)
+  )
+    return match;
+  return undefined;
+}
+
 /** The winner's arrival resolves a produced or recorded exit in their next match. */
 export const awardedArrival = (view: OutcomeView, write: MatchUpWrite): boolean =>
   !!pendingProducedArrival(view, write) || !!waitingExitArrival(view, write);

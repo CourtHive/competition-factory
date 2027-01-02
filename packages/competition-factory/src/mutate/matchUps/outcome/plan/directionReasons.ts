@@ -24,6 +24,7 @@ import {
   LOCAL_STATUSES,
   cleanWinnerTarget,
   awardedArrival,
+  openWinnerTarget,
   plainByeArrival,
   heldByeLoser,
   directedBothSides,
@@ -717,6 +718,9 @@ export function directionReason(args: {
   const waits = teamWaits(indexed(view, targets.winnerMatchUpId));
   if ((target.hasBye && !through) || (target.holdsResult && !unwound && !waits)) return 'cascade';
   if (!unwound && (target.carriesExit || target.carriedStatuses.length)) return 'cascade';
+  // An entered double exit has no winner to change. Seat the position
+  // without replacing that decision or the exits it sent on.
+  if (isDoubleExit(target.matchUpStatus) && openWinnerTarget(view, args.request)) return undefined;
   // a target generated with no status (LUCKY_DRAW, adaptive) is written TO_BE_PLAYED by v1 as the winner arrives
   if (target.matchUpStatus !== TO_BE_PLAYED && !unstatusedTarget(target) && !through && !unwound && !waits)
     return 'route';
