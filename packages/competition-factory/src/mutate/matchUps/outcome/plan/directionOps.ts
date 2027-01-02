@@ -70,6 +70,7 @@ import {
   changesWinner,
   linkedWinnerPosition,
   deciderSeats,
+  onwardAward,
   pendingProducedArrival,
   waitingExitArrival,
   reentersWinner,
@@ -422,19 +423,19 @@ function pendingProducedArrivalOps(
     sourceSideNumber: side,
   });
   const provenance = plannedWinnerReceipt(view, built, entry, indexed(view, sourceMatchUpId), side);
-  // When a result advances only the local position beside an unused
-  // loser link, the final keeps the receipt of the standing exit alone.
-  const unusedLink =
+  // The second award has two winner edges even when there was no loser
+  // to send down the link. Keep the existing rule for a projected dual.
+  const unusedTeamLink =
+    view.teamsAsPlayers &&
     view.targets.loserMatchUpId &&
     (write.winningSide === 1 || write.winningSide === 2) &&
     view.targets.sideParticipantIds[write.winningSide] &&
     !view.targets.sideParticipantIds[write.winningSide === 1 ? 2 : 1];
-  // A second award to a position keeps both receipts even when it sends the position on.
   const final =
     onward?.award &&
     (!onward.beyond || pending.earned) &&
     !view.isTeam &&
-    !unusedLink &&
+    !unusedTeamLink &&
     indexed(view, onward.matchUpId);
   const arrival = final && onward?.award ? pairedWinnerReceipt(view, final, entry, onward.award.side) : undefined;
   return [
@@ -2071,6 +2072,22 @@ function unnamedOpponent(draw: ClaimDraw, view: OutcomeView, feeder: HydratedMat
   return position && earnedPosition(draw, target, position) ? position : undefined;
 }
 
+// The other winner is already here. This exit awards that position a
+// walkover, then the double exit waiting at the next winner link awards it another.
+function secondAwardWaiting(draw: ClaimDraw, view: OutcomeView, match?: HydratedMatchUp) {
+  if (
+    view.isTeam ||
+    view.teamsAsPlayers ||
+    view.participants.requireForScoring ||
+    match?.matchUpStatus !== TO_BE_PLAYED
+  )
+    return false;
+  const position = match.sides?.find((side) => side.participantId)?.drawPosition;
+  if (!position || positionsOf(match).length !== 1 || !earnedPosition(draw, match, position)) return false;
+  const next = onwardAward(view, match, position);
+  return !!next?.award && !next.beyond;
+}
+
 export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined {
   const { view, request, drawDefinition, write } = args;
   const { existing, inContextDrawMatchUps } = view;
@@ -2113,7 +2130,13 @@ export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined 
   const landing = args.direction?.converged && edges.winnerMatchUp;
   const beyond =
     landing && !view.isTeam && unnamedOpponent(draw, view, landing, indexed(view, landing.winnerMatchUpId));
-  if (!(earnedOpponent || beyond || bothPlayers(draw, view, feeder))) return undefined;
+  if (!(
+    earnedOpponent ||
+    beyond ||
+    bothPlayers(draw, view, feeder) ||
+    secondAwardWaiting(draw, view, edges.winnerMatchUp)
+  ))
+    return undefined;
   const pending: Feed[] = [];
   const claim: Claim = { kind: 'exit', status: status === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER };
   // With no winner a double exit sends just its loser claim to a Decider.

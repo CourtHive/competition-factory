@@ -33,6 +33,7 @@ import {
 } from '@Constants/matchUpStatusConstants';
 import {
   ADAPTIVE,
+  COMPASS,
   LUCKY_DRAW,
   FIRST_MATCH_LOSER_CONSOLATION,
   DOUBLE_ELIMINATION,
@@ -283,6 +284,48 @@ function expectAward(id: string, position: number, side: number, feeders: string
       .sort(),
   ).toEqual(feeders.sort());
 }
+
+describe.each([COMPASS, FIRST_MATCH_LOSER_CONSOLATION])('%s with the same winner through two walkovers', (drawType) => {
+  const names = [
+    { named: 'odd', positions: [1, 3, 5, 7] },
+    { named: 'all', positions: [1, 2, 3, 4, 5, 6, 7, 8] },
+  ];
+  it.each(names.flatMap((seats) => [false, true].map((reverse) => ({ ...seats, reverse }))))(
+    'keeps both feeder receipts with $named positions named, opposite half first $reverse',
+    ({ positions, reverse }) => {
+      function run(correct: boolean) {
+        const { first, a, b, c } = start(drawType, 8, positions);
+        const source = first(3);
+        const other = winnerGoesTo(source);
+        const last = winnerGoesTo(other).matchUpId;
+        function opposite() {
+          enter(a, both);
+          enter(b, both);
+        }
+        function check() {
+          expectAward(last, 5, 2, [c, other.matchUpId]);
+          expect(Object.values(defined(stored(last).sideExitProvenance))).toEqual(
+            expect.arrayContaining([
+              { sourceMatchUpId: c, previousMatchUpStatus: DOUBLE_WALKOVER, matchUpStatus: WALKOVER },
+              { sourceMatchUpId: other.matchUpId, previousMatchUpStatus: WALKOVER },
+            ]),
+          );
+        }
+        if (reverse) opposite();
+        enter(source.matchUpId, correct ? played(1) : walk);
+        enter(first(4).matchUpId, both);
+        if (!reverse) opposite();
+        if (correct) {
+          check();
+          enter(source.matchUpId, walk);
+        }
+        check();
+        return read();
+      }
+      expect(run(true)).toStrictEqual(run(false));
+    },
+  );
+});
 
 describe.each([SINGLES, DOUBLES])('%s position through two automatic awards', (eventType) => {
   it.each([false, true])('takes both awards after a correction, opposite half first %s', (reverse) => {
