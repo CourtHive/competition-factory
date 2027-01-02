@@ -60,18 +60,25 @@ for (const eventType of [SINGLES, DOUBLES, TEAM]) {
       const second = state(!freePass);
       if (!freePass) {
         const prepared = structuredClone(storedRecord());
-        const call = playCall({
-          prepared,
-          params: {
-            drawId,
-            matchUpId: cons(2),
-            outcome: played(1),
-            ...(eventType === TEAM && { disableAutoCalc: true }),
-          },
-        });
-        expect(call.result.error).toEqual(INVALID_MATCHUP_STATUS);
-        expect(storedRecord()).toStrictEqual(prepared);
-        expect(call.notices).toStrictEqual([]);
+        for (const attempt of [
+          { outcome: played(1) },
+          { outcome: walkover, ...carry },
+          { outcome: { matchUpStatus: ABANDONED } },
+          { outcome: { matchUpStatus: CANCELLED } },
+        ]) {
+          const call = playCall({
+            prepared,
+            params: {
+              drawId,
+              matchUpId: cons(2),
+              ...attempt,
+              ...(eventType === TEAM && { disableAutoCalc: true }),
+            },
+          });
+          expect(call.result.error).toEqual(INVALID_MATCHUP_STATUS);
+          expect(storedRecord()).toStrictEqual(prepared);
+          expect(call.notices).toStrictEqual([]);
+        }
       }
       const prefix = opening();
       prefix(main(2), before);
