@@ -55,7 +55,7 @@ import { replacementAfterExit } from './plan/replacedExit';
 import { firstLossAfterSwap, openSwap, swappedFeed, withdrawFreePass } from './plan/swappedFeed';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { plansSourceReceipt } from './plan/sourceReceipt';
-import { unnamedLoserBye } from './plan/firstMatchBye';
+import { firstLossFeed, loserReservedBye, unnamedLoserBye } from './plan/firstMatchBye';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { clearedMeeting } from './plan/clearedMeeting';
@@ -1801,13 +1801,13 @@ function releaseExchangedExit(args: PlanArgs) {
   const oldWinner = view.existing.winningSide as 1 | 2 | undefined;
   const openWinner = oldWinner && !view.targets.sideParticipantIds[oldWinner];
   if (!view.targets.loserMatchUpCarriesSourceExit) {
-    const loser = openWinner && storedLoserId(view);
-    if (!loser) return;
-    // The exchange can preserve a winner path or a status supplied by
-    // the previous result. Only withdraw the former loser's placement.
-    const removal = withdrawnClaims(args, HELD_LOSER);
-    if (!removal?.length) return;
+    if (!openWinner) return;
+    // Two unnamed positions can exchange eligibility without moving a name.
+    const loser = storedLoserId(view);
+    const removal = loser ? withdrawnClaims(args, HELD_LOSER) : [];
+    if (!removal || (loser && !removal.length)) return;
     const bye = unnamedLoserByeOps(args, removal);
+    if (!removal.length && !bye.length) return;
     return firstResultProgram(args, [...removal, ...bye, ...swapOps(view, route)], 'local', view);
   }
   if (!args.request.matchUpStatus && !args.request.score) return;
@@ -3273,11 +3273,22 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
           (positionsOf(target).every((position) => seats.drawPositions.includes(position)) ||
             (replaced && seats.drawPositions.includes(replaced)));
         const link = matchUpId === view.targets.loserMatchUpId ? 'loser' : 'winner';
+        const prior = view.existing.winningSide;
+        const seat = view.targets.loserTargetDrawPosition;
+        const exchangedLoss =
+          link === 'loser' &&
+          (prior === 1 || prior === 2) &&
+          !!write?.winningSide &&
+          !sameWinner &&
+          !!seat &&
+          positionsOf(target).includes(seat) &&
+          (!firstLossFeed(view) || view.targets.priorWinsBefore[prior] === 0);
         const action = calledOffArrival({
           carry: carry ? link : undefined,
           sameWinner,
-          leaves,
-          occupied: !!occupied,
+          // A name can leave a linked seat that the new loser still fills.
+          leaves: leaves && !exchangedLoss,
+          occupied: exchangedLoss || !!occupied,
         });
         if (action === 'wait') waiting.add(matchUpId);
         if (action !== 'release') return false;
@@ -4917,10 +4928,18 @@ function winnerReservationOps(view: OutcomeView, write: MatchUpWrite) {
 
 // An eligible loser replaces the free pass that stood for the previous
 // loser. Take back the advance before placing the new player.
-function beforeLoserArrival(view: OutcomeView, loser?: DirectionPlan['loser']) {
+function beforeLoserArrival({ view, route, write }: PlanArgs, arrival: boolean, loser?: DirectionPlan['loser']) {
   const { loserTargetSeat, loserTargetDrawPosition, loserMatchUpId } = view.targets;
-  if (!openSource(view) || !loser?.arrives || !loserTargetSeat?.byeFromPropagation || !loserTargetDrawPosition)
-    return [];
+  if (!openSource(view) || !loserTargetSeat?.byeFromPropagation || !loserTargetDrawPosition) return [];
+  // A position can reclaim its seat without a participant assignment.
+  const eligible = loser
+    ? arrival && loser.arrives
+    : route === 'winner' &&
+      write?.winningSide &&
+      write.winningSide !== view.existing.winningSide &&
+      firstLossFeed(view) &&
+      loserReservedBye(view);
+  if (!eligible) return [];
   const receiver = indexed(view, loserMatchUpId);
   if (receiver?.matchUpStatus !== BYE || receiver.sideExitProvenance) return [];
   // The arriving player still passes the opposite BYE.
@@ -4982,7 +5001,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   // object does not change (the write is on the structure's assignments), so it is not a touched entity (F2 (i), and v1).
   // The structure whose assignments change is stamped below (v1's `modifyPositionAssignmentsNotice`).
   const arrival = linkedArrivalOps(view, args.route, write, args.direction, loser);
-  const withdrawn = arrival.length ? beforeLoserArrival(view, loser) : [];
+  const withdrawn = beforeLoserArrival(args, !!arrival.length, loser);
   if (!withdrawn) return { abstain: 'loser' };
   ops.push(...withdrawn);
   const plainPassage = loserByeArrival(view, loser, args.route, write);

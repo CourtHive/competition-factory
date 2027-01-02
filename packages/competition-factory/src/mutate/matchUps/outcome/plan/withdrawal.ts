@@ -24,6 +24,7 @@ import {
   bareResultRequest,
   cleanByeHome,
   indexed,
+  openSource,
   positionsOf,
   scoreless,
   sideDrawPosition,
@@ -1655,11 +1656,7 @@ function priorDouble(
         !indexed(view, winner.winnerMatchUpId)?.winningSide &&
         scoreless(source)) ||
       (scoreless(source) && !!request.statusReasons?.input.submitted),
-    unassignedLoser:
-      !!reopening &&
-      !!request.winningSide &&
-      !view.participants.requireForScoring &&
-      !view.targets.sideParticipantIds[request.winningSide === 1 ? 2 : 1],
+    openReplacement: !!reopening && !!request.winningSide && openSource(view),
     carries: received(loser),
     reopening: !!reopening,
     fed: !!fed,
@@ -1767,8 +1764,8 @@ function withdrawDoubleFeeds(
     reopening,
     fed,
     replacesDetails,
-    unassignedLoser,
-  }: { unassignedLoser: boolean; carries: boolean; reopening: boolean; fed: boolean; replacesDetails: boolean },
+    openReplacement,
+  }: { openReplacement: boolean; carries: boolean; reopening: boolean; fed: boolean; replacesDetails: boolean },
 ) {
   const bye = view.draw.propagatesByeOnDoubleExit;
   const seat = claimAssignment(state.draw, loser, position);
@@ -1859,20 +1856,22 @@ function withdrawDoubleFeeds(
   if (bye || (seat.bye && (returnsToFinal || firstMatchReservation || (fed && !carries))))
     return !!seat.bye && !!seat.byeFromPropagation && releaseLinkedBye(state, loser, position, state.linkedRepeat);
   if (seat.bye || !carries) return openBesideBye(view, loser, fed);
-  return withdrawLoserReceipt(state, { from: source, match: loser, position, linked: true }, unassignedLoser);
+  return withdrawLoserReceipt(state, { from: source, match: loser, position, linked: true }, openReplacement);
 }
 
-// The loser link can carry an exit to a called-off match. If no loser
-// arrives on replacement, only the receipt leaves that match.
-function withdrawLoserReceipt(state: Withdrawal, feed: Branch, unassignedLoser: boolean) {
+// On an open replacement, only the proved double-exit receipt leaves
+// the called-off match. The incoming loser can already have a name.
+function withdrawLoserReceipt(state: Withdrawal, feed: Branch, openReplacement: boolean) {
   const { match } = feed;
   if (
-    unassignedLoser &&
+    openReplacement &&
     (match.matchUpStatus === ABANDONED || match.matchUpStatus === CANCELLED) &&
     !match.winningSide &&
     scoreless(match) &&
     Object.keys(match.sideExitProvenance ?? {}).length === 1
   ) {
+    // The waiting exit can itself have reserved a BYE on the next loser link.
+    if (!loserSettled(state, match)) return false;
     state.ops.push(
       { op: 'setSideExitProvenance', matchUpId: match.matchUpId },
       { op: 'stampUpdatedAt', entity: 'matchUp', id: match.matchUpId },
