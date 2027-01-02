@@ -11,9 +11,9 @@ import { setClock } from '@Tools/clock';
 
 // constants
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
+import { INVALID_MATCHUP_STATUS, MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
-import { BYE, CANCELLED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { BYE, CANCELLED, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
@@ -130,5 +130,61 @@ for (const eventType of [SINGLES, DOUBLES, TEAM]) {
     fresh.score(main(2), 1);
     expect(stored(at('Consolation', 3).matchUpId).drawPositions).toEqual([4]);
     expect(actual).toStrictEqual(read());
+  });
+}
+
+for (const eventType of [SINGLES, DOUBLES, TEAM]) {
+  const retirement = {
+    winningSide: 1,
+    matchUpStatus: RETIRED,
+    score: eventType === TEAM ? { sets: [{ setNumber: 1, side1Score: 2, side2Score: 1 }] } : played(1, '6-1 2-0').score,
+  };
+  it.each([
+    { form: RETIRED, outcome: retirement },
+    { form: 'winner alone', outcome: { winningSide: 1 } },
+    { form: DEFAULTED, outcome: { winningSide: 1, matchUpStatus: DEFAULTED } },
+    { form: WALKOVER, outcome: { winningSide: 1, matchUpStatus: WALKOVER } },
+  ])(`${eventType} refuses a walkover on the first-loss BYE after $form`, ({ form, outcome }) => {
+    function play(named: boolean, exchange: boolean, scored = true) {
+      const { score, put } = start({ drawType: FIRST_MATCH_LOSER_CONSOLATION, eventType, byes: [2], named });
+      score(main(1, 2), 2);
+      if (exchange) {
+        if (scored) score(main(2), 2);
+        else put(main(2), { winningSide: 2 });
+      }
+      const previousScore = structuredClone(stored(main(2)).score);
+      put(main(2), outcome);
+      if (scored && exchange && (form === 'winner alone' || form === DEFAULTED))
+        expect(stored(main(2)).score).toStrictEqual(previousScore);
+      const matchUpId = at('Consolation', 2).matchUpId;
+      const prepared = structuredClone(storedRecord());
+      const call = playCall({
+        prepared,
+        params: {
+          drawId,
+          matchUpId,
+          outcome: { matchUpStatus: WALKOVER, winningSide: 2 },
+          propagateExitStatus: true,
+          ...(eventType === TEAM && { disableAutoCalc: true }),
+        },
+      });
+      expect(call.result.error).toEqual(INVALID_MATCHUP_STATUS);
+      expect(call.notices).toStrictEqual([]);
+      expect(storedRecord()).toStrictEqual(prepared);
+      const target = stored(matchUpId);
+      expect(target.matchUpStatus).toBe(BYE);
+      expect(target).not.toHaveProperty('winningSide');
+      expect(target).not.toHaveProperty('score');
+      expect(target).not.toHaveProperty('sideExitProvenance');
+      expect(stored(at('Consolation', 3).matchUpId).drawPositions).toEqual([4]);
+      return read();
+    }
+    // A winner alone and a default keep the score already on the source.
+    // Also exercise them from a scoreless source for the complete standing draw comparison.
+    const actual = play(false, true);
+    const fresh = play(false, false);
+    if (form === 'winner alone' || form === DEFAULTED) expect(play(false, true, false)).toStrictEqual(fresh);
+    else expect(actual).toStrictEqual(fresh);
+    play(true, true);
   });
 }
