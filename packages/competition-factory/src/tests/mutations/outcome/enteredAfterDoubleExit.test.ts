@@ -25,6 +25,7 @@ import {
   BYE,
   TO_BE_PLAYED,
   COMPLETED,
+  DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
   RETIRED,
@@ -219,11 +220,59 @@ describe.each([SINGLES, DOUBLES])('%s with reserved consolation seats and BYE pr
     }
     expect(run(true)).toStrictEqual(run(false));
   });
+
+  it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const)(
+    'awards a position already through its BYE when %s arrives',
+    (matchUpStatus) => {
+      function run(correct: boolean) {
+        const { first } = start(FIRST_MATCH_LOSER_CONSOLATION, 8, [], false, eventType);
+        for (const position of [1, 2, 3, 4]) enter(first(position).matchUpId, played(1));
+        const d = loserGoesTo(first(1));
+        const other = loserGoesTo(first(3));
+        const bye = winnerGoesTo(d);
+        const last = winnerGoesTo(bye).matchUpId;
+        enter(d.matchUpId, correct ? both : played(1));
+        enter(other.matchUpId, { matchUpStatus });
+        if (correct) {
+          expect(stored(last).matchUpStatus).toBe(DOUBLE_WALKOVER);
+          enter(d.matchUpId, played(1));
+        }
+        const status = matchUpStatus === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER;
+        expectAward(last, 3, 1, [bye.matchUpId, other.matchUpId], status);
+        return read();
+      }
+      expect(run(true)).toStrictEqual(run(false));
+    },
+  );
+
+  it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const)(
+    'retains the other winner on relabelling a double exit to %s',
+    (matchUpStatus) => {
+      function run(correct: boolean) {
+        const { first } = start(FIRST_MATCH_LOSER_CONSOLATION, 8, [2, 4], false, eventType);
+        for (const position of [1, 2, 3, 4]) enter(first(position).matchUpId, played(1));
+        const d = loserGoesTo(first(1));
+        const other = loserGoesTo(first(3));
+        const bye = winnerGoesTo(other);
+        const last = winnerGoesTo(bye).matchUpId;
+        const previous = matchUpStatus === DOUBLE_DEFAULT ? DOUBLE_WALKOVER : DOUBLE_DEFAULT;
+        enter(d.matchUpId, { matchUpStatus: correct ? previous : matchUpStatus });
+        enter(other.matchUpId, walk);
+        if (correct) {
+          expectAward(last, 5, 2, [bye.matchUpId, d.matchUpId], previous === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER);
+          enter(d.matchUpId, { matchUpStatus });
+        }
+        expectAward(last, 5, 2, [bye.matchUpId, d.matchUpId], matchUpStatus === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER);
+        return read();
+      }
+      expect(run(true)).toStrictEqual(run(false));
+    },
+  );
 });
 
-function expectAward(id: string, position: number, side: number, feeders: string[]) {
+function expectAward(id: string, position: number, side: number, feeders: string[], status: string = WALKOVER) {
   const match = stored(id);
-  expect(match.matchUpStatus).toBe(WALKOVER);
+  expect(match.matchUpStatus).toBe(status);
   expect(match.winningSide).toBe(side);
   expect(match.drawPositions).toEqual([position]);
   const receipts = defined(match.sideExitProvenance);

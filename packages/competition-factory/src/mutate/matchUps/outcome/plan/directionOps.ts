@@ -28,7 +28,7 @@ import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { projectedByeCrossing } from './projectedByeCrossing';
 import { notesReason, scheduleReason } from './schedulePlan';
-import { plannedWinnerReceipt } from './producedTarget';
+import { earnedByePeer, plannedWinnerReceipt } from './producedTarget';
 import { carriedByeReplay } from './carriedByeSeat';
 import { arrivedLineUpOps } from './teamPlan';
 import { scheduleArrivals } from './scheduleArrivals';
@@ -1064,7 +1064,13 @@ function addPairedReceipt(
     origin[key] = { sourceMatchUpId: matchUpId, matchUpStatus: peer.status, previousMatchUpStatus: peer.status };
     return true;
   }
-  if (feed.claim.kind !== 'exit' || feed.claim.participantId || feed.linked || feed.originId) return true;
+  if (
+    feed.claim.kind !== 'exit' ||
+    feed.claim.participantId ||
+    feed.linked ||
+    (feed.originId && peer.kind !== 'position')
+  )
+    return true;
   if (peer.kind !== 'entrant' && peer.kind !== 'bye' && peer.kind !== 'position') return true;
   const pair = draw.inContextDrawMatchUps.filter(
     (m) => m.winnerMatchUpId === feed.match.matchUpId && m.matchUpId !== feed.feeder.matchUpId,
@@ -1417,12 +1423,17 @@ function forwardClaim(
       : undefined;
   // A seat released on this path can have the same number as an unrelated player across a link.
   const closed = feeder.structureId === winnerMatchUp.structureId && closedReservation(draw, receiver);
+  const earnedOpponent =
+    relay && !position && !feed.linked && !feed.originId && isDoubleExit(feed.previous)
+      ? earnedByePeer(view, feeder, winnerMatchUp)?.position
+      : !view.isTeam && isDoubleExit(result.status)
+        ? unnamedOpponent(draw, view, feeder, winnerMatchUp)
+        : undefined;
   return {
     feeder,
     released: released ?? (closed && winnerMatchUp.drawPositions?.includes(closed) ? closed : undefined),
     match: winnerMatchUp,
-    earnedOpponent:
-      !view.isTeam && isDoubleExit(result.status) ? unnamedOpponent(draw, view, feeder, winnerMatchUp) : undefined,
+    earnedOpponent,
     previous: original?.previousMatchUpStatus ?? (relay ? feed.previous : result.status),
     ...(relay && { originId: original?.sourceMatchUpId ?? feed.originId ?? feed.feeder.matchUpId }),
     position,
