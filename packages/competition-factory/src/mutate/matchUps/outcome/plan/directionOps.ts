@@ -2072,6 +2072,37 @@ function unnamedOpponent(draw: ClaimDraw, view: OutcomeView, feeder: HydratedMat
   return position && earnedPosition(draw, target, position) ? position : undefined;
 }
 
+// An abandoned feeder has sent neither a player nor an exit. The
+// double exit waits alone until the other match has a winner.
+function waitsForAbandonedFeeder(
+  draw: ClaimDraw,
+  view: OutcomeView,
+  source: HydratedMatchUp,
+  target?: HydratedMatchUp,
+) {
+  if (
+    view.isTeam ||
+    view.teamsAsPlayers ||
+    view.participants.requireForScoring ||
+    (view.targets.sideParticipantIds[1] && view.targets.sideParticipantIds[2]) ||
+    target?.matchUpStatus !== TO_BE_PLAYED ||
+    target.structureId !== source.structureId ||
+    positionsOf(target).length ||
+    target.sideExitProvenance
+  )
+    return false;
+  const peers = draw.inContextDrawMatchUps.filter(
+    (m) => m.winnerMatchUpId === target.matchUpId && m.matchUpId !== source.matchUpId,
+  );
+  const [other] = peers;
+  return (
+    peers.length === 1 &&
+    other?.matchUpStatus === ABANDONED &&
+    !other.winningSide &&
+    winnerClaimEdge(draw, other)?.targetMatchUps.winnerMatchUp?.matchUpId === target.matchUpId
+  );
+}
+
 // The other winner is already here. This exit awards that position a
 // walkover, then the double exit waiting at the next winner link awards it another.
 function secondAwardWaiting(draw: ClaimDraw, view: OutcomeView, match?: HydratedMatchUp) {
@@ -2104,7 +2135,6 @@ export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined 
     view.group ||
     view.activeDownstream ||
     view.draw.tallied ||
-    !undecided(view) ||
     existing.winningSide ||
     existing.hasSideExitProvenance ||
     existing.carriedExit ||
@@ -2130,12 +2160,13 @@ export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined 
   const landing = args.direction?.converged && edges.winnerMatchUp;
   const beyond =
     landing && !view.isTeam && unnamedOpponent(draw, view, landing, indexed(view, landing.winnerMatchUpId));
-  if (!(
-    earnedOpponent ||
-    beyond ||
-    bothPlayers(draw, view, feeder) ||
-    secondAwardWaiting(draw, view, edges.winnerMatchUp)
-  ))
+  // A scoreless start can become this first exit too. Leave a fully
+  // seated source on its existing path.
+  const seated = bothPlayers(draw, view, feeder);
+  const waiting = !seated && waitsForAbandonedFeeder(draw, view, feeder, edges.winnerMatchUp);
+  if (!undecided(view) && !(waiting && existing.matchUpStatus === IN_PROGRESS && !existing.scoreHasValue))
+    return undefined;
+  if (!(earnedOpponent || beyond || seated || waiting || secondAwardWaiting(draw, view, edges.winnerMatchUp)))
     return undefined;
   const pending: Feed[] = [];
   const claim: Claim = { kind: 'exit', status: status === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER };

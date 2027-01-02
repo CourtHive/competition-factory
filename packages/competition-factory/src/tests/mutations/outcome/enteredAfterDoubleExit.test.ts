@@ -22,6 +22,8 @@ import { setClock } from '@Tools/clock';
 // constants and types
 import { SINGLES, DOUBLES } from '@Constants/eventConstants';
 import {
+  ABANDONED,
+  IN_PROGRESS,
   BYE,
   TO_BE_PLAYED,
   COMPLETED,
@@ -407,4 +409,33 @@ describe.each([SINGLES, DOUBLES])('%s position through two automatic awards', (e
       expect(run(true)).toStrictEqual(run(false));
     },
   );
+});
+
+describe.each([SINGLES, DOUBLES])('%s opposite an abandoned match', (eventType) => {
+  it.each([
+    { names: 'none', positions: [], started: false },
+    { names: 'none after a scoreless start', positions: [], started: true },
+    { names: 'even', positions: [2, 4, 6, 8], started: false },
+    { names: 'all', positions: [1, 2, 3, 4, 5, 6, 7, 8], started: false },
+  ])('awards the waiting exit when a winner replaces the abandonment, names $names', ({ positions, started }) => {
+    function run(replace: boolean) {
+      const { a, b, c } = start(FIRST_MATCH_LOSER_CONSOLATION, 8, positions, true, eventType);
+      if (replace) {
+        enter(b, { matchUpStatus: ABANDONED });
+        if (started) enter(a, { matchUpStatus: IN_PROGRESS });
+      }
+      enter(a, both);
+      const waiting = structuredClone(stored(c));
+      enter(b, played(1, '7-5 7-5'));
+      expectAward(c, 3, 2, [a, b]);
+      expect(waiting.matchUpStatus).toBe(WALKOVER);
+      expect(waiting.winningSide).toBeUndefined();
+      expect(waiting.drawPositions ?? []).toEqual([]);
+      expect(Object.values(defined(waiting.sideExitProvenance))).toStrictEqual([
+        { sourceMatchUpId: a, previousMatchUpStatus: DOUBLE_WALKOVER, matchUpStatus: WALKOVER },
+      ]);
+      return read();
+    }
+    expect(run(true)).toStrictEqual(run(false));
+  });
 });
