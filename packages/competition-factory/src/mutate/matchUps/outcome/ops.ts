@@ -7,6 +7,7 @@ import { exchangeMatchUpPositions } from '@Mutate/matchUps/drawPositions/swapWin
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
+import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getSeatedSideNumber } from '@Mutate/matchUps/lineUps/getSeatedSideNumber';
 import { dropInheritedTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
@@ -926,6 +927,34 @@ type DrawIndex = ReturnType<typeof indexDraw>;
 type OpOf<K extends OutcomeOp['op']> = Extract<OutcomeOp, { op: K }>;
 type Folded = { error?: string };
 
+// A team side can store a position even without a line-up. On release,
+// drop the old binding before re-keying. On exchange, read the new
+// numbered seat from the positions, ignoring what the side used to hold.
+function updateStoredPositions(
+  matchUp: MatchUp,
+  held: (number | undefined)[],
+  positions: (number | undefined)[],
+  exchange?: { drawDefinition: DrawDefinition; structureId: string },
+) {
+  for (const side of matchUp.sides ?? []) {
+    if (!('drawPosition' in side) || typeof side.drawPosition !== 'number') continue;
+    if (!held.includes(side.drawPosition) || positions.includes(side.drawPosition)) continue;
+    const arrival =
+      exchange &&
+      getSideDrawPosition({
+        ...exchange,
+        matchUp: { ...matchUp, sides: undefined },
+        sideNumber: side.sideNumber,
+      });
+    if (arrival && !held.includes(arrival)) {
+      side.drawPosition = arrival;
+      continue;
+    }
+    delete side.drawPosition;
+    if ('displaySideNumber' in side && side.displaySideNumber === side.sideNumber) delete side.displaySideNumber;
+  }
+}
+
 function writeDrawPositions(
   op: OpOf<'setMatchUpDrawPositions'>,
   matchUp: MatchUp,
@@ -942,17 +971,7 @@ function writeDrawPositions(
   const drawPositions = op.releasedDrawPosition
     ? op.drawPositions.filter((position) => !position || held.includes(position))
     : op.drawPositions;
-  // Even a suspended line can store its dual's positions without a line-up.
-  // Drop a departed position before re-keying the sides that remain.
-  if (op.restoreDualSides || matchUp.matchUpType === TEAM) {
-    for (const side of matchUp.sides ?? []) {
-      if (!('drawPosition' in side) || typeof side.drawPosition !== 'number') continue;
-      const position = side.drawPosition;
-      if (!held.includes(position) || drawPositions.includes(position)) continue;
-      delete side.drawPosition;
-      if ('displaySideNumber' in side && side.displaySideNumber === side.sideNumber) delete side.displaySideNumber;
-    }
-  }
+  if (op.restoreDualSides || matchUp.matchUpType === TEAM) updateStoredPositions(matchUp, held, drawPositions);
   setMatchUpDrawPositions({
     structureId,
     drawDefinition,
@@ -1064,6 +1083,7 @@ function foldExchange(
 ): Folded {
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `exchangeDrawPositions: no matchUp ${op.matchUpId}` };
+  const held = matchUp.drawPositions ?? [];
   exchangeMatchUpPositions({
     structureId: op.structureId,
     positionA: op.positionA,
@@ -1071,6 +1091,8 @@ function foldExchange(
     drawDefinition,
     matchUp,
   });
+  if (matchUp.matchUpType === TEAM)
+    updateStoredPositions(matchUp, held, matchUp.drawPositions ?? [], { drawDefinition, structureId: op.structureId });
   return {};
 }
 

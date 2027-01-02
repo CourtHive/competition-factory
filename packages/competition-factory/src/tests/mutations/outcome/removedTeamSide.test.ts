@@ -14,6 +14,7 @@ import { stored } from './clearRecord';
 
 // constants
 import {
+  ABANDONED,
   CANCELLED,
   COMPLETED,
   DEFAULTED,
@@ -78,7 +79,11 @@ function check(id: string, position: number, departed: number, notices?: string[
     expect(side.drawPosition).not.toBe(departed);
     expect(side.drawPosition).toBe(position);
   }
-  if (!notices) return;
+  if (notices) checkNotices(id, notices);
+}
+
+function checkNotices(id: string, notices: string[]) {
+  const m = stored(id);
   const updates = notices
     .filter((n) => n.startsWith(MODIFY_MATCHUP + ' '))
     .map((n) => JSON.parse(n.slice(MODIFY_MATCHUP.length + 1)).matchUp)
@@ -143,4 +148,48 @@ it('keeps the team with the bye when both results are cleared in reversed storag
   const notices = send(dual(1, 3), clear, hand, true);
   check(dual(2, 2), 8, 5, notices);
   expect(standing()).toStrictEqual(before);
+});
+
+for (const reversed of [false, true]) {
+  it('exchanges the team in an abandoned match' + (reversed ? ' with reversed sides' : ''), () => {
+    function play(exchange: boolean) {
+      start();
+      send(dual(1), score(exchange ? 1 : 2), hand, reversed);
+      send(dual(2), { matchUpStatus: ABANDONED }, hand, reversed);
+      const id = dual(2);
+      if (exchange) {
+        check(id, 1, 2);
+        const notices = send(dual(1), score(2), { ...hand, allowChangePropagation: true }, reversed);
+        check(id, 2, 1, notices);
+        expect(stored(id).sides?.map((s) => s.sideNumber)).toStrictEqual(reversed ? [2, 1] : [1, 2]);
+      }
+      expect(stored(id)).toMatchObject({ drawPositions: [2], matchUpStatus: ABANDONED });
+      const sides = [1, 2].map((number) => stored(id).sides?.find((s) => s.sideNumber === number));
+      return { draw: standing(), sides };
+    }
+    expect(play(true)).toStrictEqual(play(false));
+  });
+}
+
+it('keeps the opposite line-up on exchange after two lines decided the feeder', () => {
+  start();
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+  for (const p of [1, 2]) for (const n of [1, 2]) send(line(1, p, n), played(1));
+  const target = dual(2);
+  send(target, { matchUpStatus: ABANDONED });
+  const opposite = () => stored(target).sides?.find((s) => s.sideNumber === 2);
+  const kept = structuredClone(defined(opposite()));
+  expect(kept.lineUp?.length).toBeGreaterThan(0);
+  const notices = send(
+    dual(1),
+    { matchUpStatus: WALKOVER, winningSide: 2 },
+    { allowChangePropagation: true, propagateExitStatus: true },
+    true,
+  );
+  const after = stored(target);
+  expect(after.drawPositions).toStrictEqual([2, 3]);
+  expect(opposite()).toStrictEqual(kept);
+  const incoming = defined(stored(dual(1)).sides?.find((s) => s.sideNumber === 2)?.lineUp);
+  expect(after.sides?.find((s) => s.sideNumber === 1)).toMatchObject({ drawPosition: 2, lineUp: incoming });
+  checkNotices(target, notices);
 });
