@@ -256,11 +256,16 @@ export function onwardThroughBye(view: OutcomeView, entry: HydratedMatchUp, draw
 /**
  * Where the awarded participant goes on into a matchUp holding another double exit's pending exit beside a position
  * nobody stands on: they are awarded that exit too, as v1's nested assignment awards it, and go on again. Only a clean
- * arrival beyond (or the structure's last round), and no loser link.
+ * arrival beyond (or the structure's last round). A position meeting a second double exit supplies no loser.
  */
-export function onwardAward(view: OutcomeView, entry: HydratedMatchUp, drawPosition: number): Onward | undefined {
+export function onwardAward(
+  view: OutcomeView,
+  entry: HydratedMatchUp,
+  drawPosition: number,
+  earned = false,
+): Onward | undefined {
   const next = indexed(view, entry.winnerMatchUpId);
-  if (!next || next.structureId !== entry.structureId || next.loserMatchUpId) return undefined;
+  if (!next || next.structureId !== entry.structureId) return undefined;
   if (next.matchUpStatus !== WALKOVER && next.matchUpStatus !== DEFAULTED) return undefined;
   if (next.winningSide || !scoreless(next) || holdsReasons(next)) return undefined;
   if (next.sides?.some((side) => side.bye || side.participantId)) return undefined;
@@ -271,6 +276,11 @@ export function onwardAward(view: OutcomeView, entry: HydratedMatchUp, drawPosit
   const origin = provenance[Number(keys[0]) as 1 | 2];
   if (keys.length !== 1 || origin?.matchUpStatus !== next.matchUpStatus) return undefined;
   if (!isDoubleExit(origin.previousMatchUpStatus)) return undefined;
+  if (next.loserMatchUpId) {
+    if (!earned || held.length) return;
+    const peer = pairedFeeder(view, entry);
+    if (!peer || peer.winnerMatchUpId !== next.matchUpId || !sentByFeeder(peer, origin.sourceMatchUpId)) return;
+  }
   const onward: Onward = {
     matchUpId: next.matchUpId,
     drawPositions: [...held, drawPosition].sort((a, b) => a - b),
@@ -459,9 +469,11 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite, c
       matchUp.roundNumber === targets.source.roundNumber &&
       matchUp.roundPosition === sourcePosition,
   );
-  const drawPosition = source?.sides?.find((side) => side.sideNumber === write.winningSide)?.drawPosition;
+  const { winningSide } = write;
+  if (winningSide !== 1 && winningSide !== 2) return;
+  const drawPosition = source?.sides?.find((side) => side.sideNumber === winningSide)?.drawPosition;
   if (chains && entry?.matchUpStatus === BYE && drawPosition) {
-    return throughReservedBye(view, entry, drawPosition, write.winningSide as 1 | 2);
+    return throughReservedBye(view, entry, drawPosition, winningSide);
   }
   if (!entry || !drawPosition || !paired || !source || !sourcePosition || !paired.roundPosition) return undefined;
   if (entry.structureId !== targets.source.structureId || paired.winnerMatchUpId !== entry.matchUpId) return undefined;
@@ -481,10 +493,19 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite, c
   if (!entry.winnerMatchUpId)
     return { entry, matchUpStatus: entry.matchUpStatus, drawPosition, side, sourceMatchUpId: source.matchUpId };
   // a second award on the way is planned by the callers that plan the waiting exit (`chains`)
+  const earned = !view.isTeam && !view.participants.requireForScoring && !targets.sideParticipantIds[winningSide];
   const onward: Onward | undefined =
-    onwardFrom(view, entry, drawPosition) ?? (chains ? onwardAward(view, entry, drawPosition) : undefined);
+    onwardFrom(view, entry, drawPosition) ?? (chains ? onwardAward(view, entry, drawPosition, earned) : undefined);
   return onward
-    ? { entry, matchUpStatus: entry.matchUpStatus, drawPosition, side, sourceMatchUpId: source.matchUpId, onward }
+    ? {
+        entry,
+        matchUpStatus: entry.matchUpStatus,
+        drawPosition,
+        side,
+        sourceMatchUpId: source.matchUpId,
+        onward,
+        earned,
+      }
     : undefined;
 }
 

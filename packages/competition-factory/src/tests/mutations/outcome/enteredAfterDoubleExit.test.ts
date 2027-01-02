@@ -30,7 +30,13 @@ import {
   RETIRED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import { ADAPTIVE, LUCKY_DRAW, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import {
+  ADAPTIVE,
+  LUCKY_DRAW,
+  FIRST_MATCH_LOSER_CONSOLATION,
+  DOUBLE_ELIMINATION,
+  FEED_IN_CHAMPIONSHIP,
+} from '@Constants/drawDefinitionConstants';
 import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
@@ -206,4 +212,100 @@ describe.each([SINGLES, DOUBLES])('%s with reserved consolation seats and BYE pr
     }
     expect(run(true)).toStrictEqual(run(false));
   });
+});
+
+function expectAward(id: string, position: number, side: number, feeders: string[]) {
+  const match = stored(id);
+  expect(match.matchUpStatus).toBe(WALKOVER);
+  expect(match.winningSide).toBe(side);
+  expect(match.drawPositions).toEqual([position]);
+  const receipts = defined(match.sideExitProvenance);
+  expect(Object.keys(receipts).every((key) => key.startsWith('["winner",'))).toBe(true);
+  expect(
+    Object.values(receipts)
+      .map((item) => item.sourceMatchUpId)
+      .sort(),
+  ).toEqual(feeders.sort());
+}
+
+describe.each([SINGLES, DOUBLES])('%s position through two automatic awards', (eventType) => {
+  it.each([false, true])('takes both awards after a correction, opposite half first %s', (reverse) => {
+    function run(correct: boolean) {
+      const { first, a, b, c } = start(FEED_IN_CHAMPIONSHIP, 8, [2, 4], true, eventType);
+      const other = winnerGoesTo(first(3));
+      const last = winnerGoesTo(other).matchUpId;
+      function opposite() {
+        enter(first(3).matchUpId, both);
+        enter(first(4).matchUpId, both);
+      }
+      if (reverse) opposite();
+      enter(a, correct ? both : walk);
+      enter(b, both);
+      if (!reverse) opposite();
+      if (correct) {
+        expect(stored(last).matchUpStatus).toBe(DOUBLE_WALKOVER);
+        enter(a, walk);
+      }
+      expectAward(c, 1, 1, [a, b]);
+      expectAward(last, 1, 1, [c, other.matchUpId]);
+      return read();
+    }
+    expect(run(true)).toStrictEqual(run(false));
+  });
+
+  it('sends an unnamed winner past the second award', () => {
+    function run(correct: boolean) {
+      const { first, a, b, c } = start(DOUBLE_ELIMINATION, 8, [2, 4], true, eventType);
+      const other = winnerGoesTo(first(3));
+      const next = winnerGoesTo(other);
+      enter(a, correct ? both : walk);
+      enter(b, both);
+      enter(first(3).matchUpId, played(1));
+      enter(first(4).matchUpId, played(1));
+      enter(other.matchUpId, both);
+      if (correct) enter(a, walk);
+      expectAward(c, 1, 1, [a, b]);
+      expectAward(next.matchUpId, 1, 1, [c, other.matchUpId]);
+      expect(stored(winnerGoesTo(next).matchUpId).drawPositions).toEqual([1]);
+      return read();
+    }
+    expect(run(true)).toStrictEqual(run(false));
+  });
+
+  it.each([true, false].flatMap((propagate) => [true, false].map((reverse) => ({ propagate, reverse }))))(
+    'takes back the award and the returning player, propagate BYE $propagate, reverse $reverse',
+    ({ propagate, reverse }) => {
+      function run(correct: boolean) {
+        const { first, a, b, c } = start(DOUBLE_ELIMINATION, 8, [2, 4], propagate, eventType);
+        const other = winnerGoesTo(first(3));
+        const next = winnerGoesTo(other);
+        const last = winnerGoesTo(next).matchUpId;
+        function opposite() {
+          enter(first(3).matchUpId, both);
+          enter(first(4).matchUpId, both);
+        }
+        if (reverse) {
+          opposite();
+          enter(b, walk);
+        }
+        enter(a, correct ? both : walk);
+        if (!reverse) {
+          enter(b, walk);
+          opposite();
+        }
+        if (correct) {
+          expectAward(c, 3, 2, [a, b]);
+          expectAward(next.matchUpId, 3, 1, [c, other.matchUpId]);
+          expect(stored(last).drawPositions).toEqual([3, 4]);
+          enter(a, walk);
+        }
+        expect(stored(c).drawPositions).toEqual([1, 3]);
+        expect(stored(next.matchUpId).drawPositions).toEqual([]);
+        expect(stored(next.matchUpId)).not.toHaveProperty('winningSide');
+        expect(stored(last).drawPositions).toEqual([]);
+        return read();
+      }
+      expect(run(true)).toStrictEqual(run(false));
+    },
+  );
 });
