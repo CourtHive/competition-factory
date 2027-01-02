@@ -2328,6 +2328,23 @@ function exchangeReturningWinner(view: OutcomeView, next: HydratedMatchUp, old: 
 
 function localCorrection(args: PlanArgs): OutcomePlan | undefined {
   const { view, request, route } = args;
+  // A double exit which sent nobody on was reopened by afterNobodySentOn.
+  // The stored exit distinguishes this correction from a first entry with no positions.
+  if (
+    route === 'winner' &&
+    args.write?.matchUpStatus === DEFAULTED &&
+    view.existing.matchUpStatus === TO_BE_PLAYED &&
+    !view.line &&
+    !view.participants.requireForScoring &&
+    !view.existing.hasSideExitProvenance &&
+    !view.targets.winnerLink &&
+    !view.targets.loserMatchUpId &&
+    bareResultRequest(request)
+  ) {
+    const source = indexed(view, request.matchUpId);
+    if (source && !source.drawPositions && isDoubleExit(source.matchUpStatus))
+      return firstResultProgram(args, [], 'direction');
+  }
   const landing = indexed(view, view.targets.loserMatchUpId);
   if (
     route === APPLY_VALUES &&

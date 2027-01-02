@@ -2,7 +2,7 @@ import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNoti
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
-import { at, byId, drawId, generate, matches, played } from './ruleExamples/standingDraw';
+import { at, byId, drawId, generate, matches, played, standing } from './ruleExamples/standingDraw';
 import { threeSingles } from './ruleExamples/teamFreshDraw';
 import { stored } from './clearRecord';
 import { afterEach, expect, it } from 'vitest';
@@ -10,10 +10,19 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants
-import { ABANDONED, COMPLETED, DEFAULTED, DOUBLE_DEFAULT, WALKOVER, BYE } from '@Constants/matchUpStatusConstants';
+import {
+  ABANDONED,
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  WALKOVER,
+  BYE,
+} from '@Constants/matchUpStatusConstants';
 import {
   DOUBLE_ELIMINATION,
   FIRST_MATCH_LOSER_CONSOLATION,
+  LUCKY_DRAW,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
@@ -129,3 +138,30 @@ it('a winning position arrives without cancelling an abandonment', () => {
     expect(play(kind, true)).toStrictEqual(fresh);
   }
 });
+
+for (const kind of [SINGLES, DOUBLES, TEAM])
+  for (const exit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
+    it(`${kind} replaces ${exit} with a default before selection as on dev`, () => {
+      const { put, score } = start(kind, LUCKY_DRAW, 6, true);
+      for (const i of [1, 2, 3]) put(1, i, score);
+      expect(at('Main', 2, 1).drawPositions?.filter(Boolean) ?? []).toEqual([]);
+      put(2, 1, { matchUpStatus: exit });
+      const id = at('Main', 2, 1).matchUpId;
+      const previous = structuredClone(stored(id));
+      expect(previous.matchUpStatus).toBe(exit);
+      expect(previous).not.toHaveProperty('drawPositions');
+      const result = { matchUpStatus: DEFAULTED, winningSide: 1 };
+      const extra = { allowChangePropagation: true };
+      put(2, 1, result, extra);
+      const correctedMatch = stored(id);
+      expect(correctedMatch).toMatchObject(result);
+      expect(correctedMatch).not.toHaveProperty('drawPositions');
+      expect(correctedMatch).not.toHaveProperty('sideExitProvenance');
+      expect(correctedMatch.score?.sets ?? []).toEqual([]);
+      const corrected = standing();
+      const opening = start(kind, LUCKY_DRAW, 6, true);
+      for (const i of [1, 2, 3]) opening.put(1, i, opening.score);
+      const expected = standing().map((m) => (m.at === 'Main 2 1' ? { ...m, status: DEFAULTED, winner: 1 } : m));
+      expect(corrected).toStrictEqual(expected);
+    });
+  }
