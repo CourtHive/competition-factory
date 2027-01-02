@@ -1,3 +1,7 @@
+import * as directions from '@Mutate/matchUps/outcome/plan/directionOps';
+import * as placements from '@Mutate/matchUps/outcome/plan/placementClaims';
+import { pendingProducedArrival } from '@Mutate/matchUps/outcome/plan/planShared';
+import { buildOutcomeView } from '@Mutate/matchUps/outcome/view';
 import { threeSingles } from './ruleExamples/teamFreshDraw';
 import {
   clear,
@@ -14,7 +18,7 @@ import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNoti
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import { draw, stored } from './clearRecord';
 import engine from '@Engines/syncEngine';
@@ -46,6 +50,7 @@ import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
   setClock();
   engine.reset();
@@ -105,6 +110,20 @@ function start(
   const c = winnerGoesTo(a);
   expect(b.winnerMatchUpId).toBe(c.matchUpId);
   return { a: a.matchUpId, b: b.matchUpId, c: c.matchUpId, first };
+}
+
+// Look at the arrival before the result is written. A second plan can
+// otherwise hide an omitted position by trying the dual as two players.
+function arrival(matchUpId: string, matchUpStatus: typeof WALKOVER | typeof COMPLETED) {
+  const tournamentRecord = storedRecord();
+  const view = buildOutcomeView({
+    tournamentRecord,
+    event: tournamentRecord.events?.[0],
+    drawDefinition: draw(),
+    inContextDrawMatchUps: matches(),
+    request: { matchUpId, winningSide: 1, flags: { propagateRetirementAsExit: false } },
+  });
+  return pendingProducedArrival(view, { winningSide: 1, matchUpStatus, scoredTime: false });
 }
 
 function read() {
@@ -274,6 +293,11 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s with reserved consolation seats and 
         const last = winnerGoesTo(bye).matchUpId;
         const previous = matchUpStatus === DOUBLE_DEFAULT ? DOUBLE_WALKOVER : DOUBLE_DEFAULT;
         enter(d.matchUpId, { matchUpStatus: correct ? previous : matchUpStatus });
+        expect(arrival(other.matchUpId, WALKOVER)).toMatchObject({
+          drawPosition: 5,
+          throughBye: { matchUpId: last },
+          entry: { matchUpId: bye.matchUpId },
+        });
         enter(other.matchUpId, walk);
         if (correct) {
           expectAward(last, 5, 2, [bye.matchUpId, d.matchUpId], previous === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER);
@@ -394,6 +418,7 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s position through two automatic award
     ({ propagate, reverse }) => {
       function run(correct: boolean) {
         const { first, a, b, c } = start(DOUBLE_ELIMINATION, 8, [2, 4], propagate, eventType);
+        const crossing = vi.spyOn(placements, 'crossStructurePosition').mockClear();
         const other = winnerGoesTo(first(3));
         const next = winnerGoesTo(other);
         const last = winnerGoesTo(next).matchUpId;
@@ -413,6 +438,8 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s position through two automatic award
         if (correct) {
           expectAward(c, 3, 2, [a, b]);
           expectAward(next.matchUpId, 3, 1, [c, other.matchUpId]);
+          // Position 3 is earned but unnamed. The first crossing must return position 4 beside it.
+          expect(crossing.mock.results[0]?.value).toBe(4);
           expect(stored(last).drawPositions).toEqual([3, 4]);
           enter(a, walk);
         }
@@ -440,7 +467,15 @@ describe.each([SINGLES, DOUBLES, TEAM])('%s opposite an abandoned match', (event
         enter(b, { matchUpStatus: ABANDONED });
         if (started) enter(a, { matchUpStatus: IN_PROGRESS });
       }
+      const arrivals = vi.spyOn(directions, 'planDoubleExitArrivals').mockClear();
       enter(a, both);
+      if (replace && !positions.includes(3)) {
+        const first = arrivals.mock.results[0]?.value;
+        expect(first?.find((op) => op.op === 'setMatchUpResult' && op.matchUpId === c)).toMatchObject({
+          matchUpStatus: WALKOVER,
+        });
+        expect(arrival(b, COMPLETED)).toMatchObject({ drawPosition: 3, earned: true, entry: { matchUpId: c } });
+      }
       const waiting = structuredClone(stored(c));
       enter(b, played(1, '7-5 7-5'));
       expectAward(c, 3, 2, [a, b]);
