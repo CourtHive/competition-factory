@@ -31,12 +31,12 @@ export function unnamedLoserBye(view: OutcomeView, winner?: number) {
   const { targets } = view;
   const { loserStructureId, loserTargetDrawPosition } = targets;
   if (
-    view.isTeam ||
     view.line ||
     view.participants.requireForScoring ||
     (winner !== 1 && winner !== 2) ||
     targets.loserLink?.linkCondition !== FIRST_MATCHUP ||
-    targets.loserMatchUpRoundNumber !== 2 ||
+    !targets.loserLink.targetRoundNumber ||
+    targets.loserMatchUpRoundNumber !== targets.loserLink.targetRoundNumber ||
     !targets.loserTargetSeat?.free ||
     !loserStructureId ||
     !loserTargetDrawPosition

@@ -436,7 +436,7 @@ const sentByFeeder = (feeder: HydratedMatchUp, sourceMatchUpId?: string): boolea
 
 // The winning position passes its BYE and takes the exit sent through the other one.
 function throughReservedBye(view: OutcomeView, entry: HydratedMatchUp, drawPosition: number, side: 1 | 2) {
-  if (view.isTeam || view.participants.requireForScoring || view.targets.sideParticipantIds[side]) return;
+  if (view.participants.requireForScoring || view.targets.sideParticipantIds[side]) return;
   if (entry.structureId !== view.targets.source.structureId || !cleanByeHome(entry)) return;
   const held = positionsOf(entry);
   if (held.length !== 1 || held.includes(drawPosition)) return;
@@ -493,7 +493,7 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite, c
   if (!entry.winnerMatchUpId)
     return { entry, matchUpStatus: entry.matchUpStatus, drawPosition, side, sourceMatchUpId: source.matchUpId };
   // a second award on the way is planned by the callers that plan the waiting exit (`chains`)
-  const earned = !view.isTeam && !view.participants.requireForScoring && !targets.sideParticipantIds[winningSide];
+  const earned = !view.participants.requireForScoring && !targets.sideParticipantIds[winningSide];
   const onward: Onward | undefined =
     onwardFrom(view, entry, drawPosition) ?? (chains ? onwardAward(view, entry, drawPosition, earned) : undefined);
   return onward
@@ -585,7 +585,6 @@ export function openWinnerTarget(view: OutcomeView, request: OutcomeRequest) {
   const side = request.winningSide;
   if (
     view.line ||
-    view.isTeam ||
     view.participants.requireForScoring ||
     targets.winnerLink ||
     (side !== 1 && side !== 2) ||

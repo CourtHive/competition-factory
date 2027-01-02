@@ -1,5 +1,5 @@
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
-import { unplayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import { linesInPlay, unplayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
@@ -42,7 +42,7 @@ import { planDirection, relabelledLoserElsewhere } from './direction';
 import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain, firstMatchReservationOps } from './plan/byeChain';
 import { waitsForOtherLoser, entersCarriedLoss, pendingExitOps, unawardedExit } from './plan/pendingExit';
-import { restoredReservation } from './plan/restoredReservation';
+import { reservePendingSeat, restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { changedCarriedExit } from './plan/changedCarriedExit';
 import { enteredFrom, heldByEnteredResult } from './plan/heldByEnteredResult';
@@ -3140,9 +3140,15 @@ function releasesCalledOff({ view, write }: PlanArgs): boolean {
 function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePlan | undefined {
   const { view, request, write, step, settles } = args;
   const double = isDoubleExit(view.existing.matchUpStatus);
+  const arrival =
+    (!view.existing.winningSide || view.existing.winningSide === write?.winningSide) &&
+    !double &&
+    write?.winningSide &&
+    !view.participants.requireForScoring &&
+    (!view.targets.sideParticipantIds[1] || !view.targets.sideParticipantIds[2]);
   if (
     !step ||
-    view.isTeam ||
+    (view.isTeam && !arrival) ||
     view.line ||
     !(view.existing.winningSide || double || write?.winningSide || isDoubleExit(write?.matchUpStatus))
   )
@@ -3171,7 +3177,7 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
       !scoreless(target)
     )
       continue;
-    if (target.sideExitProvenance || target.tieMatchUps) continue;
+    if (target.sideExitProvenance || (target.tieMatchUps && (!arrival || linesInPlay(target.tieMatchUps)))) continue;
     const { matchUpId } = target;
     open.push({
       op: 'setMatchUpResult',
@@ -4090,6 +4096,18 @@ function replacedResult(args: PlanArgs, linked?: OutcomeOp[]): OutcomePlan | und
   const sameWinner = !view.isTeam && !!winningSide && winningSide === existing.winningSide;
   const removal = publishedRemoval(view, departing, entered.ops, { sameWinner });
   const replaced = [...removal, ...replacesDoubleExit(entered.ops, view, request.matchUpId!)];
+  // A withdrawn BYE may expose a standing exit with one open position.
+  // Reserve it on the completed replacement, after both feeds have moved.
+  if (
+    isDoubleExit(existing.matchUpStatus) &&
+    winningSide &&
+    !view.participants.requireForScoring &&
+    replaced.some((op) => op.op === 'clearMatchUpBye' && op.rederived)
+  ) {
+    const working = args.project?.(replaced);
+    const seat = working && reservePendingSeat(working, view, replaced);
+    if (seat) replaced.push(...seat);
+  }
   const changes = retainedReservation(view, replaced, relabel);
   const ops = changes && withKeptLineUps(args, drawDefinition, changes);
   return !ops || args.settles?.(ops) ? undefined : { ops, shape: entered.shape };

@@ -423,20 +423,8 @@ function pendingProducedArrivalOps(
     sourceSideNumber: side,
   });
   const provenance = plannedWinnerReceipt(view, built, entry, indexed(view, sourceMatchUpId), side);
-  // The second award has two winner edges even when there was no loser
-  // to send down the link. Keep the existing rule for a projected dual.
-  const unusedTeamLink =
-    view.teamsAsPlayers &&
-    view.targets.loserMatchUpId &&
-    (write.winningSide === 1 || write.winningSide === 2) &&
-    view.targets.sideParticipantIds[write.winningSide] &&
-    !view.targets.sideParticipantIds[write.winningSide === 1 ? 2 : 1];
-  const final =
-    onward?.award &&
-    (!onward.beyond || pending.earned) &&
-    !view.isTeam &&
-    !unusedTeamLink &&
-    indexed(view, onward.matchUpId);
+  // The second award has two winner edges even when no loser crossed the link.
+  const final = onward?.award && (!onward.beyond || pending.earned) && indexed(view, onward.matchUpId);
   const arrival = final && onward?.award ? pairedWinnerReceipt(view, final, entry, onward.award.side) : undefined;
   return [
     {
@@ -1427,8 +1415,7 @@ function forwardClaim(
   let earnedOpponent: number | undefined;
   if (relay && !position && !feed.linked && !feed.originId && isDoubleExit(feed.previous))
     earnedOpponent = earnedByePeer(view, feeder, winnerMatchUp)?.position;
-  else if (!view.isTeam && isDoubleExit(result.status))
-    earnedOpponent = unnamedOpponent(draw, view, feeder, winnerMatchUp);
+  else if (isDoubleExit(result.status)) earnedOpponent = unnamedOpponent(draw, view, feeder, winnerMatchUp);
   return {
     feeder,
     released: released ?? (closed && winnerMatchUp.drawPositions?.includes(closed) ? closed : undefined),
@@ -1529,7 +1516,7 @@ function winnerFeeds(projection: Projection, receiver: Receiver, edges: Edges, d
     if (onward.kind === 'exit' && feedsDecider(target)) return [forwardClaim(projection, receiver, target)];
     if (onward.kind !== 'entrant') return undefined;
     position = crossStructurePosition(draw, feeder, target, onward.participantId, {
-      allowEarned: double && !projection.view.isTeam && !projection.view.participants.requireForScoring,
+      allowEarned: double && !projection.view.participants.requireForScoring,
     });
     if (!position) return undefined;
   }
@@ -2080,8 +2067,6 @@ function waitsForAbandonedFeeder(
   target?: HydratedMatchUp,
 ) {
   if (
-    view.isTeam ||
-    view.teamsAsPlayers ||
     view.participants.requireForScoring ||
     (view.targets.sideParticipantIds[1] && view.targets.sideParticipantIds[2]) ||
     target?.matchUpStatus !== TO_BE_PLAYED ||
@@ -2105,13 +2090,7 @@ function waitsForAbandonedFeeder(
 // The other winner is already here. This exit awards that position a
 // walkover, then the double exit waiting at the next winner link awards it another.
 function secondAwardWaiting(draw: ClaimDraw, view: OutcomeView, match?: HydratedMatchUp) {
-  if (
-    view.isTeam ||
-    view.teamsAsPlayers ||
-    view.participants.requireForScoring ||
-    match?.matchUpStatus !== TO_BE_PLAYED
-  )
-    return false;
+  if (view.participants.requireForScoring || match?.matchUpStatus !== TO_BE_PLAYED) return false;
   const position = match.sides?.find((side) => side.participantId)?.drawPosition;
   if (!position || positionsOf(match).length !== 1 || !earnedPosition(draw, match, position)) return false;
   const next = onwardAward(view, match, position);
@@ -2124,8 +2103,7 @@ function doubleExitOpponent(args: PlanArgs, draw: ClaimDraw, feeder: HydratedMat
   const earnedOpponent = unnamedOpponent(draw, view, feeder, target);
   // If two double exits meet, the resulting exit reaches the next round.
   const landing = args.direction?.converged && target;
-  const beyond =
-    landing && !view.isTeam && unnamedOpponent(draw, view, landing, indexed(view, landing.winnerMatchUpId));
+  const beyond = landing && unnamedOpponent(draw, view, landing, indexed(view, landing.winnerMatchUpId));
   // A scoreless start can become this first exit too. Leave a fully
   // seated source on its existing path.
   const seated = bothPlayers(draw, view, feeder);

@@ -1,3 +1,4 @@
+import { threeSingles } from './ruleExamples/teamFreshDraw';
 import {
   clear,
   drawId,
@@ -20,7 +21,7 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { SINGLES, DOUBLES } from '@Constants/eventConstants';
+import { SINGLES, DOUBLES, TEAM } from '@Constants/eventConstants';
 import {
   ABANDONED,
   IN_PROGRESS,
@@ -53,9 +54,21 @@ afterEach(() => {
 const walk: MatchUpOutcome = { matchUpStatus: WALKOVER, winningSide: 1 };
 const both: MatchUpOutcome = { matchUpStatus: DOUBLE_WALKOVER };
 
-function enter(matchUpId: string, outcome: MatchUpOutcome | typeof clear) {
+function enter(matchUpId: string, request: MatchUpOutcome | typeof clear) {
+  const team = stored(matchUpId).matchUpType === TEAM;
+  const side = 'winningSide' in request ? request.winningSide : undefined;
+  const outcome =
+    team && request.matchUpStatus === COMPLETED && side
+      ? {
+          winningSide: side,
+          matchUpStatus: COMPLETED,
+          score: {
+            sets: [{ setNumber: 1, side1Score: side === 1 ? 2 : 0, side2Score: side === 2 ? 2 : 0, winningSide: side }],
+          },
+        }
+      : request;
   const prepared = structuredClone(storedRecord());
-  const call = playCall({ prepared, params: { drawId, matchUpId, outcome } });
+  const call = playCall({ prepared, params: { drawId, matchUpId, outcome, ...(team && { disableAutoCalc: true }) } });
   expect(call.result.success, JSON.stringify(call.result)).toBe(true);
   assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
 }
@@ -69,8 +82,9 @@ function start(
 ) {
   setSubscriptions({ subscriptions: {} });
   setClock('2026-10-25T00:01:00.000Z');
+  const team = eventType === TEAM;
   generate(
-    { drawType, drawSize, automated: false, eventType },
+    { drawType, drawSize, automated: false, eventType, ...(team && { tieFormat: threeSingles }) },
     {
       scoring: { requireParticipantsForScoring: false },
       progression: { doubleExitPropagateBye },
@@ -172,7 +186,7 @@ describe.each([ADAPTIVE, LUCKY_DRAW])('%s with only positions 2 and 4 named', (d
   );
 });
 
-describe.each([SINGLES, DOUBLES])('%s with reserved consolation seats and BYE propagation off', (eventType) => {
+describe.each([SINGLES, DOUBLES, TEAM])('%s with reserved consolation seats and BYE propagation off', (eventType) => {
   it('keeps the reserved BYE when the other feeder sent an unnamed loser', () => {
     function run(correct: boolean) {
       const { a, b, first } = start(FIRST_MATCH_LOSER_CONSOLATION, 8, [2, 4], false, eventType);
@@ -287,49 +301,51 @@ function expectAward(id: string, position: number, side: number, feeders: string
   ).toEqual(feeders.sort());
 }
 
-describe.each([COMPASS, FIRST_MATCH_LOSER_CONSOLATION])('%s with the same winner through two walkovers', (drawType) => {
-  const names = [
-    { named: 'odd', positions: [1, 3, 5, 7] },
-    { named: 'all', positions: [1, 2, 3, 4, 5, 6, 7, 8] },
-  ];
-  it.each(names.flatMap((seats) => [false, true].map((reverse) => ({ ...seats, reverse }))))(
-    'keeps both feeder receipts with $named positions named, opposite half first $reverse',
-    ({ positions, reverse }) => {
-      function run(correct: boolean) {
-        const { first, a, b, c } = start(drawType, 8, positions);
-        const source = first(3);
-        const other = winnerGoesTo(source);
-        const last = winnerGoesTo(other).matchUpId;
-        function opposite() {
-          enter(a, both);
-          enter(b, both);
-        }
-        function check() {
-          expectAward(last, 5, 2, [c, other.matchUpId]);
-          expect(Object.values(defined(stored(last).sideExitProvenance))).toEqual(
-            expect.arrayContaining([
-              { sourceMatchUpId: c, previousMatchUpStatus: DOUBLE_WALKOVER, matchUpStatus: WALKOVER },
-              { sourceMatchUpId: other.matchUpId, previousMatchUpStatus: WALKOVER },
-            ]),
-          );
-        }
-        if (reverse) opposite();
-        enter(source.matchUpId, correct ? played(1) : walk);
-        enter(first(4).matchUpId, both);
-        if (!reverse) opposite();
-        if (correct) {
+describe.each([SINGLES, DOUBLES, TEAM])('%s with the same winner through two walkovers', (eventType) => {
+  describe.each([COMPASS, FIRST_MATCH_LOSER_CONSOLATION])('%s', (drawType) => {
+    const names = [
+      { named: 'odd', positions: [1, 3, 5, 7] },
+      { named: 'all', positions: [1, 2, 3, 4, 5, 6, 7, 8] },
+    ];
+    it.each(names.flatMap((seats) => [false, true].map((reverse) => ({ ...seats, reverse }))))(
+      'keeps both feeder receipts with $named positions named, opposite half first $reverse',
+      ({ positions, reverse }) => {
+        function run(correct: boolean) {
+          const { first, a, b, c } = start(drawType, 8, positions, true, eventType);
+          const source = first(3);
+          const other = winnerGoesTo(source);
+          const last = winnerGoesTo(other).matchUpId;
+          function opposite() {
+            enter(a, both);
+            enter(b, both);
+          }
+          function check() {
+            expectAward(last, 5, 2, [c, other.matchUpId]);
+            expect(Object.values(defined(stored(last).sideExitProvenance))).toEqual(
+              expect.arrayContaining([
+                { sourceMatchUpId: c, previousMatchUpStatus: DOUBLE_WALKOVER, matchUpStatus: WALKOVER },
+                { sourceMatchUpId: other.matchUpId, previousMatchUpStatus: WALKOVER },
+              ]),
+            );
+          }
+          if (reverse) opposite();
+          enter(source.matchUpId, correct ? played(1) : walk);
+          enter(first(4).matchUpId, both);
+          if (!reverse) opposite();
+          if (correct) {
+            check();
+            enter(source.matchUpId, walk);
+          }
           check();
-          enter(source.matchUpId, walk);
+          return read();
         }
-        check();
-        return read();
-      }
-      expect(run(true)).toStrictEqual(run(false));
-    },
-  );
+        expect(run(true)).toStrictEqual(run(false));
+      },
+    );
+  });
 });
 
-describe.each([SINGLES, DOUBLES])('%s position through two automatic awards', (eventType) => {
+describe.each([SINGLES, DOUBLES, TEAM])('%s position through two automatic awards', (eventType) => {
   it.each([false, true])('takes both awards after a correction, opposite half first %s', (reverse) => {
     function run(correct: boolean) {
       const { first, a, b, c } = start(FEED_IN_CHAMPIONSHIP, 8, [2, 4], true, eventType);
@@ -411,7 +427,7 @@ describe.each([SINGLES, DOUBLES])('%s position through two automatic awards', (e
   );
 });
 
-describe.each([SINGLES, DOUBLES])('%s opposite an abandoned match', (eventType) => {
+describe.each([SINGLES, DOUBLES, TEAM])('%s opposite an abandoned match', (eventType) => {
   it.each([
     { names: 'none', positions: [], started: false },
     { names: 'none after a scoreless start', positions: [], started: true },

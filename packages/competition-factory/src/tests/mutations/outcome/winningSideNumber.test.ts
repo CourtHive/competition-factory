@@ -109,21 +109,24 @@ it('follows the position that side two won through a newly reserved bye', () => 
   expect(onward()).toBeUndefined();
 });
 
-it('reads the losing side for a first-match reservation when side two won', () => {
+it.each([2, 3])('reserves the first loser seat linked to round %i when side two won', (targetRoundNumber) => {
   const view = open();
   view.inContextDrawMatchUps = [secondWinner()];
   view.targets = {
     ...view.targets,
     sideParticipantIds: { 2: 'B' },
     priorWinsBefore: { 1: 1, 2: 0 },
-    loserMatchUpRoundNumber: 2,
-    loserLink: { linkCondition: FIRST_MATCHUP },
+    loserMatchUpRoundNumber: targetRoundNumber,
+    loserLink: { linkCondition: FIRST_MATCHUP, targetRoundNumber },
     loserTargetSeat: { free: true, bye: false, opponentBye: false, opponentHeld: false },
     loserStructureId: 'back',
     loserTargetDrawPosition: 5,
   };
   expect(unnamedLoserBye(view, 2)).toStrictEqual({ structureId: 'back', drawPosition: 5 });
   expect(unnamedLoserBye(view, 1)).toBeUndefined();
+  expect(
+    unnamedLoserBye({ ...view, targets: { ...view.targets, loserMatchUpRoundNumber: targetRoundNumber + 1 } }, 2),
+  ).toBeUndefined();
 });
 
 it('identifies the unfilled second side even when it comes first', () => {
