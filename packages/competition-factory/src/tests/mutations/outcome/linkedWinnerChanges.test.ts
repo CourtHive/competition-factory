@@ -50,7 +50,7 @@ afterEach(() => {
   engine.reset();
 });
 
-function submit(matchUpId: string, outcome: MatchUpOutcome, options = {}) {
+function submit(matchUpId: string, outcome: MatchUpOutcome | typeof clear, options = {}) {
   const prepared = structuredClone(storedRecord());
   const call = playCall({ prepared, params: { drawId, matchUpId, outcome, ...options } });
   expect(call.arrayStack).toBe(true);
@@ -266,6 +266,62 @@ describe.each([SINGLES, DOUBLES, TEAM])('results beside a linked loser, %s', (ev
         const fresh = play(named, false);
         expect(play(named, true)).toStrictEqual(fresh);
       }
+    },
+  );
+
+  const changes = [
+    { source: 1, status: WALKOVER, winner: 2 },
+    { source: 1, status: DEFAULTED, winner: 2 },
+    { source: 2, status: WALKOVER, winner: 1 },
+    { source: 2, status: WALKOVER, winner: 2 },
+    { source: 2, status: DEFAULTED, winner: 2 },
+  ] as const;
+  it.each(changes.flatMap((entry) => [true, false].map((reverse) => ({ ...entry, reverse }))))(
+    'protects an entered $status to $winner before the first named loser arrives from side $source, reverse $reverse',
+    ({ source, status, winner, reverse }) => {
+      const named = source === 1 ? [1, 3, 5, 7] : [2, 4, 6, 8];
+      const original = source === 1 ? walk(1) : score(2);
+      const correction = source === 1 ? score(2) : walk(1);
+      const result = { matchUpStatus: status, winningSide: winner };
+      function play(path: 'fresh' | 'unplayed' | 'entered') {
+        const { first, match } = setup(named);
+        if (reverse) first(2, score(3 - source));
+        first(1, path === 'fresh' ? correction : original);
+        if (!reverse) first(2, score(3 - source));
+        const matchUpId = match(1).matchUpId;
+        const receiver = loserGoesTo(match(1)).matchUpId;
+        const next = () => defined(matches().find((m) => m.matchUpId === receiver));
+        const player = () => next().sides?.find((side) => side.drawPosition === 3)?.participantId;
+        const entrant = defined(defined(draw().entries)[source - 1]).participantId;
+        if (path !== 'fresh') expect(player()).toBeUndefined();
+        if (path === 'entered') {
+          submit(receiver, result, options);
+          expect(stored(receiver)).toMatchObject(result);
+          expect(stored(receiver).sideExitProvenance).toBeUndefined();
+          const prepared = structuredClone(storedRecord());
+          const call = playCall({
+            prepared: structuredClone(prepared),
+            params: { drawId, matchUpId, outcome: correction, ...options },
+          });
+          expect(call.result.error).toStrictEqual(CANNOT_CHANGE_WINNING_SIDE);
+          expect(call.result.context?.blockingMatchUpId).toBe(receiver);
+          expect(call.notices).toStrictEqual([]);
+          expect(storedRecord()).toStrictEqual(prepared);
+          expect(submit(receiver, clear, options)).toContain(receiver);
+          expect(stored(receiver).winningSide).toBeUndefined();
+        }
+        if (path !== 'fresh') expect(first(1, correction)).toContain(matchUpId);
+        expect(player()).toBe(entrant);
+        const joined = standing();
+        expect(submit(receiver, result, options)).toContain(receiver);
+        expect(stored(receiver)).toMatchObject(result);
+        expect(stored(receiver).sideExitProvenance).toBeUndefined();
+        return { joined, decided: standing() };
+      }
+
+      const fresh = play('fresh');
+      expect(play('unplayed')).toStrictEqual(fresh);
+      expect(play('entered')).toStrictEqual(fresh);
     },
   );
 

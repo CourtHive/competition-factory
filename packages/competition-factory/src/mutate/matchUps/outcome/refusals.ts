@@ -425,6 +425,26 @@ function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal
     const held = view.correctionKindBlockedBy === view.targets.loserMatchUpId && heldBeyondDoubleExit(request, view);
     return blockedCorrection(request, held ? { ...view, correctionKindBlockedBy: held } : view);
   }
+  // Filling a loser's position for the first time still changes who
+  // played there. An entered exit protects it just as a score does.
+  const previous = view.existing.winningSide;
+  if (
+    winningSide &&
+    winningSide !== previous &&
+    (previous === 1 || previous === 2) &&
+    !view.line &&
+    !view.targets.selectionMade &&
+    view.targets.loserTargetSeat?.free &&
+    view.targets.sideParticipantIds[previous] &&
+    !storedLoserId(view)
+  ) {
+    const receiver = enteredLoserExit(view);
+    if (receiver)
+      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
+        context: { winningSide, blockingMatchUpId: receiver },
+        namesMatchUp: true,
+      });
+  }
   return undefined;
 }
 
