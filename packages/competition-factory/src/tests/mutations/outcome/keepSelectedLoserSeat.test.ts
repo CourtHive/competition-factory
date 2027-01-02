@@ -26,7 +26,8 @@ import { setClock } from '@Tools/clock';
 // constants
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
-import { ADAPTIVE, DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
+import { ADAPTIVE, DOUBLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
@@ -40,6 +41,38 @@ const walkover = { winningSide: 1, matchUpStatus: WALKOVER };
 const original = played(1, '6-1 6-2');
 const corrected = played(1, '6-3 6-1');
 const closer = played(1, '6-4 6-3');
+
+it.each([SINGLES, DOUBLES])('%s keeps the score and winner notice without a loser selection', (eventType) => {
+  generate(
+    { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, automated: false, eventType },
+    { scoring: { requireParticipantsForScoring: false } },
+  );
+  const structureId = defined(draw().structures?.[0].structureId);
+  const entrants = defined(draw().entries);
+  for (const drawPosition of [1, 3, 5, 7]) {
+    const participantId = defined(entrants[drawPosition - 1]).participantId;
+    expect(engine.assignDrawPosition({ drawId, structureId, drawPosition, participantId }).success).toBe(true);
+  }
+
+  const { matchUpId } = at('Main', 1, 1);
+  const nextId = at('Main', 2, 1).matchUpId;
+  function change(outcome: object) {
+    const prepared = structuredClone(storedRecord());
+    const call = playCall({ prepared, params: { drawId, matchUpId, outcome } });
+    expect(call.result).toStrictEqual({ success: true, context: {} });
+    assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+    return call.notices
+      .filter((notice) => notice.startsWith(MODIFY_MATCHUP + ' '))
+      .map((notice) => JSON.parse(notice.slice(MODIFY_MATCHUP.length + 1)).matchUp.matchUpId);
+  }
+
+  // The winner advances on the first call. Changing how they won leaves them in place.
+  expect(change(original)).toStrictEqual([matchUpId, nextId]);
+  expect(stored(matchUpId).score?.scoreStringSide1).toBe('6-1 6-2');
+  expect(change(walkover)).toStrictEqual([matchUpId]);
+  expect(stored(matchUpId).matchUpStatus).toBe(WALKOVER);
+  expect(stored(matchUpId).score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
+});
 
 function prepare(eventType: string, position: number, selection: number, score: object) {
   setClock('2026-10-25T00:01:00.000Z');
