@@ -1,5 +1,5 @@
 import { isDoubleExit } from '@Validators/isExit';
-import { teamWaits } from './planShared';
+import { sideDrawPosition, teamWaits } from './planShared';
 import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
 import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
@@ -126,9 +126,10 @@ export function earnedWhenOpen(view: OutcomeView, match?: HydratedMatchUp, posit
 
 // A numbered position can lose without a name. A double exit supplies
 // no loser, even if the receiving structure has a number ready for one.
-export function unnamedLocalLoser({ existing, targets, drawDefinition, inContextDrawMatchUps }: OutcomeView) {
+export function unnamedLocalLoser(view: OutcomeView) {
+  const { existing, targets, drawDefinition, inContextDrawMatchUps } = view;
   const side = existing.winningSide;
-  const position = side && targets.sideDrawPositions[side === 1 ? 2 : 1];
+  const position = side && sideDrawPosition(view, side === 1 ? 2 : 1);
   if (!position || targets.winnerLink || !drawDefinition || !inContextDrawMatchUps) return false;
   return !inContextDrawMatchUps.some((from) => {
     if (from.collectionId || !from.loserMatchUpId || !isDoubleExit(from.matchUpStatus)) return false;

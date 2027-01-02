@@ -593,7 +593,7 @@ export function openWinnerTarget(view: OutcomeView, request: OutcomeRequest) {
     !isDoubleExit(indexed(view, request.matchUpId)?.matchUpStatus)
   )
     return;
-  const position = targets.sideDrawPositions[side];
+  const position = sideDrawPosition(view, side);
   const match = indexed(view, targets.winnerMatchUpId);
   if (
     position &&
