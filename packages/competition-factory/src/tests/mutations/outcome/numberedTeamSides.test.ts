@@ -1,3 +1,4 @@
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
@@ -15,12 +16,13 @@ import { stored } from './clearRecord';
 // constants and types
 import {
   COMPASS,
+  FEED_IN_CHAMPIONSHIP,
   FIRST_MATCH_LOSER_CONSOLATION,
   FIRST_ROUND_LOSER_CONSOLATION,
   MAIN,
 } from '@Constants/drawDefinitionConstants';
-import { COMPLETED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { MODIFY_MATCHUP } from '@Constants/topicConstants';
+import { COMPLETED, DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
 import { TEAM } from '@Constants/eventConstants';
 
@@ -201,3 +203,50 @@ for (const drawType of [FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLA
     });
   }
 }
+
+it('keeps the same final line-up and notices when a hand-set winner becomes a walkover', () => {
+  start({ drawType: FEED_IN_CHAMPIONSHIP, drawSize: 8 });
+  const generated = generateAndAttachLineUps(engine, { useDefaultEventRanking: true, drawId });
+  const source = first(3);
+  const saved = structuredClone(storedRecord());
+  const finalId = winnerGoesTo(winnerGoesTo(source)).matchUpId;
+  const otherId = winnerGoesTo(loserGoesTo(source)).matchUpId;
+  const team = defined(source.sides?.find((side) => side.sideNumber === 1)?.participantId);
+  const lineUp = defined(generated.lineUps?.[team]);
+  expect(lineUp).toHaveLength(3);
+
+  function change(reverse: boolean) {
+    let prepared = structuredClone(saved);
+    function send(matchUpId: string, outcome: object, flags: object = {}) {
+      if (reverse) {
+        for (const structure of prepared.events?.[0].drawDefinitions?.[0].structures ?? []) {
+          for (const m of matchUpsOf(structure) ?? [])
+            if (m.sides?.length === 2) m.sides.sort((a, b) => defined(b.sideNumber) - defined(a.sideNumber));
+        }
+      }
+      const call = playCall({ prepared, params: { drawId, matchUpId, outcome, ...flags } });
+      expect(call.result.success).toBe(true);
+      assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+      prepared = structuredClone(storedRecord());
+      return call;
+    }
+
+    send(first(4).matchUpId, { matchUpStatus: DOUBLE_DEFAULT }, { propagateExitStatus: true });
+    send(source.matchUpId, { winningSide: 1 }, { disableAutoCalc: true });
+    const before = standing();
+    const call = send(source.matchUpId, { winningSide: 1, matchUpStatus: WALKOVER });
+    const final = stored(finalId);
+    expect(final.drawPositions).toStrictEqual([5]);
+    expect(sideOf(final, 2).lineUp).toStrictEqual(lineUp);
+    const updated = call.notices
+      .filter((n) => n.startsWith(MODIFY_MATCHUP + ' '))
+      .map((n): MatchUp => JSON.parse(n.slice(MODIFY_MATCHUP.length + 1)).matchUp);
+    expect(updated.map((m) => m.matchUpId)).toEqual(expect.arrayContaining([finalId, otherId]));
+    expect(sideOf(defined(updated.find((m) => m.matchUpId === finalId)), 2).lineUp).toStrictEqual(lineUp);
+    expect(call.notices.some((n) => n.startsWith(MODIFY_POSITION_ASSIGNMENTS + ' '))).toBe(true);
+    return { before, after: standing(), reply: call.result, notices: updated.map((m) => m.matchUpId) };
+  }
+
+  const normal = change(false);
+  expect(change(true)).toStrictEqual(normal);
+});
