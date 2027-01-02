@@ -1,5 +1,5 @@
 import { awaitedSides } from '@Mutate/matchUps/outcome/plan/awaitedOpponent';
-import { eligiblePeer } from '@Mutate/matchUps/outcome/plan/producedConvergence';
+import { eligiblePeer } from '@Mutate/matchUps/outcome/plan/eligiblePeer';
 import { claimEdges } from '@Mutate/matchUps/outcome/plan/placementClaims';
 import { buildOutcomeView } from '@Mutate/matchUps/outcome/view';
 import { expect, it } from 'vitest';

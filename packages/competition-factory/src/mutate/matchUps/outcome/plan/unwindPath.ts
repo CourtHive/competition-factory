@@ -5,7 +5,7 @@ import { standingReservationPrograms } from './standingReservation';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { retractStandingAward } from './standingAward';
 import { liveWinnerAward } from './awardedWinner';
-import { eligiblePeer } from './producedConvergence';
+import { eligiblePeer } from './eligiblePeer';
 import { producedTarget } from './producedTarget';
 import { pendingFinal } from '../pendingFinal';
 import { unwindWalk } from '../unwindWalk';
