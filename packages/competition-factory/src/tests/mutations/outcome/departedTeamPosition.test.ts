@@ -1,8 +1,18 @@
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { clear, drawId, generate, matches, played, standing, winnerGoesTo } from './ruleExamples/standingDraw';
+import {
+  clear,
+  drawId,
+  generate,
+  loserGoesTo,
+  matches,
+  played,
+  standing,
+  winnerGoesTo,
+} from './ruleExamples/standingDraw';
 import { setSubscriptions } from '@Global/state/globalState';
 import { threeSingles } from './ruleExamples/teamFreshDraw';
 import { afterEach, expect, it } from 'vitest';
@@ -12,8 +22,8 @@ import { setClock } from '@Tools/clock';
 import { stored } from './clearRecord';
 
 // constants and types
-import { CANCELLED, COMPLETED, SUSPENDED } from '@Constants/matchUpStatusConstants';
-import { FIRST_ROUND_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
+import { CANCELLED, COMPLETED, SUSPENDED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
 
@@ -144,4 +154,77 @@ it.each([true, false])('keeps the other side when a stored winner leaves, revers
   fresh.other();
   fresh.suspend(true);
   expect(standing()).toEqual(cleared);
+});
+
+it('reads the team at the start of a clear, before it leaves the consolation', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  generate(
+    {
+      drawType: FIRST_MATCH_LOSER_CONSOLATION,
+      drawSize: 8,
+      automated: false,
+      eventType: TEAM,
+      tieFormat: threeSingles,
+    },
+    { scoring: { requireParticipantsForScoring: false } },
+  );
+  const first = (position: number) =>
+    defined(matches().find((m) => m.stage === MAIN && m.roundNumber === 1 && m.roundPosition === position));
+  const entries = defined(engine.getEvent({ drawId }).event?.entries);
+  const { structureId } = first(1);
+  for (const [i, entry] of entries.entries()) {
+    expect(
+      engine.assignDrawPosition({ drawId, structureId, drawPosition: i + 1, participantId: entry.participantId })
+        .success,
+    ).toBe(true);
+  }
+  const a = first(1);
+  const b = first(2);
+  const loser = loserGoesTo(a);
+  const next = winnerGoesTo(loser);
+  const scored: MatchUpOutcome = {
+    matchUpStatus: COMPLETED,
+    winningSide: 1,
+    score: { sets: [{ setNumber: 1, side1Score: 2, side2Score: 0, winningSide: 1 }] },
+  };
+  const walkover: MatchUpOutcome = { matchUpStatus: WALKOVER, winningSide: 1 };
+  function enter(m: typeof a, outcome: MatchUpOutcome, propagateExitStatus?: boolean) {
+    const prepared = structuredClone(storedRecord());
+    const call = playCall({
+      prepared,
+      params: {
+        drawId,
+        matchUpId: m.matchUpId,
+        outcome,
+        disableAutoCalc: true,
+        ...(propagateExitStatus && { propagateExitStatus }),
+      },
+    });
+    expect(call.result.success, JSON.stringify(call.result)).toBe(true);
+    assertResultNotices({ ...call, recordBefore: JSON.stringify(prepared) });
+    return call.notices;
+  }
+  enter(a, walkover, true);
+  enter(b, scored);
+  enter(loser, { ...walkover, winningSide: 2 });
+  enter(next, walkover);
+  enter(first(3), scored);
+  enter(first(4), scored);
+  enter(loserGoesTo(first(3)), scored);
+  enter(winnerGoesTo(next), walkover);
+  enter(a, scored);
+  const before = structuredClone(stored(next.matchUpId));
+  expect(before.drawPositions).toEqual([1, 4]);
+  expect(before.sides?.find((side) => side.sideNumber === 2)).toMatchObject({ drawPosition: 4, displaySideNumber: 2 });
+  const notices = enter(b, { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } });
+  // A named team's prepared side follows the existing named rule even if
+  // the same plan has already removed its position assignment.
+  const after = stored(next.matchUpId);
+  expect(after.drawPositions).toEqual([1]);
+  expect(after.sides).toEqual(before.sides);
+  const reported = notices
+    .filter((n) => n.startsWith(MODIFY_MATCHUP + ' '))
+    .map((n) => JSON.parse(n.slice(MODIFY_MATCHUP.length + 1)).matchUp)
+    .find((m) => m.matchUpId === next.matchUpId);
+  expect(reported?.sides).toEqual(before.sides);
 });
