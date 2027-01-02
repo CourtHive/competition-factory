@@ -14,6 +14,7 @@ import { UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import {
+  FEED_IN_CHAMPIONSHIP,
   FIRST_MATCH_LOSER_CONSOLATION,
   SINGLE_ELIMINATION,
   DOUBLE_ELIMINATION,
@@ -173,6 +174,25 @@ for (const eventType of [SINGLES, DOUBLES, TEAM]) {
       }
       expect(play(true)).toStrictEqual(play(false));
     });
+  }
+}
+
+for (const drawType of [FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLATION]) {
+  for (const eventType of [SINGLES, DOUBLES, TEAM]) {
+    for (const winningSide of [1, 2]) {
+      it(`${drawType} ${eventType} replacing a double exit with side ${winningSide} leaves the opposite BYE`, () => {
+        function play(replace: boolean) {
+          const { put, score } = start({ drawType, eventType, byes: [2], keep: (n) => n % 2 !== winningSide % 2 });
+          const source = at('Main', 1, 2);
+          const receiver = loserGoesTo(source).matchUpId;
+          if (replace) put(source.matchUpId, twoWalkovers);
+          score(source.matchUpId, winningSide);
+          expect(stored(receiver).matchUpStatus).toBe(BYE);
+          return read();
+        }
+        expect(play(true)).toStrictEqual(play(false));
+      });
+    }
   }
 }
 

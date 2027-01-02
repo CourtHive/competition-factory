@@ -4900,6 +4900,8 @@ function beforeLoserArrival(view: OutcomeView, loser?: DirectionPlan['loser']) {
     return [];
   const receiver = indexed(view, loserMatchUpId);
   if (receiver?.matchUpStatus !== BYE || receiver.sideExitProvenance) return [];
+  // The arriving player still passes the opposite BYE.
+  if (receiver.sides?.some((side) => side.bye && side.drawPosition !== loserTargetDrawPosition)) return [];
   return withdrawFreePass(view, receiver, loserTargetDrawPosition);
 }
 
