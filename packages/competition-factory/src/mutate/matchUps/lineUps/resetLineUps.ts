@@ -44,11 +44,12 @@ export function resetLineUps({
   for (const inContextMatchUp of targetMatchUps) {
     if (inContextMatchUp.matchUpType !== TEAM_MATCHUP) continue;
 
-    (inContextMatchUp.sides ?? []).forEach((side, sideIndex) => {
-      if (side?.drawPosition && drawPositions?.includes(side.drawPosition)) {
+    (inContextMatchUp.sides ?? []).forEach((side) => {
+      if (side?.sideNumber && side.drawPosition && drawPositions?.includes(side.drawPosition)) {
         const matchUp = matchUps.find(({ matchUpId }) => matchUpId === inContextMatchUp.matchUpId);
-        if (matchUp?.sides?.[sideIndex]) {
-          delete matchUp.sides[sideIndex].lineUp;
+        const stored = matchUp?.sides?.find((candidate) => candidate.sideNumber === side.sideNumber);
+        if (matchUp && stored) {
+          delete stored.lineUp;
 
           if (inheritance === false) {
             // remove lineup for team participantId from drawDefinition LINE_UP extension
