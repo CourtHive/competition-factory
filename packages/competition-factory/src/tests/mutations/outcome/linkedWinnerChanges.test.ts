@@ -418,15 +418,25 @@ describe.each([SINGLES, DOUBLES, TEAM])('results beside a linked loser, %s', (ev
     expect(play(false)).toStrictEqual(play(true));
   });
 
-  it('keeps only the standing receipts when a played winner meets another award', () => {
+  it('keeps the standing receipts when a played winner meets another award', () => {
     function play(replace: boolean) {
-      const { first } = setup([2, 4, 6, 8]);
+      const { first, match } = setup([2, 4, 6, 8]);
       first(1, double);
       first(2, double);
       if (replace) first(3, double);
       if (!replace) first(3, score(2));
       first(4, bothDefaulted);
       if (replace) first(3, score(2));
+      if (eventType !== TEAM) {
+        const receipts = Object.values(defined(stored(match(3).matchUpId).sideExitProvenance));
+        expect(receipts).toHaveLength(2);
+        expect(receipts).toEqual(
+          expect.arrayContaining([
+            { sourceMatchUpId: match(2).matchUpId, previousMatchUpStatus: DOUBLE_WALKOVER, matchUpStatus: WALKOVER },
+            { sourceMatchUpId: match(2, 2).matchUpId, previousMatchUpStatus: DEFAULTED },
+          ]),
+        );
+      }
       return reading();
     }
     expect(play(true)).toStrictEqual(play(false));
